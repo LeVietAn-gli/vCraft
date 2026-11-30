@@ -1,8 +1,9 @@
 import { MediaUpload } from '../components/MediaUpload.jsx'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Dialog, Field, Picture, Resource } from '../components/UI.jsx'
+import { CoordinateMap } from '../components/WorkshopMap.jsx'
 import styles from './WorkshopEditor.module.css'
 
 const path = '/me/workshop'
@@ -23,6 +24,14 @@ const statusText = {
 
 function Profile({ workshop, categories, save, busy, validation }) {
   const [hours, setHours] = useState(workshop.openingHours)
+  const [position, setPosition] = useState({
+    latitude: workshop.latitude ?? '',
+    longitude: workshop.longitude ?? '',
+  })
+  const choosePosition = useCallback(
+    (latitude, longitude) => setPosition({ latitude, longitude }),
+    [],
+  )
   const form = useRef(null)
   const errors = Object.fromEntries(
     (validation?.details ?? []).map(({ field, message }) => [field, message]),
@@ -98,12 +107,18 @@ function Profile({ workshop, categories, save, busy, validation }) {
                   step="any"
                   min={-max}
                   max={max}
-                  defaultValue={workshop[name] ?? ''}
+                  value={position[name]}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    setPosition((old) => ({ ...old, [name]: value }))
+                  }}
                 />
               )}
             </Field>
           ))}
         </div>
+        <p>Chọn vị trí trên bản đồ hoặc nhập vĩ độ và kinh độ.</p>
+        <CoordinateMap {...position} onPick={choosePosition} disabled={busy} />
         <fieldset className={styles.group}>
           <legend>Danh mục xưởng thực hiện</legend>
           {categories.map((category) => (

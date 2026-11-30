@@ -15,7 +15,7 @@ export function workshopRoutes({ service, media, requireArtisan }) {
   )
   router.get(
     '/workshops/map',
-    validate(catalogQuery.pick({ isOpenForVisit: true }), 'query'),
+    validate(catalogQuery.pick({ isOpenForVisit: true, categoryId: true }), 'query'),
     controller.map,
   )
   router.get('/workshops/:slug', validate(bySlug, 'params'), controller.detail)

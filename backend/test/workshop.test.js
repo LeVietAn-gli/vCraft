@@ -21,7 +21,7 @@ const url = process.env.VCRAFT_TEST_DATABASE_URL
 const origin = 'http://localhost:5173'
 const password = 'week-one-test-password'
 
-test('N2 tuần 1–3: API, quyền, upload và ràng buộc PostgreSQL', { skip: !url }, async (t) => {
+test('N2 tuần 1–4: API, quyền, upload và ràng buộc PostgreSQL', { skip: !url }, async (t) => {
   const database = connectDatabase(url)
   const directory = await mkdtemp(join(tmpdir(), 'vcraft-n2-test-'))
   const users = await Promise.all(
@@ -118,6 +118,50 @@ test('N2 tuần 1–3: API, quyền, upload và ràng buộc PostgreSQL', { skip
     .png()
     .toBuffer()
   const goodFile = new Blob([goodPhoto], { type: 'image/png' })
+
+  await t.test('Bản đồ dùng tọa độ đã lưu và lọc xưởng công khai', async () => {
+    const open = {
+      latitude: 20.976,
+      longitude: 105.916,
+      isOpenForVisit: true,
+      openingHours: {
+        sat: [['08:00', '16:30']],
+      },
+    }
+    assert.equal((await send(profile, { method: 'PATCH', cookie: owner, body: open })).status, 200)
+    assert.equal(
+      (await send(profile, { method: 'PATCH', cookie: waiting, body: open })).status,
+      200,
+    )
+    assert.equal(
+      (
+        await send(profile, {
+          method: 'PATCH',
+          cookie: anotherOwner,
+          body: {
+            latitude: 20.978,
+            longitude: 105.919,
+          },
+        })
+      ).status,
+      200,
+    )
+    const map = '/api/workshops/map?categoryId=' + category.id
+    const all = (await (await send(map)).json()).data
+    assert.deepEqual(all.map(({ slug }) => slug).sort(), [studio.slug, secondStudio.slug].sort())
+    const visiting = (await (await send(map + '&isOpenForVisit=true')).json()).data
+    assert.deepEqual(
+      visiting.map(({ slug }) => slug),
+      [studio.slug],
+    )
+    assert.equal(Number(visiting[0].latitude), open.latitude)
+    assert.deepEqual(visiting[0].openingHours, open.openingHours)
+    const hidden = (await (await send(map + '&isOpenForVisit=false')).json()).data
+    assert.deepEqual(
+      hidden.map(({ slug }) => slug),
+      [secondStudio.slug],
+    )
+  })
 
   await t.test(
     'đúng owner, trường công khai giới hạn, PENDING chỉnh được, sai Origin bị chặn',

@@ -16,14 +16,16 @@ function nextStep(rfq) {
     DELIVERED: 'Xem lại đơn đã nhận',
   }[rfq.status]
 }
-export function BuyerList({ orders = false }) {
+export function BuyerList({ orders = false, admin = false }) {
   const [params, setParams] = useSearchParams()
-  const path = orders ? orderPath : rfqPath
+  const path = admin ? '/admin/don-hang' : orders ? orderPath : rfqPath
   const state = useResource((orders ? '/orders?' : '/rfqs?') + params)
   return (
     <>
       <header className="actions">
-        <h1>{orders ? 'Đơn hàng của tôi' : 'Yêu cầu báo giá của tôi'}</h1>
+        <h1>
+          {admin ? 'Đơn hàng toàn làng' : orders ? 'Đơn hàng của tôi' : 'Yêu cầu báo giá của tôi'}
+        </h1>
         {!orders && <Button to={rfqPath + '/tao'}>Tạo yêu cầu báo giá</Button>}
       </header>
       <Field label="Lọc theo trạng thái">

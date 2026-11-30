@@ -1,0 +1,39 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { validate } from '../../errors.js'
+import { byId, catalogQuery } from '../workshops/workshops.schema.js'
+import { taskRepository } from './tasks.repository.js'
+
+const statuses = z.enum(['ASSIGNED', 'IN_PROGRESS', 'COMPLETED'])
+const list = catalogQuery.pick({ page: true, limit: true }).extend({ status: statuses.optional() })
+const progress = z
+  .strictObject({
+    status: statuses.optional(),
+    completedQuantity: z.number().int().min(0).max(2147483647).optional(),
+    progressNote: z.string().trim().max(2000).nullable().optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Nhập ít nhất một thay đổi.' })
+
+export function taskRoutes(db, requireArtisan) {
+  const router = Router()
+  const repo = taskRepository(db)
+  router.use('/tasks', requireArtisan, (_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store')
+    next()
+  })
+  router.get('/tasks', validate(list, 'query'), async (req, res) => {
+    res.json(await repo.list(req.user.id, req.validated.query))
+  })
+  router.get('/tasks/:id', validate(byId, 'params'), async (req, res) => {
+    res.json({ data: await repo.detail(req.user.id, req.params.id) })
+  })
+  router.patch(
+    '/tasks/:id/progress',
+    validate(byId, 'params'),
+    validate(progress),
+    async (req, res) => {
+      res.json({ data: await repo.update(req.user.id, req.params.id, req.validated.body) })
+    },
+  )
+  return router
+}

@@ -322,20 +322,26 @@ function Receipt({ order, reload }) {
     </div>
   )
 }
-export function OrderDetail() {
+export function OrderDetail({ admin = false }) {
   const { id } = useParams(),
     state = useResource('/orders/' + id)
   return (
     <Resource state={state}>
       {(order) => (
         <>
-          <Link to={orderPath}>Đơn hàng của tôi</Link>
+          <Link to={admin ? '/admin/don-hang' : orderPath}>
+            {admin ? 'Đơn hàng toàn làng' : 'Đơn hàng của tôi'}
+          </Link>
           <header>
             <p>
               {order.code} · <Badge status={order.status} />
             </p>
             <h1>{order.rfq.title}</h1>
-            <Link to={rfqPath + '/' + order.rfq.id}>Yêu cầu {order.rfq.code}</Link>
+            {admin ? (
+              <p>Yêu cầu {order.rfq.code}</p>
+            ) : (
+              <Link to={rfqPath + '/' + order.rfq.id}>Yêu cầu {order.rfq.code}</Link>
+            )}
           </header>
           <section className="panel buyerCard">
             <h2>Tiến độ toàn đơn</h2>
@@ -344,7 +350,7 @@ export function OrderDetail() {
               Tổng tiền <strong>{currency(order.totalAmount)}</strong>
             </p>
             {order.receivedAt && <p>Đã nhận hàng lúc {instant(order.receivedAt)}</p>}
-            {order.status === 'READY' && <Receipt order={order} reload={state.reload} />}
+            {!admin && order.status === 'READY' && <Receipt order={order} reload={state.reload} />}
           </section>
           <h2>Tiến độ từng xưởng</h2>
           {order.tasks.map((t) => (

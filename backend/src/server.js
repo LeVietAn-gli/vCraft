@@ -1,4 +1,6 @@
 import { installAuth } from './modules/auth/auth.js'
+import { invitationRoutes } from './modules/invitations/invitations.routes.js'
+import { taskRoutes } from './modules/tasks/tasks.routes.js'
 import { buyerRoutes } from './modules/buyer/buyer.routes.js'
 import { batchRepository } from './modules/production/batches.repository.js'
 import { milestoneRepository } from './modules/production/milestones.repository.js'
@@ -35,6 +37,8 @@ const app = createApp({
   frontend: fileURLToPath(new URL('../../frontend/dist/', import.meta.url)),
   supplementalRoutes: [
     buyerRoutes(database),
+    taskRoutes(database, requireArtisan),
+    invitationRoutes(database, requireArtisan),
     demoDataRoutes({ repository, origin: config.APP_PUBLIC_URL, requireArtisan }),
   ],
   installSession(app) {
@@ -53,11 +57,9 @@ const app = createApp({
           .json({ error: { code: 'UNAUTHENTICATED', message: 'Vui lòng đăng nhập.' } }),
       )
       app.use('/api/auth', (_req, res) =>
-        res
-          .status(503)
-          .json({
-            error: { code: 'AUTH_UNAVAILABLE', message: 'Máy chủ chưa cấu hình phiên đăng nhập.' },
-          }),
+        res.status(503).json({
+          error: { code: 'AUTH_UNAVAILABLE', message: 'Máy chủ chưa cấu hình phiên đăng nhập.' },
+        }),
       )
     }
     if (demo)
