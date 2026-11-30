@@ -23,6 +23,7 @@ export async function seedBuyers(db, password) {
     })
   }
   const studio = await db.workshop.findUniqueOrThrow({ where: { slug: 'men-lam' } })
+  const secondStudio = await db.workshop.findUnique({ where: { slug: 'men-ngoc' } })
   const category = await db.category.findUniqueOrThrow({ where: { slug: 'gom-gia-dung' } })
   const admin = await db.user.findUniqueOrThrow({ where: { email: 'admin@vcraft.local' } })
   for (const [suffix, account, stage, title] of [
@@ -31,7 +32,16 @@ export async function seedBuyers(db, password) {
     ['03', 1, 'READY', 'Bát gốm cho cửa hàng'],
     ['04', 2, 'IN_PRODUCTION', 'Cốc gốm in biểu trưng'],
     ['05', 3, 'SENT', 'Bình hoa cho triển lãm'],
+    ['06', 1, 'PENDING_BUYER', 'Bộ bát nghiệm thu hai xưởng'],
   ]) {
+    if (suffix === '06' && secondStudio?.status !== 'APPROVED') continue
+    const allocation =
+      suffix === '06'
+        ? [
+            { workshopId: studio.id, quantity: 60 },
+            { workshopId: secondStudio.id, quantity: 40 },
+          ]
+        : [{ workshopId: studio.id, quantity: 100 }]
     const buyer = await db.user.findUniqueOrThrow({
       where: { email: 'buyer' + account + '@vcraft.local' },
     })
@@ -63,24 +73,35 @@ export async function seedBuyers(db, password) {
         },
       })
       if (stage === 'DRAFT') return
-      await tx.rfqInvitation.create({
-        data: {
+      await tx.rfqInvitation.createMany({
+        data: allocation.map(({ workshopId }) => ({
           rfqId: rfq.id,
-          workshopId: studio.id,
+          workshopId,
           status: bidding ? 'BID_SUBMITTED' : 'INVITED',
-        },
+        })),
       })
       if (!bidding) return
-      const bid = await tx.bid.create({
-        data: {
-          rfqId: rfq.id,
-          workshopId: studio.id,
-          quantityOffered: 100,
+      const items = []
+      for (const { workshopId, quantity } of allocation) {
+        const bid = await tx.bid.create({
+          data: {
+            rfqId: rfq.id,
+            workshopId,
+            quantityOffered: quantity,
+            unitPrice: 45000,
+            leadTimeDays: 15,
+            lockedAt: new Date(),
+          },
+        })
+        items.push({
+          bidId: bid.id,
+          workshopId,
+          quantity,
           unitPrice: 45000,
-          leadTimeDays: 15,
-          lockedAt: new Date(),
-        },
-      })
+          lineTotal: quantity * 45000,
+          dueDate: due,
+        })
+      }
       const plan = await tx.allocationPlan.create({
         data: {
           rfqId: rfq.id,
@@ -89,16 +110,7 @@ export async function seedBuyers(db, password) {
           totalAmount: 4500000,
           sentAt: new Date(),
           status: 'PENDING_BUYER',
-          items: {
-            create: {
-              bidId: bid.id,
-              workshopId: studio.id,
-              quantity: 100,
-              unitPrice: 45000,
-              lineTotal: 4500000,
-              dueDate: due,
-            },
-          },
+          items: { create: items },
         },
       })
       if (stage === 'PENDING_BUYER') return

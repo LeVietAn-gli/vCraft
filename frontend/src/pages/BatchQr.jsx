@@ -53,6 +53,11 @@ function Label({ batch }) {
           </div>
         )}
         <div className="actions">
+          {batch.isPublic && (
+            <Button variant="secondary" to={'/truy-xuat/' + encodeURIComponent(batch.batchCode)}>
+              Mở trang truy xuất
+            </Button>
+          )}
           <a href={url + '?format=png&download=1'}>Tải PNG</a>
           <a href={url + '?format=svg&download=1'}>Tải SVG</a>
           <Button disabled={imageState !== 'ready'} onClick={() => window.print()}>
