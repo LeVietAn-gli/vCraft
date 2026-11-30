@@ -18,7 +18,8 @@
     "seed": "npm run seed -w backend",
     "test": "npm test -w backend",
     "lint": "eslint backend frontend",
-    "format:check": "prettier --check backend frontend package.json docker-compose.yml docs/N2-Tuan-1.md"
+    "format:check": "prettier --check backend frontend package.json docker-compose.yml docs/N2-Tuan-1.md",
+    "seed:perf": "npm run seed:perf -w backend"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
