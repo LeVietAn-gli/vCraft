@@ -67,6 +67,16 @@ function BidTable({ bids }) {
     </section>
   )
 }
+function ActionFailure({ message, reload }) {
+  return (
+    <div role="alert">
+      <p className="error">{message}</p>
+      <Button variant="secondary" onClick={reload}>
+        Tải trạng thái mới nhất
+      </Button>
+    </div>
+  )
+}
 function Plan({ plan, onChange }) {
   const [action, setAction] = useState('')
   const [busy, setBusy] = useState(false)
@@ -161,11 +171,7 @@ function Plan({ plan, onChange }) {
               )}
             </Field>
           )}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <ActionFailure message={error} reload={onChange} />}
           <Button disabled={busy} onClick={decide}>
             {action === 'accept' ? 'Xác nhận đặt hàng' : 'Xác nhận từ chối'}
           </Button>
@@ -194,11 +200,7 @@ function SendDraft({ id, reload }) {
       <Button onClick={send} disabled={busy}>
         Gửi yêu cầu
       </Button>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {error && <ActionFailure message={error} reload={reload} />}
     </>
   )
 }
@@ -309,11 +311,7 @@ function Receipt({ order, reload }) {
           }}
         >
           <p>Xác nhận hoàn tất đơn {order.code}.</p>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
+          {error && <ActionFailure message={error} reload={reload} />}
           <Button onClick={receive} disabled={busy}>
             Đã nhận đủ hàng
           </Button>

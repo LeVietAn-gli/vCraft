@@ -26,7 +26,8 @@ function RequestForm({ rfq, product }) {
   async function submit(event) {
     event.preventDefault()
     const send = event.nativeEvent.submitter?.value === 'send'
-    const values = Object.fromEntries(new FormData(event.currentTarget))
+    const form = event.currentTarget
+    const values = Object.fromEntries(new FormData(form))
     const body = {
       contactName: values.contactName.trim(),
       contactPhone: values.contactPhone.trim(),
@@ -34,8 +35,14 @@ function RequestForm({ rfq, product }) {
     }
     if (!locked) {
       const deadline = new Date(values.bidDeadline)
-      if (deadline <= new Date() || new Date(values.requiredBy) <= deadline) {
-        setFailure(new Error('Hạn báo giá phải ở tương lai và trước ngày cần hàng.'))
+      const expired = deadline <= new Date()
+      if (expired || new Date(values.requiredBy) <= deadline) {
+        const field = expired ? 'bidDeadline' : 'requiredBy'
+        const message = expired
+          ? 'Hạn nhận báo giá phải ở tương lai.'
+          : 'Ngày cần hàng phải sau hạn nhận báo giá.'
+        setFailure({ message: 'Kiểm tra lại thời hạn.', details: [{ field, message }] })
+        form.elements.namedItem(field)?.focus()
         return
       }
       Object.assign(body, {
@@ -73,6 +80,10 @@ function RequestForm({ rfq, product }) {
       navigate(rfqPath + '/' + data.id, { replace: true })
     } catch (e) {
       setFailure(e)
+      const first = Array.from(form.elements).find((input) =>
+        e.details?.some((detail) => detail.field === input.name),
+      )
+      first?.focus()
     } finally {
       setBusy(false)
     }

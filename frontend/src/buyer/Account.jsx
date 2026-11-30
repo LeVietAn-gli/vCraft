@@ -90,15 +90,27 @@ export function AccountMenu() {
 
 export function AccountForm({ register = false, demo = false }) {
   const [error, setError] = useState('')
+  const [fields, setFields] = useState({})
   const [busy, setBusy] = useState(false)
   const { reload } = useAccount()
   const navigate = useNavigate()
   const { search } = useLocation()
   const next = new URLSearchParams(search).get('next')
-  const destination = next?.startsWith('/buyer/') ? next : '/buyer/rfq'
+  let destination = '/buyer/rfq'
+  if (next?.startsWith('/')) {
+    try {
+      const url = new URL(next, window.location.origin)
+      if (url.origin === window.location.origin && /^\/buyer(?:\/|$)/.test(url.pathname))
+        destination = url.pathname + url.search + url.hash
+    } catch {
+      // An invalid return address falls back to the RFQ list.
+    }
+  }
   async function submit(event) {
     event.preventDefault()
-    const body = Object.fromEntries(new FormData(event.currentTarget))
+    const form = event.currentTarget
+    const body = Object.fromEntries(new FormData(form))
+    setFields({})
     setBusy(true)
     setError('')
     try {
@@ -114,7 +126,14 @@ export function AccountForm({ register = false, demo = false }) {
         { replace: true },
       )
     } catch (e) {
-      setError(e.message)
+      const messages = Object.fromEntries(
+        (e.details ?? []).map(({ field, message }) => [field, message]),
+      )
+      if (e.code === 'EMAIL_TAKEN') messages.email = e.message
+      setFields(messages)
+      const first = Array.from(form.elements).find((input) => messages[input.name])
+      first?.focus()
+      setError(first ? 'Kiểm tra lại trường được đánh dấu.' : e.message)
     } finally {
       setBusy(false)
     }
@@ -127,12 +146,12 @@ export function AccountForm({ register = false, demo = false }) {
       <form onSubmit={submit} className="panel stack">
         {register && (
           <>
-            <Field label="Họ và tên">
+            <Field label="Họ và tên" error={fields.fullName}>
               {(props) => (
                 <input {...props} name="fullName" autoComplete="name" maxLength={150} required />
               )}
             </Field>
-            <Field label="Số điện thoại">
+            <Field label="Số điện thoại" error={fields.phone}>
               {(props) => (
                 <input
                   {...props}
@@ -147,12 +166,12 @@ export function AccountForm({ register = false, demo = false }) {
             </Field>
           </>
         )}
-        <Field label="Email">
+        <Field label="Email" error={fields.email}>
           {(props) => (
             <input {...props} name="email" type="email" autoComplete="username" required />
           )}
         </Field>
-        <Field label="Mật khẩu">
+        <Field label="Mật khẩu" error={fields.password}>
           {(props) => (
             <input
               {...props}

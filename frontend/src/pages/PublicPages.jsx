@@ -142,7 +142,9 @@ export function Trace() {
             <header>
               <p>Mã lô {batch.batchCode}</p>
               <h1>{batch.name}</h1>
+              {batch.description && <p>{batch.description}</p>}
               <Link to={'/xuong/' + batch.workshop.slug}>{batch.workshop.name}</Link>
+              {batch.workshop.address && <p>{batch.workshop.address}</p>}
             </header>
             <p>
               {
@@ -161,10 +163,17 @@ export function Trace() {
             <section>
               <h2>Sản phẩm cùng lô</h2>
               {!batch.products.length && <p>Chưa có sản phẩm được công khai trong lô.</p>}
-              <ul>
+              <ul className="traceProducts">
                 {batch.products.map((item) => (
                   <li key={item.slug}>
-                    <Link to={'/san-pham/' + item.slug}>{item.name}</Link> · {item.quantity}
+                    <Link to={'/san-pham/' + item.slug}>
+                      {item.thumbUrl && (
+                        <img src={item.thumbUrl} alt="" loading="lazy" width="64" height="64" />
+                      )}
+                      <span>
+                        {item.name} · {item.quantity}
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
