@@ -1,3 +1,4 @@
+import { seedBuyers } from './buyer-seed.js'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +23,7 @@ try {
     ['buyer1@vcraft.local', 'Người mua demo', 'BUYER'],
     ['xuong1@vcraft.local', 'Nghệ nhân xưởng Men Lam', 'ARTISAN'],
     ['cho-duyet1@vcraft.local', 'Nghệ nhân xưởng Lửa Ấm', 'ARTISAN'],
+    ['xuong2@vcraft.local', 'Nghệ nhân xưởng Nâu Đất', 'ARTISAN'],
   ]) {
     await database.user.upsert({
       where: { email },
@@ -37,8 +39,10 @@ try {
   for (const [email, slug, name, status] of [
     ['xuong1@vcraft.local', 'men-lam', 'Xưởng gốm Men Lam', 'APPROVED'],
     ['cho-duyet1@vcraft.local', 'lua-am', 'Xưởng gốm Lửa Ấm', 'PENDING'],
+    ['xuong2@vcraft.local', 'nau-dat', 'Xưởng gốm Nâu Đất', 'APPROVED'],
   ]) {
     const owner = await database.user.findUniqueOrThrow({ where: { email } })
+    const closed = slug === 'nau-dat'
     const workshop = await database.workshop.upsert({
       where: { ownerId: owner.id },
       update: {},
@@ -48,12 +52,15 @@ try {
         ownerId: owner.id,
         status,
         address: 'Bát Tràng, Hà Nội',
-        description: 'Hồ sơ minh họa quy trình làm gốm và đón khách tham quan.',
+        description: closed
+          ? 'Xưởng mẫu chuyên sản xuất gốm gia dụng.'
+          : 'Hồ sơ minh họa quy trình làm gốm và đón khách tham quan.',
         history: 'Gia đình truyền nghề vuốt dáng, vẽ men lam và nung gốm qua các thế hệ.',
-        latitude: 20.976,
-        longitude: 105.916,
-        isOpenForVisit: true,
-        openingHours: { sat: [['08:00', '16:30']], sun: [['08:00', '16:30']] },
+        latitude: closed ? 20.978 : 20.976,
+        longitude: closed ? 105.919 : 105.916,
+        isOpenForVisit: !closed,
+        acceptsOrders: !closed,
+        openingHours: closed ? {} : { sat: [['08:00', '16:30']], sun: [['08:00', '16:30']] },
         categories: { create: { categoryId: category.id } },
       },
     })
@@ -129,6 +136,7 @@ try {
       )
     }
   }
+  await seedBuyers(database, config.VCRAFT_DEMO_PASSWORD)
   console.info('Đã nạp xưởng, sản phẩm, lô và tài khoản demo.')
 } finally {
   await database.$disconnect()

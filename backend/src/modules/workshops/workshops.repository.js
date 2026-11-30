@@ -109,13 +109,20 @@ export function workshopRepository(db) {
       })
       return rows.map(({ images, ...item }) => ({ ...item, thumbUrl: images[0]?.thumbUrl ?? null }))
     },
-    async map(isOpenForVisit) {
+    async map(isOpenForVisit, categoryId) {
       const rows = await db.workshop.findMany({
-        where: { ...approved, latitude: { not: null }, longitude: { not: null }, isOpenForVisit },
+        where: {
+          ...approved,
+          latitude: { not: null },
+          longitude: { not: null },
+          isOpenForVisit,
+          categories: categoryId ? { some: { categoryId } } : undefined,
+        },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         select: {
           slug: true,
           name: true,
+          description: true,
           latitude: true,
           longitude: true,
           isOpenForVisit: true,
