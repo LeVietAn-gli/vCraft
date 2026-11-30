@@ -15,3 +15,13 @@ Mã nguồn nằm trong [Account.jsx](../frontend/src/buyer/Account.jsx) và [Ca
 | N1-T2-05 · Form RFQ | Khi lưu hoặc gửi, form chỉ ra hạn báo giá đã qua hoặc ngày cần hàng quá sớm và chuyển focus tới trường cần sửa. Lỗi theo trường từ API lưu RFQ cũng đưa focus về ô tương ứng. | Nhập đủ thông tin, lần lượt thử hạn báo giá hôm qua và ngày cần hàng trước hạn báo giá. Sau mỗi lần bấm lưu, kiểm tra ô được chọn, thông báo cạnh ô và nội dung còn trên form. |
 | N1-T5-06 · Lỗi khi thao tác | Trang chi tiết có nút **Tải trạng thái mới nhất** khi gửi bản nháp, duyệt/từ chối phương án hoặc xác nhận nhận hàng gặp lỗi. Nút đọc lại dữ liệu qua GET. | Mở cùng bản nháp trong hai tab. Gửi thành công ở tab đầu, sau đó gửi ở tab còn lại. Từ thông báo lỗi, tải trạng thái và kiểm tra tab hiển thị RFQ đã gửi cùng các xưởng được mời. |
 | N1-T4-08 · Trang QR trên điện thoại | Trang truy xuất hiển thị mô tả lô, địa chỉ xưởng và ảnh thu nhỏ sản phẩm khi có dữ liệu. Liên kết sản phẩm có vùng chạm cao tối thiểu 44 px, vẫn mở được chi tiết khi thiếu ảnh. | Mở `/truy-xuat/BT-DEMO-01` ở khổ điện thoại. Đọc thông tin lô và xưởng, chạm vào ảnh hoặc tên để mở sản phẩm. |
+
+## Đợt 3 – Nghiệm thu ba hành vi API của Buyer
+
+| Mã kế hoạch | Tình huống đã chạy | Kết quả |
+|---|---|---|
+| N1-T5-01 | Cho phiên Buyer hết hạn trong kho phiên, dùng lại cookie, sau đó đăng nhập lại. | Cookie hết hạn nhận 401 ở cả API tài khoản và danh sách RFQ. Cookie mới đọc được RFQ và cookie cũ vẫn bị từ chối. |
+| N1-T2-07 | Tạo nháp xen kẽ cho hai Buyer, lọc DRAFT và lấy từng trang một bản ghi. | Buyer A thấy đúng hai bản nháp của mình trên hai trang khác nhau. Trang thứ ba rỗng, tổng số bản ghi vẫn bằng hai. |
+| N1-T3-06 | Dùng dữ liệu thử để tạo chênh lệch giữa đơn giá phương án và đơn giá báo giá đã khóa, rồi gọi API chấp nhận bằng tài khoản chủ RFQ. | API trả 409 PLAN_STALE. Phương án vẫn PENDING_BUYER, RFQ vẫn BIDDING và số đơn của RFQ bằng 0. |
+
+Ba ca đã được bổ sung vào [buyer.test.js](../backend/test/buyer.test.js). Ngày 30/11/2026, Node Test Runner ghi nhận 10/10 lượt kiểm tra đạt, 0 bỏ qua (gồm cả nhóm cha). Lượt chạy dùng Express, Prisma và CSDL PGlite tạm đã áp migration. Để chạy lại trên PostgreSQL Docker của nhóm, dùng database test riêng đã migrate, đặt `VCRAFT_TEST_DATABASE_URL` và chạy `node --test backend/test/buyer.test.js` từ thư mục gốc.

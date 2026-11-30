@@ -134,6 +134,26 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
   const a = await account('An'),
     b = await account('Binh'),
     artisan = await account('Tho', 'ARTISAN')
+  await t.test('Hết hạn phiên ở server, Buyer đăng nhập lại để tiếp tục', async () => {
+    const buyer = await account('Phien')
+    assert.equal((await call('GET', '/auth/me', buyer.cookie)).data.id, buyer.id)
+    const expired = await db.session.updateMany({
+      where: { sess: { path: ['userId'], equals: buyer.id } },
+      data: { expire: new Date(Date.now() - day) },
+    })
+    assert.equal(expired.count, 1)
+    assert.equal((await call('GET', '/auth/me', buyer.cookie)).status, 401)
+    assert.equal((await call('GET', '/rfqs', buyer.cookie)).status, 401)
+    const login = await call('POST', '/auth/login', null, {
+      email: 'Phien-' + tag + '@example.test',
+      password,
+    })
+    assert.equal(login.status, 200)
+    const fresh = login.cookie.split(';')[0]
+    assert.notEqual(fresh, buyer.cookie)
+    assert.equal((await call('GET', '/rfqs', fresh)).status, 200)
+    assert.equal((await call('GET', '/rfqs', buyer.cookie)).status, 401)
+  })
   const admin = await db.user.create({
     data: {
       fullName: 'Fixture',
@@ -221,6 +241,24 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
     )
     assert.equal((await call('GET', '/rfqs?status=SENT', b.cookie)).data.length, 0)
   })
+  await t.test('Phân trang RFQ theo trạng thái và theo đúng Buyer', async () => {
+    const ownDrafts = []
+    for (const buyer of [a, b, a]) {
+      const created = await call('POST', '/rfqs', buyer.cookie, sample(category))
+      assert.equal(created.status, 201)
+      rfqs.push(created.data.id)
+      if (buyer === a) ownDrafts.push(created.data.id)
+    }
+    const seen = []
+    for (const page of [1, 2, 3]) {
+      const result = await call('GET', '/rfqs?status=DRAFT&limit=1&page=' + page, a.cookie)
+      assert.equal(result.status, 200)
+      assert.deepEqual(result.meta, { page, limit: 1, total: 2, totalPages: 2 })
+      assert.equal(result.data.length, page <= 2 ? 1 : 0)
+      seen.push(...result.data.map((row) => row.id))
+    }
+    assert.deepEqual(seen.sort(), ownDrafts.sort())
+  })
   async function offer() {
     await db.rfq.update({ where: { id }, data: { status: 'BIDDING' } })
     const items = []
@@ -280,6 +318,25 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
     assert.equal((await db.bid.findFirst({ where: { rfqId: id } })).lockedAt, null)
     assert.equal((await call('POST', '/plans/' + p.id + '/accept', a.cookie)).status, 409)
     plan = await offer()
+  })
+  await t.test('Buyer chỉ duyệt được phương án còn khớp với báo giá đã khóa', async () => {
+    const bid = await db.bid.findUniqueOrThrow({
+      where: { rfqId_workshopId: { rfqId: id, workshopId: studio.id } },
+    })
+    await db.bid.update({ where: { id: bid.id }, data: { unitPrice: bid.unitPrice.add(1) } })
+    try {
+      const response = await call('POST', '/plans/' + plan.id + '/accept', a.cookie)
+      assert.equal(response.status, 409)
+      assert.equal(response.error.code, 'PLAN_STALE')
+      assert.equal(await db.order.count({ where: { rfqId: id } }), 0)
+      assert.equal(
+        (await db.allocationPlan.findUniqueOrThrow({ where: { id: plan.id } })).status,
+        'PENDING_BUYER',
+      )
+      assert.equal((await db.rfq.findUniqueOrThrow({ where: { id } })).status, 'BIDDING')
+    } finally {
+      await db.bid.update({ where: { id: bid.id }, data: { unitPrice: bid.unitPrice } })
+    }
   })
   await t.test('Lỗi khi tạo nhiệm vụ hoàn tác cả phương án, RFQ và đơn', async () => {
     const broken = db.$extends({
