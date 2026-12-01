@@ -4,37 +4,6 @@ import { useResource } from '../api/useResource.js'
 import { CardGrid, Gallery, Resource } from '../components/UI.jsx'
 import { week } from './WorkshopEditor.jsx'
 
-export function Village() {
-  const state = useResource('/workshops/map')
-  return (
-    <div className="container section">
-      <h1>Ghé các xưởng gốm</h1>
-      <p>Xem vị trí và lịch đón khách của từng xưởng.</p>
-      <Resource state={state}>
-        {(entries) =>
-          entries.length ? (
-            <ul>
-              {entries.map((entry) => (
-                <li key={entry.slug}>
-                  <Link to={'/xuong/' + entry.slug}>{entry.name}</Link>
-                  {' · '}
-                  <a
-                    href={`https://www.openstreetmap.org/?mlat=${entry.latitude}&mlon=${entry.longitude}#map=17/${entry.latitude}/${entry.longitude}`}
-                  >
-                    Xem vị trí trên OpenStreetMap
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Chưa có xưởng công khai với tọa độ.</p>
-          )
-        }
-      </Resource>
-    </div>
-  )
-}
-
 function WorkshopProducts({ slug }) {
   const state = useResource('/products?' + new URLSearchParams({ workshop: slug, limit: '4' }))
   return (

@@ -14,9 +14,9 @@ const bidList = { include: { workshop }, orderBy: [{ unitPrice: 'asc' }, { id: '
 const withTotals = (bids) =>
   bids.map((b) => ({ ...b, lineTotal: b.unitPrice.mul(b.quantityOffered).toFixed(2) }))
 
-async function pageOf(table, buyerId, query, include) {
+async function pageOf(table, scope, query, include) {
   const { page, limit, status } = query,
-    where = { buyerId, status }
+    where = { ...scope, status }
   const [data, total] = await Promise.all([
     table.findMany({
       where,
@@ -42,10 +42,33 @@ export function buyerRepository(db) {
     if (!row) throw rfqMissing()
     return row
   }
+  async function findOrder(where, details) {
+    const include = details
+      ? {
+          ...orderSummary,
+          tasks: {
+            include: {
+              workshop,
+              batch: {
+                select: {
+                  batchCode: true,
+                  isPublic: true,
+                  workshop: { select: { status: true } },
+                },
+              },
+            },
+            orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+          },
+        }
+      : undefined
+    const order = await db.order.findFirst({ where, include })
+    if (!order) throw orderMissing()
+    return order
+  }
   return {
     transaction: (work) => db.$transaction((tx) => work(buyerRepository(tx))),
     listRfqs: (buyerId, query) =>
-      pageOf(db.rfq, buyerId, query, {
+      pageOf(db.rfq, { buyerId }, query, {
         order: { select: { id: true, status: true } },
         plans: { where: { status: 'PENDING_BUYER' }, select: { id: true }, take: 1 },
       }),
@@ -131,30 +154,10 @@ export function buyerRepository(db) {
         })),
       }),
     updateBids: (rfqId, ids, data) => db.bid.updateMany({ where: { rfqId, id: ids }, data }),
-    listOrders: (buyerId, query) => pageOf(db.order, buyerId, query, orderSummary),
-    async ownedOrder(buyerId, id, details = false) {
-      const include = details
-        ? {
-            ...orderSummary,
-            tasks: {
-              include: {
-                workshop,
-                batch: {
-                  select: {
-                    batchCode: true,
-                    isPublic: true,
-                    workshop: { select: { status: true } },
-                  },
-                },
-              },
-              orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
-            },
-          }
-        : undefined
-      const order = await db.order.findFirst({ where: { buyerId, id }, include })
-      if (!order) throw orderMissing()
-      return order
-    },
+    listOrders: (buyerId, query) => pageOf(db.order, { buyerId }, query, orderSummary),
+    ownedOrder: (buyerId, id, details = false) => findOrder({ id, buyerId }, details),
+    listAdminOrders: (query) => pageOf(db.order, {}, query, orderSummary),
+    adminOrder: (id) => findOrder({ id }, true),
     receive: (id, buyerId) =>
       db.order.updateMany({
         where: { id, buyerId, status: 'READY' },

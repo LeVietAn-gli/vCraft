@@ -3,10 +3,11 @@ import { createMedia } from '../src/modules/media/media.service.js'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { request } from 'node:http'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import test from 'node:test'
-import { createApp } from '../src/app.js'
+import { invitationRoutes } from '../src/modules/invitations/invitations.routes.js'
+import { taskRoutes } from '../src/modules/tasks/tasks.routes.js'
+import { createApp, requireArtisan } from '../src/app.js'
 import { installAuth } from '../src/modules/auth/auth.js'
 import { buyerRoutes } from '../src/modules/buyer/buyer.routes.js'
 import { draft, patch, checkDates } from '../src/modules/buyer/buyer.schema.js'
@@ -47,24 +48,24 @@ test('RFQ kiểm tra dữ liệu đầu vào và cập nhật từng trường',
 })
 
 const url = process.env.VCRAFT_TEST_DATABASE_URL
-test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
+test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
   const db = connectDatabase(url)
   const tag = randomUUID(),
     origin = 'http://buyer.test'
-  const socketPath =
-    process.platform === 'win32'
-      ? '//./pipe/vcraft-test-' + tag
-      : join(tmpdir(), 'vcraft-' + tag + '.sock')
   let store
   const server = createApp({
     repository: workshopRepository(db),
     media: createMedia(tmpdir(), 1),
     origin,
-    supplementalRoutes: buyerRoutes(db),
+    supplementalRoutes: [
+      buyerRoutes(db),
+      taskRoutes(db, requireArtisan),
+      invitationRoutes(db, requireArtisan),
+    ],
     installSession: (app) => {
       store = installAuth(app, { db, connectionString: url, secret: randomUUID(), secure: false })
     },
-  }).listen(socketPath)
+  }).listen(0, '127.0.0.1')
   await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject))
   const users = [],
     categories = [],
@@ -91,7 +92,8 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
         {
           method,
           path: '/api' + path,
-          socketPath,
+          host: '127.0.0.1',
+          port: server.address().port,
           headers: {
             ...(source ? { Origin: source } : {}),
             ...(cookie ? { Cookie: cookie } : {}),
@@ -134,7 +136,9 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
   }
   const a = await account('An'),
     b = await account('Binh'),
-    artisan = await account('Tho', 'ARTISAN')
+    artisan = await account('Tho', 'ARTISAN'),
+    secondArtisan = await account('ThoHai', 'ARTISAN'),
+    admin = await account('QuanLy', 'ADMIN')
   await t.test('Hết hạn phiên ở server, Buyer đăng nhập lại để tiếp tục', async () => {
     const buyer = await account('Phien')
     assert.equal((await call('GET', '/auth/me', buyer.cookie)).data.id, buyer.id)
@@ -155,15 +159,6 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
     assert.equal((await call('GET', '/rfqs', fresh)).status, 200)
     assert.equal((await call('GET', '/rfqs', buyer.cookie)).status, 401)
   })
-  const admin = await db.user.create({
-    data: {
-      fullName: 'Fixture',
-      email: 'admin-' + tag + '@example.test',
-      role: 'ADMIN',
-      passwordHash: 'unused',
-    },
-  })
-  users.push(admin.id)
   const addCategory = async (name) => {
     const c = await db.category.create({ data: { name, slug: name + tag } })
     categories.push(c.id)
@@ -206,11 +201,28 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
     studios.push(result.id)
     return result
   }
-  const second = await addStudio('second', {})
+  const second = await db.workshop.create({
+    data: {
+      ownerId: secondArtisan.id,
+      name: 'Xưởng thứ hai',
+      slug: 'second' + tag,
+      address: 'Huế',
+      status: 'APPROVED',
+      categories: { create: { categoryId: category } },
+    },
+  })
+  studios.push(second.id)
   await addStudio('pending', { status: 'PENDING' })
   await addStudio('closed', { acceptsOrders: false })
   let id, plan, order
   await t.test('Phiên, quyền sở hữu, nháp, matching và gửi lặp', async () => {
+    const account = await call('GET', '/auth/me', a.cookie)
+    assert.equal(account.status, 200)
+    assert.equal(account.data.id, a.id)
+    assert.equal(account.data.role, 'BUYER')
+    assert.equal(account.data.fullName, 'An')
+    assert.equal(account.data.phone, '0900000000')
+    assert.equal(Object.hasOwn(account.data, 'passwordHash'), false)
     assert.equal((await call('GET', '/rfqs')).status, 401)
     assert.equal((await call('GET', '/rfqs', artisan.cookie)).status, 403)
     assert.equal(
@@ -259,6 +271,28 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
       seen.push(...result.data.map((row) => row.id))
     }
     assert.deepEqual(seen.sort(), ownDrafts.sort())
+  })
+  await t.test('Lời mời của đúng xưởng và ghi nhận đã xem một lần', async () => {
+    assert.equal((await call('GET', '/invitations')).status, 401)
+    assert.equal((await call('GET', '/invitations', a.cookie)).status, 403)
+    assert.equal((await call('GET', '/invitations', admin.cookie)).status, 403)
+    const listed = await call('GET', '/invitations?status=INVITED', artisan.cookie)
+    assert.equal(listed.status, 200)
+    assert.equal(listed.meta.total, 1)
+    const [invitation] = listed.data
+    const path = '/invitations/' + invitation.id
+    assert.equal(invitation.rfq.title, 'Đặt cốc gốm')
+    assert.equal(Object.hasOwn(invitation.rfq, 'contactPhone'), false)
+    assert.equal((await call('GET', path, secondArtisan.cookie)).status, 404)
+    assert.equal((await call('PATCH', path + '/view', secondArtisan.cookie)).status, 404)
+    assert.equal((await call('GET', path, artisan.cookie)).data.status, 'INVITED')
+    const opened = await call('PATCH', path + '/view', artisan.cookie)
+    assert.equal(opened.status, 200)
+    assert.equal(opened.data.status, 'VIEWED')
+    assert.ok(opened.data.viewedAt)
+    const reopened = await call('PATCH', path + '/view', artisan.cookie)
+    assert.equal(reopened.data.viewedAt, opened.data.viewedAt)
+    assert.equal((await call('GET', '/invitations?status=INVITED', artisan.cookie)).meta.total, 0)
   })
   async function offer() {
     await db.rfq.update({ where: { id }, data: { status: 'BIDDING' } })
@@ -376,24 +410,76 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
       (await call('POST', '/orders/' + order.id + '/confirm-received', a.cookie)).status,
       409,
     )
-    await db.productionTask.updateMany({
-      where: { orderId: order.id, workshopId: studio.id },
-      data: { completedQuantity: 60, status: 'COMPLETED' },
+    assert.equal((await call('GET', '/tasks', a.cookie)).status, 403)
+    assert.equal((await call('GET', '/tasks', admin.cookie)).status, 403)
+    const [firstTask] = (await call('GET', '/tasks?status=ASSIGNED', artisan.cookie)).data
+    const [secondTask] = (await call('GET', '/tasks?status=ASSIGNED', secondArtisan.cookie)).data
+    const firstPath = '/tasks/' + firstTask.id
+    const secondPath = '/tasks/' + secondTask.id
+    assert.equal((await call('GET', secondPath, artisan.cookie)).status, 404)
+    assert.equal(
+      (await call('PATCH', secondPath + '/progress', artisan.cookie, { status: 'COMPLETED' }))
+        .status,
+      404,
+    )
+    assert.equal((await call('GET', firstPath, artisan.cookie)).data.order.code, order.code)
+    assert.equal(
+      (
+        await call('PATCH', firstPath + '/progress', artisan.cookie, {
+          status: 'IN_PROGRESS',
+          completedQuantity: 61,
+        })
+      ).status,
+      400,
+    )
+
+    const started = await call('PATCH', firstPath + '/progress', artisan.cookie, {
+      status: 'IN_PROGRESS',
+      completedQuantity: 30,
+      progressNote: 'Đã chuẩn bị xong phôi.',
     })
-    assert.deepEqual((await call('GET', '/orders/' + order.id, a.cookie)).data.progress, {
-      completedQuantity: 60,
-      quantity: 100,
-    })
+    assert.equal(started.status, 200)
+    assert.ok(started.data.startedAt)
+    assert.equal((await call('GET', '/rfqs/' + id, a.cookie)).data.status, 'IN_PRODUCTION')
+    assert.equal(
+      (await call('PATCH', firstPath + '/progress', artisan.cookie, { status: 'ASSIGNED' })).status,
+      409,
+    )
+    const observed = await call('GET', '/orders/' + order.id, admin.cookie)
+    assert.equal(observed.status, 200)
+    assert.equal(observed.data.status, 'IN_PRODUCTION')
+    assert.deepEqual(observed.data.progress, { completedQuantity: 30, quantity: 100 })
+    assert.ok((await call('GET', '/orders', admin.cookie)).data.some((row) => row.id === order.id))
     assert.equal(
       (await call('POST', '/orders/' + order.id + '/confirm-received', a.cookie)).status,
       409,
     )
-    await db.productionTask.updateMany({
-      where: { orderId: order.id, workshopId: second.id },
-      data: { completedQuantity: 40, status: 'COMPLETED' },
-    })
-    await db.order.update({ where: { id: order.id }, data: { status: 'READY' } })
-    await db.rfq.update({ where: { id }, data: { status: 'IN_PRODUCTION' } })
+
+    const finished = await Promise.all([
+      call('PATCH', firstPath + '/progress', artisan.cookie, { status: 'COMPLETED' }),
+      call('PATCH', secondPath + '/progress', secondArtisan.cookie, { status: 'COMPLETED' }),
+    ])
+    assert.deepEqual(
+      finished.map(({ status }) => status),
+      [200, 200],
+    )
+    assert.deepEqual(
+      finished.map(({ data }) => data.completedQuantity),
+      [60, 40],
+    )
+    assert.equal(finished[0].data.startedAt, started.data.startedAt)
+    assert.ok(finished[1].data.startedAt)
+    assert.ok(finished[1].data.completedAt)
+    assert.equal(
+      (await call('PATCH', firstPath + '/progress', artisan.cookie, { progressNote: 'Sửa lại' }))
+        .error.code,
+      'TASK_COMPLETED',
+    )
+    assert.equal((await call('GET', '/orders/' + order.id, a.cookie)).data.status, 'READY')
+    assert.equal(
+      (await call('POST', '/orders/' + order.id + '/confirm-received', admin.cookie)).status,
+      403,
+    )
     assert.deepEqual((await call('GET', '/orders/' + order.id, a.cookie)).data.progress, {
       completedQuantity: 100,
       quantity: 100,

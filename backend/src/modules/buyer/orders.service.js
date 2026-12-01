@@ -53,23 +53,30 @@ export async function acceptInTransaction(tx, buyerId, id) {
   await tx.updateBids(plan.rfqId, { notIn: chosen }, { status: 'REJECTED', lockedAt })
   return { order, alreadyProcessed: false }
 }
+function orderProgress(order) {
+  const tasks = order.tasks.map(({ batch, ...task }) => ({
+    ...task,
+    batchCode: batch?.isPublic && batch.workshop.status === 'APPROVED' ? batch.batchCode : null,
+  }))
+  const progress = tasks.reduce(
+    (sum, t) => ({
+      quantity: sum.quantity + t.quantity,
+      completedQuantity: sum.completedQuantity + t.completedQuantity,
+    }),
+    { quantity: 0, completedQuantity: 0 },
+  )
+  return { ...order, tasks, progress }
+}
 export function ordersService(repo) {
   return {
     list: repo.listOrders,
     async detail(buyerId, id) {
       const order = await repo.ownedOrder(buyerId, id, true)
-      const tasks = order.tasks.map(({ batch, ...task }) => ({
-        ...task,
-        batchCode: batch?.isPublic && batch.workshop.status === 'APPROVED' ? batch.batchCode : null,
-      }))
-      const progress = tasks.reduce(
-        (sum, t) => ({
-          quantity: sum.quantity + t.quantity,
-          completedQuantity: sum.completedQuantity + t.completedQuantity,
-        }),
-        { quantity: 0, completedQuantity: 0 },
-      )
-      return { ...order, tasks, progress }
+      return orderProgress(order)
+    },
+    listAdmin: repo.listAdminOrders,
+    async detailAdmin(id) {
+      return orderProgress(await repo.adminOrder(id))
     },
     async accept(buyerId, id) {
       try {

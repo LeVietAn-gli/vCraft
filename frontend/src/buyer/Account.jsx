@@ -43,6 +43,30 @@ export function BuyerArea() {
   )
 }
 
+export function RoleArea({ role, title }) {
+  const { state, user } = useAccount()
+  const { pathname, search, hash } = useLocation()
+  const login = '/dang-nhap?' + new URLSearchParams({ next: pathname + search + hash })
+  if (state.error?.status === 401) return <Navigate replace to={login} />
+  return (
+    <div className="container section stack">
+      <Resource state={state}>
+        {() =>
+          user.role === role ? (
+            <Outlet />
+          ) : (
+            <section>
+              <h1>{title}</h1>
+              <p>Tài khoản hiện tại không có quyền truy cập khu vực này.</p>
+              <Link to={login}>Đổi tài khoản</Link>
+            </section>
+          )
+        }
+      </Resource>
+    </div>
+  )
+}
+
 export function AccountMenu() {
   const { user, reload } = useAccount()
   const [error, setError] = useState('')
@@ -61,11 +85,13 @@ export function AccountMenu() {
     <>
       {user?.role === 'ARTISAN' && (
         <>
-          <Link to="/nghe-nhan/ho-so">Hồ sơ xưởng</Link>
+          <Link to="/nghe-nhan">Khu vực nghệ nhân</Link>
           <Link to="/nghe-nhan/san-pham">Quản lý sản phẩm</Link>
           <Link to="/nghe-nhan/lo-san-xuat">Lô sản xuất</Link>
+          <Link to="/nghe-nhan/nhiem-vu">Nhiệm vụ</Link>
         </>
       )}
+      {user?.role === 'ADMIN' && <Link to="/admin/don-hang">Đơn toàn làng</Link>}
       {user?.role === 'BUYER' && (
         <>
           <Link to="/buyer/rfq">Yêu cầu báo giá</Link>
@@ -96,14 +122,19 @@ export function AccountForm({ register = false, demo = false }) {
   const navigate = useNavigate()
   const { search, state } = useLocation()
   const next = new URLSearchParams(search).get('next')
-  let destination = '/buyer/rfq'
+  const destinations = { BUYER: '/buyer/rfq', ARTISAN: '/nghe-nhan', ADMIN: '/admin/don-hang' }
   if (next?.startsWith('/')) {
     try {
       const url = new URL(next, window.location.origin)
-      if (url.origin === window.location.origin && /^\/buyer(?:\/|$)/.test(url.pathname))
-        destination = url.pathname + url.search + url.hash
+      if (url.origin === window.location.origin) {
+        const roots = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: '/admin' }
+        for (const [role, root] of Object.entries(roots)) {
+          if (url.pathname === root || url.pathname.startsWith(root + '/'))
+            destinations[role] = url.pathname + url.search + url.hash
+        }
+      }
     } catch {
-      // An invalid return address falls back to the RFQ list.
+      // Keep the default landing page for each role.
     }
   }
   async function submit(event) {
@@ -124,10 +155,7 @@ export function AccountForm({ register = false, demo = false }) {
         body: { email: body.email, password: body.password },
       })
       reload()
-      navigate(
-        data.role === 'BUYER' ? destination : data.role === 'ARTISAN' ? '/nghe-nhan/ho-so' : '/',
-        { replace: true },
-      )
+      navigate(destinations[data.role] ?? '/', { replace: true })
     } catch (e) {
       if (registered) {
         navigate('/dang-nhap' + search, {

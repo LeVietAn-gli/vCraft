@@ -1,137 +1,174 @@
-import { seedBuyers } from './buyer-seed.js'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readConfig } from '../src/config/env.js'
 import { createMedia } from '../src/modules/media/media.service.js'
 import { connectDatabase } from '../src/modules/workshops/workshops.repository.js'
+import { batches, categories, studios } from './artisan-demo-data.js'
+import { seedBuyers } from './buyer-seed.js'
 
 const config = readConfig()
 if (config.NODE_ENV === 'production') throw new Error('Seed chỉ dành cho database demo.')
-const database = connectDatabase(config.DATABASE_URL)
+const db = connectDatabase(config.DATABASE_URL)
 const directory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
 const media = createMedia(directory, config.MAX_UPLOAD_MB)
-const asset = (name) => ({
-  path: fileURLToPath(new URL('../../frontend/public/images/' + name + '.webp', import.meta.url)),
-})
-await mkdir(directory, { recursive: true })
-const image = (name, persist) => media.upload([asset(name)], {}, ([files]) => persist(files))
+const photos = ['ve-men-lam', 'gom-men-lam', 'tho-gom']
 
-try {
-  for (const [email, fullName, role] of [
-    ['admin@vcraft.local', 'Ban quản lý demo', 'ADMIN'],
-    ['buyer1@vcraft.local', 'Người mua demo', 'BUYER'],
-    ['xuong1@vcraft.local', 'Nghệ nhân xưởng Men Lam', 'ARTISAN'],
-    ['cho-duyet1@vcraft.local', 'Nghệ nhân xưởng Lửa Ấm', 'ARTISAN'],
-  ]) {
-    await database.user.upsert({
-      where: { email },
-      update: {},
-      create: { email, fullName, role, passwordHash: 'DEMO_SESSION_ONLY' },
-    })
-  }
-  const category = await database.category.upsert({
-    where: { slug: 'gom-gia-dung' },
+function image(name, persist) {
+  const path = fileURLToPath(
+    new URL('../../frontend/public/images/' + name + '.webp', import.meta.url),
+  )
+  return media.upload([{ path }], {}, ([files]) => persist(files))
+}
+
+async function user(account, fullName, role) {
+  const email = account + '@vcraft.local'
+  const row = await db.user.upsert({
+    where: { email },
     update: {},
-    create: { slug: 'gom-gia-dung', name: 'Gốm gia dụng' },
+    create: { email, fullName, role, passwordHash: 'DEMO_SESSION_ONLY' },
   })
-  for (const [email, slug, name, status] of [
-    ['xuong1@vcraft.local', 'men-lam', 'Xưởng gốm Men Lam', 'APPROVED'],
-    ['cho-duyet1@vcraft.local', 'lua-am', 'Xưởng gốm Lửa Ấm', 'PENDING'],
-  ]) {
-    const owner = await database.user.findUniqueOrThrow({ where: { email } })
-    const workshop = await database.workshop.upsert({
-      where: { ownerId: owner.id },
-      update: {},
-      create: {
-        slug,
-        name,
-        ownerId: owner.id,
-        status,
-        address: 'Bát Tràng, Hà Nội',
-        description: 'Hồ sơ minh họa quy trình làm gốm và đón khách tham quan.',
-        history: 'Gia đình truyền nghề vuốt dáng, vẽ men lam và nung gốm qua các thế hệ.',
-        latitude: 20.976,
-        longitude: 105.916,
-        isOpenForVisit: true,
-        openingHours: { sat: [['08:00', '16:30']], sun: [['08:00', '16:30']] },
-        categories: { create: { categoryId: category.id } },
+  if (row.role !== role) throw new Error('Tài khoản demo có vai trò khác: ' + email)
+  return row
+}
+
+async function seedBatch(spec, workshopId, ownerId, products) {
+  const batch = await db.productionBatch.upsert({
+    where: { batchCode: spec.code },
+    update: {},
+    create: {
+      batchCode: spec.code,
+      name: spec.name,
+      workshopId,
+      status: 'COMPLETED',
+      isPublic: true,
+      startedAt: new Date(spec.start),
+      completedAt: new Date(spec.end),
+      products: {
+        create: products.map((productId, index) => ({ productId, quantity: index ? 4 : 10 })),
       },
-    })
-    if (!(await database.workshopImage.count({ where: { workshopId: workshop.id } }))) {
-      await image('tho-gom', (files) =>
-        database.workshopImage.create({
-          data: { ...files, workshopId: workshop.id, altText: 'Ảnh minh họa người thợ vuốt gốm' },
-        }),
-      )
-    }
-    if (workshop.slug !== 'men-lam') continue
-    const products = []
-    for (const [slug, name, photo, altText, price] of [
-      ['bat-ve-men-lam', 'Bát vẽ men lam', 've-men-lam', 'Nghệ nhân vẽ nét lam lên bát', 120000],
-      ['bo-chen-men-lam', 'Bộ chén men lam', 'gom-men-lam', 'Bình và chén men lam', 420000],
-    ]) {
-      const product = await database.product.upsert({
-        where: { slug },
-        update: {},
-        create: {
-          slug,
-          name,
-          workshopId: workshop.id,
-          categoryId: category.id,
-          price,
-          status: 'VISIBLE',
-        },
-      })
-      if (product.workshopId !== workshop.id)
-        throw new Error('Slug sản phẩm demo thuộc xưởng khác.')
-      if (!(await database.productImage.count({ where: { productId: product.id } }))) {
-        await image(photo, (files) =>
-          database.productImage.create({
-            data: { ...files, productId: product.id, altText, isPrimary: true },
-          }),
-        )
-      }
-      products.push(product)
-    }
-    const batch = await database.productionBatch.upsert({
-      where: { batchCode: 'BT-DEMO-01' },
-      update: {},
-      create: {
-        batchCode: 'BT-DEMO-01',
-        name: 'Lô gốm men lam minh họa',
-        workshopId: workshop.id,
-        status: 'COMPLETED',
-        isPublic: true,
-        startedAt: new Date('2026-11-10T02:00:00Z'),
-        completedAt: new Date('2026-11-13T03:00:00Z'),
-        products: {
-          create: products.map(({ id }, index) => ({ productId: id, quantity: index ? 4 : 10 })),
-        },
-      },
-    })
-    const milestone = await database.productionMilestone.upsert({
-      where: { batchId_orderIndex: { batchId: batch.id, orderIndex: 0 } },
+    },
+  })
+  if (batch.workshopId !== workshopId) throw new Error('Mã lô demo đã được dùng: ' + spec.code)
+  for (const [orderIndex, [title, description, occurredAt, photo]] of spec.milestones.entries()) {
+    const marker = await db.productionMilestone.upsert({
+      where: { batchId_orderIndex: { batchId: batch.id, orderIndex } },
       update: {},
       create: {
         batchId: batch.id,
-        orderIndex: 0,
-        title: 'Vẽ nét lam',
-        description: 'Nghệ nhân tạo họa tiết trước khi phủ men và nung.',
-        occurredAt: new Date('2026-11-11T03:00:00Z'),
-        updatedById: owner.id,
+        orderIndex,
+        title,
+        description,
+        occurredAt: new Date(occurredAt),
+        updatedById: ownerId,
       },
     })
-    if (!(await database.milestoneImage.count({ where: { milestoneId: milestone.id } }))) {
-      await image('ve-men-lam', (files) =>
-        database.milestoneImage.create({
-          data: { ...files, milestoneId: milestone.id, altText: 'Mô phỏng công đoạn vẽ men lam' },
+    if (
+      marker.title === title &&
+      !(await db.milestoneImage.count({ where: { milestoneId: marker.id } }))
+    ) {
+      await image(photo, (files) =>
+        db.milestoneImage.create({
+          data: {
+            ...files,
+            milestoneId: marker.id,
+            altText: 'Ảnh minh họa công đoạn ' + title.toLowerCase(),
+          },
         }),
       )
     }
   }
-  await seedBuyers(database, config.VCRAFT_DEMO_PASSWORD)
-  console.info('Đã nạp xưởng, sản phẩm, lô và tài khoản demo.')
+}
+
+async function seedStudio(spec, categoryIds) {
+  const owner = await user(spec.account, 'Nghệ nhân xưởng ' + spec.name, 'ARTISAN')
+  const [latitude, longitude] = spec.position
+  const workshop = await db.workshop.upsert({
+    where: { ownerId: owner.id },
+    update: {},
+    create: {
+      ownerId: owner.id,
+      slug: spec.slug,
+      name: 'Xưởng gốm ' + spec.name,
+      status: spec.pending ? 'PENDING' : 'APPROVED',
+      address: 'Bát Tràng, Hà Nội (vị trí minh họa)',
+      description: 'Hồ sơ mẫu giới thiệu sản phẩm và công đoạn làm gốm.',
+      history: 'Gia đình truyền nghề vuốt dáng, trang trí men và nung gốm qua các thế hệ.',
+      latitude,
+      longitude,
+      isOpenForVisit: spec.visits,
+      acceptsOrders: spec.orders,
+      openingHours: spec.visits ? { sat: [['08:00', '16:30']], sun: [['08:00', '16:30']] } : {},
+      categories: { create: spec.categories.map((index) => ({ categoryId: categoryIds[index] })) },
+    },
+  })
+  if (workshop.slug !== spec.slug)
+    throw new Error('Tài khoản demo gắn với xưởng khác: ' + spec.account)
+  if (!(await db.workshopImage.count({ where: { workshopId: workshop.id } }))) {
+    await image('tho-gom', (files) =>
+      db.workshopImage.create({
+        data: { ...files, workshopId: workshop.id, altText: 'Ảnh minh họa người thợ vuốt gốm' },
+      }),
+    )
+  }
+
+  const links = await db.workshopCategory.findMany({
+    where: { workshopId: workshop.id },
+    select: { categoryId: true },
+  })
+  const linked = new Set(links.map(({ categoryId }) => categoryId))
+  const products = []
+  for (const [index, name] of spec.products.entries()) {
+    const legacy =
+      spec.slug === 'men-lam' ? ['bat-ve-men-lam', 'bo-chen-men-lam'][index] : undefined
+    const slug = legacy ?? spec.slug + '-mau-' + (index + 1)
+    const categoryId = categoryIds[spec.categories[legacy ? 0 : index % spec.categories.length]]
+    let product = await db.product.findUnique({ where: { slug } })
+    if (!product) {
+      const assigned = linked.has(categoryId) ? categoryId : links[0]?.categoryId
+      if (!assigned) throw new Error('Xưởng demo cần ít nhất một danh mục: ' + spec.slug)
+      await image(photos[index % photos.length], async (files) => {
+        product = await db.product.create({
+          data: {
+            slug,
+            name,
+            workshopId: workshop.id,
+            categoryId: assigned,
+            price: legacy ? [120000, 420000][index] : 95000 + index * 35000,
+            status: 'VISIBLE',
+            images: { create: { ...files, altText: 'Ảnh gốm minh họa', isPrimary: true } },
+          },
+        })
+      })
+    }
+    if (product.workshopId !== workshop.id)
+      throw new Error('Slug sản phẩm demo đã được dùng: ' + slug)
+    if (!(await db.productImage.count({ where: { productId: product.id } }))) {
+      await image(photos[index % photos.length], (files) =>
+        db.productImage.create({
+          data: { ...files, productId: product.id, altText: 'Ảnh gốm minh họa', isPrimary: true },
+        }),
+      )
+    }
+    products.push(product.id)
+  }
+  if (spec.slug === 'men-lam') {
+    for (const batch of batches) await seedBatch(batch, workshop.id, owner.id, products.slice(0, 2))
+  }
+}
+
+try {
+  await mkdir(directory, { recursive: true })
+  await user('admin', 'Ban quản lý demo', 'ADMIN')
+  await user('buyer1', 'Người mua demo', 'BUYER')
+  const categoryIds = []
+  for (const [slug, name] of categories) {
+    const row = await db.category.upsert({ where: { slug }, update: {}, create: { slug, name } })
+    categoryIds.push(row.id)
+  }
+  for (const studio of studios) await seedStudio(studio, categoryIds)
+  await seedBuyers(db, config.VCRAFT_DEMO_PASSWORD)
+  console.info('Đã nạp 8 hồ sơ xưởng, 30 sản phẩm, hai lô và tài khoản demo.')
 } finally {
-  await database.$disconnect()
+  await db.$disconnect()
 }

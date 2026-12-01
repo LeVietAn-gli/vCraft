@@ -20,6 +20,10 @@ export function buyerController(rfqs, orders) {
   return {
     listRfqs: list(rfqs.list),
     listOrders: list(orders.list),
+    listAdminOrders: async (req, res) =>
+      res.json(toWire(await orders.listAdmin(req.validated.query))),
+    adminOrder: async (req, res) =>
+      res.json({ data: toWire(await orders.detailAdmin(req.params.id)) }),
     rfq: detail(rfqs.detail),
     bids: detail(rfqs.bids),
     currentPlan: detail(rfqs.currentPlan),

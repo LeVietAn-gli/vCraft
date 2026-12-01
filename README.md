@@ -25,7 +25,7 @@ Mở [http://localhost:5173](http://localhost:5173). Chọn **Hồ sơ xưởng 
 
 - Hồ sơ công khai `/xuong/men-lam`
 - Hồ sơ đang chờ duyệt `/xuong/lua-am` (API công khai trả 404)
-- Truy xuất lô mẫu `/truy-xuat/BT-DEMO-01`
+- Truy xuất hai lô mẫu tại `/truy-xuat/BT-DEMO-01` và `/truy-xuat/BT-DEMO-02`
 
 ## Chạy phần Buyer
 
@@ -45,11 +45,16 @@ Mở `/dang-ky` để tạo tài khoản người mua, hoặc vào `/dang-nhap` 
 |---|---|
 | Tạo từ `/buyer/rfq/tao` hoặc từ trang sản phẩm | Liên hệ tự điền. Có thể lưu nháp rồi sửa, hoặc gửi đến các xưởng phù hợp. |
 | Buyer 1 mở `RFQ-DEMO-02` từ `/buyer/rfq` | So sánh báo giá và xem phương án. Chấp nhận để tạo đơn, hoặc từ chối kèm lý do. |
+| Buyer 1 chọn `RFQ-DEMO-06` | Phương án mẫu giao 60 chiếc cho Men Lam và 40 chiếc cho Men Ngọc. Chấp nhận để tạo hai nhiệm vụ. |
 | Buyer 1 mở đơn chờ nhận từ `/buyer/don-hang` | Xem tiến độ và xác nhận đã nhận hàng. |
 | Buyer 2 mở đơn đang sản xuất | Xem 40/100 chiếc đã hoàn thành. Buyer 3 có một RFQ đã gửi. |
 | Chạy seed lần nữa | Quyết định đã thực hiện và tiến độ đã lưu được giữ nguyên. |
 
-Nhánh này cung cấp thao tác của Buyer và dữ liệu mẫu để demo các giai đoạn. Báo giá mới, phương án mới, cập nhật sản xuất và tin nổi bật của làng sẽ đến từ các module của thành viên phụ trách. Trên nhánh hiện tại, một RFQ mới gửi sẽ chờ ở bước nhận báo giá.
+Ở bản hiện tại, Artisan quản lý lô, QR, lời mời và tiến độ nhiệm vụ. Admin xem tiến độ đơn toàn làng. RFQ mới gửi sẽ chờ khâu báo giá và lập phương án của module N3. Xem [biên bản bàn giao Artisan Tuần 6](docs/N2-Tuan-6.md) để đối chiếu ca nghiệm thu và phạm vi tích hợp.
+
+## Nguồn ảnh và bản đồ
+
+Các tệp WebP trong `frontend/public/images/` là ảnh minh họa nghề gốm tạo bằng OpenAI ImageGen, kế thừa từ bản vCraft của nhóm. Seed tái sử dụng ảnh này cho xưởng, sản phẩm và nhật ký. Tên xưởng và tọa độ seed là dữ liệu minh họa. Bản đồ dùng Leaflet và ghi nguồn OpenStreetMap ngay trên bản đồ. Logo và favicon lấy từ mã nguồn của nhóm.
 
 ### Demo và vấn đáp Buyer (N1-T6-07)
 

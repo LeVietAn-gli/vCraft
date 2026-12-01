@@ -21,7 +21,7 @@ const url = process.env.VCRAFT_TEST_DATABASE_URL
 const origin = 'http://localhost:5173'
 const password = 'week-one-test-password'
 
-test('N2 tuần 1–3: API, quyền, upload và ràng buộc PostgreSQL', { skip: !url }, async (t) => {
+test('N2 tuần 1–5: API, quyền, upload và ràng buộc PostgreSQL', { skip: !url }, async (t) => {
   const database = connectDatabase(url)
   const directory = await mkdtemp(join(tmpdir(), 'vcraft-n2-test-'))
   const users = await Promise.all(
@@ -118,6 +118,50 @@ test('N2 tuần 1–3: API, quyền, upload và ràng buộc PostgreSQL', { skip
     .png()
     .toBuffer()
   const goodFile = new Blob([goodPhoto], { type: 'image/png' })
+
+  await t.test('Bản đồ dùng tọa độ đã lưu và lọc xưởng công khai', async () => {
+    const open = {
+      latitude: 20.976,
+      longitude: 105.916,
+      isOpenForVisit: true,
+      openingHours: {
+        sat: [['08:00', '16:30']],
+      },
+    }
+    assert.equal((await send(profile, { method: 'PATCH', cookie: owner, body: open })).status, 200)
+    assert.equal(
+      (await send(profile, { method: 'PATCH', cookie: waiting, body: open })).status,
+      200,
+    )
+    assert.equal(
+      (
+        await send(profile, {
+          method: 'PATCH',
+          cookie: anotherOwner,
+          body: {
+            latitude: 20.978,
+            longitude: 105.919,
+          },
+        })
+      ).status,
+      200,
+    )
+    const map = '/api/workshops/map?categoryId=' + category.id
+    const all = (await (await send(map)).json()).data
+    assert.deepEqual(all.map(({ slug }) => slug).sort(), [studio.slug, secondStudio.slug].sort())
+    const visiting = (await (await send(map + '&isOpenForVisit=true')).json()).data
+    assert.deepEqual(
+      visiting.map(({ slug }) => slug),
+      [studio.slug],
+    )
+    assert.equal(Number(visiting[0].latitude), open.latitude)
+    assert.deepEqual(visiting[0].openingHours, open.openingHours)
+    const hidden = (await (await send(map + '&isOpenForVisit=false')).json()).data
+    assert.deepEqual(
+      hidden.map(({ slug }) => slug),
+      [secondStudio.slug],
+    )
+  })
 
   await t.test(
     'đúng owner, trường công khai giới hạn, PENDING chỉnh được, sai Origin bị chặn',
@@ -343,6 +387,22 @@ test('N2 tuần 1–3: API, quyền, upload và ràng buộc PostgreSQL', { skip
         .status,
       404,
     )
+    const spoofedProductPhoto = new FormData()
+    spoofedProductPhoto.append(
+      'images',
+      new Blob(['not an image'], { type: 'image/png' }),
+      'fake.png',
+    )
+    assert.equal(
+      (
+        await send(url + '/images', {
+          method: 'POST',
+          body: spoofedProductPhoto,
+          cookie: owner,
+        })
+      ).status,
+      415,
+    )
     const uploaded = await send(url + '/images', {
       method: 'POST',
       body: makeForm(),
@@ -410,10 +470,57 @@ test('N2 tuần 1–3: API, quyền, upload và ràng buộc PostgreSQL', { skip
       (await send(url + '/images/' + two.id, { method: 'DELETE', cookie: owner })).status,
       204,
     )
-    assert.equal((await send(two.thumbUrl)).status, 404)
-    assert(!(await readdir(directory)).includes(two.thumbUrl.split('/').at(-1)))
+    for (const variant of [two.thumbUrl, two.imageUrl]) {
+      assert.equal((await send(variant)).status, 404)
+      assert(!(await readdir(directory)).includes(variant.split('/').at(-1)))
+    }
+    const replacementBody = new FormData()
+    replacementBody.append('images', goodFile, 'replacement.png')
+    const replacementResponse = await send(url + '/images', {
+      method: 'POST',
+      body: replacementBody,
+      cookie: owner,
+    })
+    assert.equal(replacementResponse.status, 201)
+    const {
+      data: [replacement],
+    } = await replacementResponse.json()
     assert.equal(
-      (await send(url + '/images/' + one.id, { method: 'DELETE', cookie: owner })).status,
+      (
+        await send(url + '/images/' + replacement.id + '/primary', {
+          method: 'PATCH',
+          cookie: owner,
+        })
+      ).status,
+      200,
+    )
+    assert.equal(
+      (
+        await send(url + '/images/' + one.id, {
+          method: 'DELETE',
+          cookie: owner,
+        })
+      ).status,
+      204,
+    )
+    for (const variant of [one.thumbUrl, one.imageUrl]) {
+      assert.equal((await send(variant)).status, 404)
+      assert(!(await readdir(directory)).includes(variant.split('/').at(-1)))
+    }
+    for (const [variant, width] of [
+      [replacement.thumbUrl, 400],
+      [replacement.imageUrl, 900],
+    ]) {
+      const response = await send(variant)
+      assert.equal(response.status, 200)
+      assert.equal((await sharp(Buffer.from(await response.arrayBuffer())).metadata()).width, width)
+    }
+    assert.deepEqual(
+      (await readdir(directory)).filter((file) => file !== '.staging').sort(),
+      [replacement.thumbUrl, replacement.imageUrl].map((url) => url.split('/').at(-1)).sort(),
+    )
+    assert.equal(
+      (await send(url + '/images/' + replacement.id, { method: 'DELETE', cookie: owner })).status,
       409,
     )
     assert.equal((await patch({ status: 'HIDDEN' })).status, 200)
@@ -568,6 +675,9 @@ test('N2 tuần 1–3: API, quyền, upload và ràng buộc PostgreSQL', { skip
     assert((await published.json()).data.startedAt)
     assert.equal((await send(endpoint, { method: 'DELETE', cookie: owner })).status, 409)
     const { data: publicBatch } = await (await send(trace)).json()
+    const lowercase = await send(trace.toLowerCase())
+    assert.equal(lowercase.status, 200)
+    assert.equal((await lowercase.json()).data.batchCode, batch.batchCode)
     assert.equal(publicBatch.id, undefined)
     assert.equal(publicBatch.workshop.id, undefined)
     assert.deepEqual(publicBatch.products, [])
@@ -593,6 +703,7 @@ test('N2 tuần 1–3: API, quyền, upload và ràng buộc PostgreSQL', { skip
       200,
     )
     assert.equal((await send(trace)).status, 404)
+    assert.equal((await send(trace.toLowerCase())).status, 404)
     await database.product.delete({ where: { id: foreign.id } })
   })
 })

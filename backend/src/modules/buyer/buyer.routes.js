@@ -9,6 +9,12 @@ import { ordersService } from './orders.service.js'
 import { buyerRepository } from './buyer.repository.js'
 import { buyerController } from './buyer.controller.js'
 
+function orderReader(req, res, next) {
+  if (req.user?.role !== 'ADMIN') return requireBuyer(req, res, next)
+  res.set('Cache-Control', 'private, no-store')
+  next()
+}
+
 export function buyerRoutes(db) {
   const router = Router()
   const repo = buyerRepository(db)
@@ -24,8 +30,14 @@ export function buyerRoutes(db) {
   router.get('/rfqs/:id/plans/current', requireBuyer, id, controller.currentPlan)
   router.post('/plans/:id/accept', requireBuyer, id, empty, controller.accept)
   router.post('/plans/:id/reject', requireBuyer, id, validate(reason), controller.reject)
-  router.get('/orders', requireBuyer, validate(orderQuery, 'query'), controller.listOrders)
-  router.get('/orders/:id', requireBuyer, id, controller.order)
+  router.get('/orders', orderReader, validate(orderQuery, 'query'), (req, res) =>
+    req.user.role === 'ADMIN'
+      ? controller.listAdminOrders(req, res)
+      : controller.listOrders(req, res),
+  )
+  router.get('/orders/:id', orderReader, id, (req, res) =>
+    req.user.role === 'ADMIN' ? controller.adminOrder(req, res) : controller.order(req, res),
+  )
   router.post('/orders/:id/confirm-received', requireBuyer, id, empty, controller.receive)
   return router
 }
