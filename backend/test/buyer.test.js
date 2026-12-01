@@ -93,7 +93,7 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
           path: '/api' + path,
           socketPath,
           headers: {
-            Origin: source,
+            ...(source ? { Origin: source } : {}),
             ...(cookie ? { Cookie: cookie } : {}),
             ...(body ? { 'Content-Type': 'application/json' } : {}),
           },
@@ -129,6 +129,7 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
     const login = await call('POST', '/auth/login', null, { email, password })
     assert.equal(login.status, 200)
     assert.match(login.cookie, /HttpOnly/)
+    assert.match(login.cookie, /SameSite=Lax/i)
     return { id: signup.data.id, cookie: login.cookie.split(';')[0] }
   }
   const a = await account('An'),
@@ -412,5 +413,26 @@ test('Buyer qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
     assert.equal((await call('GET', '/rfqs/' + id, a.cookie)).data.status, 'DELIVERED')
     assert.equal((await call('POST', '/auth/logout', a.cookie)).status, 204)
     assert.equal((await call('GET', '/auth/me', a.cookie)).status, 401)
+  })
+  await t.test('Origin thiếu hoặc khác origin ứng dụng không thể đăng xuất Buyer', async () => {
+    for (const originHeader of [null, 'http://elsewhere.test']) {
+      const denied = await call('POST', '/auth/logout', b.cookie, undefined, originHeader)
+      assert.equal(denied.status, 403)
+      assert.equal(denied.error.code, 'CSRF_REJECTED')
+      assert.equal((await call('GET', '/auth/me', b.cookie)).data.id, b.id)
+    }
+    assert.equal((await call('POST', '/auth/logout', b.cookie)).status, 204)
+  })
+  await t.test('Giới hạn đăng nhập sai trả đúng mã lỗi và không cấp phiên', async () => {
+    const email = 'An-' + tag + '@example.test'
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      const denied = await call('POST', '/auth/login', null, { email, password: 'sai' })
+      assert.equal(denied.status, 401)
+      assert.equal(denied.cookie, undefined)
+    }
+    const limited = await call('POST', '/auth/login', null, { email, password })
+    assert.equal(limited.status, 429)
+    assert.equal(limited.error.code, 'TOO_MANY_ATTEMPTS')
+    assert.equal(limited.cookie, undefined)
   })
 })

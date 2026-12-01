@@ -25,3 +25,21 @@ Mã nguồn nằm trong [Account.jsx](../frontend/src/buyer/Account.jsx) và [Ca
 | N1-T3-06 | Dùng dữ liệu thử để tạo chênh lệch giữa đơn giá phương án và đơn giá báo giá đã khóa, rồi gọi API chấp nhận bằng tài khoản chủ RFQ. | API trả 409 PLAN_STALE. Phương án vẫn PENDING_BUYER, RFQ vẫn BIDDING và số đơn của RFQ bằng 0. |
 
 Ba ca đã được bổ sung vào [buyer.test.js](../backend/test/buyer.test.js). Ngày 30/11/2026, Node Test Runner ghi nhận 10/10 lượt kiểm tra đạt, 0 bỏ qua (gồm cả nhóm cha). Lượt chạy dùng Express, Prisma và CSDL PGlite tạm đã áp migration. Để chạy lại trên PostgreSQL Docker của nhóm, dùng database test riêng đã migrate, đặt `VCRAFT_TEST_DATABASE_URL` và chạy `node --test backend/test/buyer.test.js` từ thư mục gốc.
+
+## Đợt 4 – Hoàn thiện luồng tài khoản và xác nhận của Buyer
+
+| Tuần | Mục | Kết quả |
+|---|---|---|
+| 4–5 | Đăng ký và đăng nhập | Khi đã tạo tài khoản nhưng đăng nhập tự động gặp lỗi, Buyer được đưa về trang đăng nhập. Trang xác nhận tài khoản đã tạo, điền sẵn email và giữ đường dẫn Buyer cần quay lại. |
+| 3–5 | Duyệt, từ chối phương án và xác nhận nhận hàng | Trong lúc yêu cầu đang gửi, phím Escape không đóng hộp thoại. Khi yêu cầu kết thúc, Buyer có thể đóng hộp thoại hoặc đọc lỗi để xử lý. |
+| 5 | Phiên đăng nhập | Bổ sung ca kiểm tra cookie SameSite=Lax, đăng xuất với Origin thiếu, sai hoặc hợp lệ, và lần đăng nhập sai thứ 11 bị giới hạn với HTTP 429. |
+
+**Kết quả ghi nhận.** Lint và build đạt. Bộ kiểm tra Buyer ghi nhận 12/12 lượt đạt, tính cả nhóm cha, trên Express, Prisma và PGlite tạm đã áp migration. Chưa xác nhận toàn bộ luồng giao diện trên Edge hoặc trên PostgreSQL Docker của nhóm.
+
+### Các mục tích hợp còn mở
+
+| Phần Buyer | Điều kiện để chốt |
+|---|---|
+| Trang chủ | Khi nguồn tin nổi bật của nhóm sẵn sàng, đối chiếu nội dung trang chủ với dữ liệu thật từ API. |
+| Luồng RFQ đến nhận hàng | Dùng RFQ do Buyer gửi để theo dõi báo giá của xưởng, duyệt phương án do Admin gửi, rồi xác nhận khi đơn đã sẵn sàng sau sản xuất. Hiện phần Buyer đã có thể dùng dữ liệu mẫu. |
+| Review tuần 6 (N1-T6-06) | Khi có thay đổi phía N3 để review, đối chiếu các trường hợp chia thiếu, chia vượt và báo giá thay đổi trong lúc phương án còn nháp với mục T5–T6 trong tài liệu luồng báo giá. |

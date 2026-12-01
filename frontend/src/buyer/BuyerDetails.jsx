@@ -151,8 +151,9 @@ function Plan({ plan, onChange }) {
       {action && (
         <Dialog
           title={action === 'accept' ? 'Chấp nhận phương án?' : 'Từ chối phương án?'}
-          close={() => {
-            if (!busy) setAction('')
+          close={(event) => {
+            if (busy) event.preventDefault()
+            else setAction('')
           }}
         >
           {action === 'accept' ? (
@@ -306,8 +307,9 @@ function Receipt({ order, reload }) {
       {open && (
         <Dialog
           title="Bạn đã nhận đủ hàng?"
-          close={() => {
-            if (!busy) setOpen(false)
+          close={(event) => {
+            if (busy) event.preventDefault()
+            else setOpen(false)
           }}
         >
           <p>Xác nhận hoàn tất đơn {order.code}.</p>
