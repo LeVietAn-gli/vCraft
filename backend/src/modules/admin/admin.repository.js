@@ -1,4 +1,5 @@
 import { AppError } from '../../errors.js'
+import { transition } from '../buyer/rfq.service.js'
 import { publicFields } from '../workshops/workshops.repository.js'
 
 const owner = { select: { fullName: true, email: true, phone: true } }
@@ -46,6 +47,23 @@ const flatten = ({ categories, ...row }) => ({
 })
 
 export function adminRepository(db) {
+  async function workshop(id) {
+    const row = await db.workshop.findUnique({ where: { id }, select: detailFields })
+    if (!row) throw notFound()
+    return flatten(row)
+  }
+  // The status guard makes concurrent reviews race-safe: only one update can match PENDING.
+  async function review(id, adminId, data) {
+    const { count } = await db.workshop.updateMany({
+      where: { id, status: 'PENDING' },
+      data: { ...data, reviewedById: adminId, reviewedAt: new Date() },
+    })
+    if (!count) {
+      const exists = await db.workshop.findUnique({ where: { id }, select: { id: true } })
+      throw exists ? transition() : notFound()
+    }
+    return workshop(id)
+  }
   return {
     async listWorkshops({ status, page, limit }) {
       const where = { status }
@@ -69,10 +87,10 @@ export function adminRepository(db) {
         meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
       }
     },
-    async workshop(id) {
-      const row = await db.workshop.findUnique({ where: { id }, select: detailFields })
-      if (!row) throw notFound()
-      return flatten(row)
-    },
+    workshop,
+    approveWorkshop: (id, adminId) =>
+      review(id, adminId, { status: 'APPROVED', rejectionReason: null }),
+    rejectWorkshop: (id, adminId, reason) =>
+      review(id, adminId, { status: 'REJECTED', rejectionReason: reason }),
   }
 }

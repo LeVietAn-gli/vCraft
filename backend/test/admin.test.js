@@ -6,6 +6,7 @@ import test from 'node:test'
 import { createApp } from '../src/app.js'
 import { adminRoutes } from '../src/modules/admin/admin.routes.js'
 import { installAuth, requireAdmin } from '../src/modules/auth/auth.js'
+import { buyerRoutes } from '../src/modules/buyer/buyer.routes.js'
 import { createMedia } from '../src/modules/media/media.service.js'
 import {
   connectDatabase,
@@ -33,7 +34,7 @@ test('requireAdmin chỉ cho tài khoản ADMIN đi tiếp và không cho cache'
 })
 
 const url = process.env.VCRAFT_TEST_DATABASE_URL
-test('Admin xem hồ sơ xưởng qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
+test('Admin xem và duyệt hồ sơ xưởng qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
   const db = connectDatabase(url)
   const tag = randomUUID(),
     origin = 'http://admin.test',
@@ -43,18 +44,20 @@ test('Admin xem hồ sơ xưởng qua HTTP và PostgreSQL', { skip: !url }, asyn
     repository: workshopRepository(db),
     media: createMedia(tmpdir(), 1),
     origin,
-    supplementalRoutes: [adminRoutes(db)],
+    supplementalRoutes: [adminRoutes(db), buyerRoutes(db)],
     installSession: (app) => {
       store = installAuth(app, { db, connectionString: url, secret: randomUUID(), secure: false })
     },
   }).listen(0, '127.0.0.1')
   await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject))
   const users = [],
-    studios = []
+    studios = [],
+    rfqs = []
   const category = await db.category.create({ data: { name: 'Gốm ' + tag, slug: 'gom-' + tag } })
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve))
     await store.close()
+    await db.rfq.deleteMany({ where: { id: { in: rfqs } } })
     await db.workshop.deleteMany({ where: { id: { in: studios } } })
     await db.category.delete({ where: { id: category.id } })
     await db.session.deleteMany({
@@ -152,7 +155,7 @@ test('Admin xem hồ sơ xưởng qua HTTP và PostgreSQL', { skip: !url }, asyn
     },
   })
   const second = await addStudio('hai', { createdAt: new Date('2000-01-02T00:00:00Z') })
-  await addStudio('ba', { createdAt: new Date('2000-01-03T00:00:00Z') })
+  const third = await addStudio('ba', { createdAt: new Date('2000-01-03T00:00:00Z') })
   const approved = await addStudio('duyet', {
     status: 'APPROVED',
     reviewedById: admin.id,
@@ -222,5 +225,75 @@ test('Admin xem hồ sơ xưởng qua HTTP và PostgreSQL', { skip: !url }, asyn
     assert.equal(Object.hasOwn(data.owner, 'passwordHash'), false)
     assert.equal((await call('GET', '/admin/workshops/' + randomUUID(), admin.cookie)).status, 404)
     assert.equal((await call('GET', '/admin/workshops/khong-hop-le', admin.cookie)).status, 400)
+  })
+  const approve = (workshop, cookie = admin.cookie, body) =>
+    call('POST', '/admin/workshops/' + workshop.id + '/approve', cookie, body)
+  const reject = (workshop, body, cookie = admin.cookie) =>
+    call('POST', '/admin/workshops/' + workshop.id + '/reject', cookie, body)
+  await t.test('Chỉ Admin được duyệt hoặc từ chối, dữ liệu gửi lên phải hợp lệ', async () => {
+    assert.equal((await approve(first, null)).status, 401)
+    assert.equal((await approve(first, buyer.cookie)).status, 403)
+    assert.equal((await approve(first, artisan.cookie)).status, 403)
+    assert.equal((await reject(first, { reason: 'Không rõ' }, artisan.cookie)).status, 403)
+    assert.equal((await approve(first, admin.cookie, { status: 'APPROVED' })).status, 400)
+    for (const body of [undefined, {}, { reason: '   ' }, { reason: 'x'.repeat(2001) }]) {
+      assert.equal((await reject(first, body)).status, 400)
+    }
+    assert.equal((await reject(first, { reason: 'Thiếu ảnh', extra: true })).status, 400)
+    assert.equal((await approve({ id: randomUUID() })).status, 404)
+    assert.equal((await reject({ id: randomUUID() }, { reason: 'Không rõ' })).status, 404)
+    const row = await db.workshop.findUniqueOrThrow({ where: { id: first.id } })
+    assert.equal(row.status, 'PENDING')
+    assert.equal(row.reviewedAt, null)
+  })
+  await t.test('Duyệt hồ sơ: công khai xưởng và đưa vào matching RFQ', async () => {
+    const day = 86400000
+    const rfq = {
+      title: 'Đặt bát men lam',
+      description: 'Bát ăn cơm',
+      categoryId: category.id,
+      quantity: 100,
+      deliveryAddress: 'Hà Nội',
+      bidDeadline: new Date(Date.now() + day).toISOString(),
+      requiredBy: new Date(Date.now() + 7 * day).toISOString().slice(0, 10),
+    }
+    const send = async () => {
+      const created = await call('POST', '/rfqs', buyer.cookie, rfq)
+      rfqs.push(created.data.id)
+      return call('POST', '/rfqs/' + created.data.id + '/send', buyer.cookie)
+    }
+    assert.equal((await call('GET', '/workshops/' + first.slug)).status, 404)
+    assert.equal((await send()).data.invitedCount, 1)
+    const approved = await approve(first)
+    assert.equal(approved.status, 200)
+    assert.equal(approved.data.status, 'APPROVED')
+    assert.equal(approved.data.rejectionReason, null)
+    assert.equal(approved.data.reviewedBy.fullName, 'QuanLy')
+    assert.ok(Date.now() - new Date(approved.data.reviewedAt) < 60000)
+    assert.equal((await call('GET', '/workshops/' + first.slug)).status, 200)
+    assert.equal((await send()).data.invitedCount, 2)
+    const again = await approve(first)
+    assert.equal(again.status, 409)
+    assert.equal(again.error.code, 'INVALID_TRANSITION')
+    assert.equal((await reject(first, { reason: 'Đổi ý' })).status, 409)
+  })
+  await t.test('Từ chối hồ sơ: lưu lý do đã cắt khoảng trắng, không duyệt lại được', async () => {
+    const refused = await reject(second, { reason: '  Ảnh xưởng chưa rõ  ' })
+    assert.equal(refused.status, 200)
+    assert.equal(refused.data.status, 'REJECTED')
+    assert.equal(refused.data.rejectionReason, 'Ảnh xưởng chưa rõ')
+    assert.equal(refused.data.reviewedBy.fullName, 'QuanLy')
+    assert.equal((await approve(second)).status, 409)
+    assert.equal((await call('GET', '/workshops/' + second.slug)).status, 404)
+    const listed = await call('GET', '/admin/workshops?status=REJECTED&limit=50', admin.cookie)
+    assert.ok(listed.data.some((row) => row.id === second.id))
+  })
+  await t.test('Duyệt và từ chối cùng lúc: chỉ một thao tác thành công', async () => {
+    const responses = await Promise.all([approve(third), reject(third, { reason: 'Trùng hồ sơ' })])
+    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409])
+    const winner = responses.find((r) => r.status === 200).data
+    const row = await db.workshop.findUniqueOrThrow({ where: { id: third.id } })
+    assert.equal(row.status, winner.status)
+    assert.equal(row.rejectionReason, winner.rejectionReason)
   })
 })
