@@ -16,6 +16,16 @@ import './buyer/Buyer.css'
 import { ArtisanHome, artisanPath, invitationPath, taskPath } from './pages/ArtisanArea.jsx'
 import { ArtisanInvitationDetail, ArtisanInvitationList } from './pages/ArtisanInvitations.jsx'
 import { ArtisanTaskDetail, ArtisanTaskList } from './pages/ArtisanTasks.jsx'
+import {
+  AdminHome,
+  AdminLayout,
+  AdminPending,
+  adminNewsPath,
+  adminOrderPath,
+  adminPath,
+  adminRfqPath,
+  adminWorkshopPath,
+} from './pages/AdminArea.jsx'
 import { Village } from './pages/Village.jsx'
 import { Trace, Workshop } from './pages/PublicPages.jsx'
 import { Catalog, ProductDetail } from './pages/ProductPublic.jsx'
@@ -66,9 +76,15 @@ createRoot(document.getElementById('root')).render(
             <Route path={taskPath} element={<ArtisanTaskList />} />
             <Route path={taskPath + '/:id'} element={<ArtisanTaskDetail />} />
           </Route>
-          <Route path="/admin/don-hang" element={<RoleArea role="ADMIN" title="Đơn toàn làng" />}>
-            <Route index element={<BuyerList orders admin />} />
-            <Route path=":id" element={<OrderDetail admin />} />
+          <Route path={adminPath} element={<RoleArea role="ADMIN" title="Khu vực quản trị" />}>
+            <Route element={<AdminLayout />}>
+              <Route index element={<AdminHome />} />
+              <Route path={adminWorkshopPath} element={<AdminPending title="Duyệt xưởng" />} />
+              <Route path={adminRfqPath} element={<AdminPending title="Yêu cầu và chia đơn" />} />
+              <Route path={adminOrderPath} element={<BuyerList orders admin />} />
+              <Route path={adminOrderPath + '/:id'} element={<OrderDetail admin />} />
+              <Route path={adminNewsPath} element={<AdminPending title="Tin cộng đồng" />} />
+            </Route>
           </Route>
           <Route path="/buyer" element={<BuyerArea />}>
             <Route index element={<BuyerList />} />
