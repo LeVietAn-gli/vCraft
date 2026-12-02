@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
 import { Pagination } from '../components/Pagination.jsx'
 import { Button, Field, Resource } from '../components/UI.jsx'
+import { adminOrderPath } from '../pages/AdminArea.jsx'
 import { Badge, currency, labels, orderPath, orderStates, rfqPath, rfqStates } from './BuyerUI.jsx'
 
 function nextStep(rfq) {
@@ -18,7 +19,7 @@ function nextStep(rfq) {
 }
 export function BuyerList({ orders = false, admin = false }) {
   const [params, setParams] = useSearchParams()
-  const path = admin ? '/admin/don-hang' : orders ? orderPath : rfqPath
+  const path = admin ? adminOrderPath : orders ? orderPath : rfqPath
   const state = useResource((orders ? '/orders?' : '/rfqs?') + params)
   return (
     <>
