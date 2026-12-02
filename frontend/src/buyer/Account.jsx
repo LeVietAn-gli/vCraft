@@ -3,6 +3,7 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Field, Resource } from '../components/UI.jsx'
+import { adminPath } from '../pages/AdminArea.jsx'
 
 const Account = createContext(null)
 export const useAccount = () => useContext(Account)
@@ -109,12 +110,7 @@ export function AccountMenu() {
           <Link to="/nghe-nhan/nhiem-vu">Nhiệm vụ</Link>
         </>
       )}
-      {user?.role === 'ADMIN' && (
-        <>
-          <Link to="/admin/rfqs">Điều phối báo giá</Link>
-          <Link to="/admin/don-hang">Đơn toàn làng</Link>
-        </>
-      )}
+      {user?.role === 'ADMIN' && <Link to={adminPath}>Khu vực quản trị</Link>}
       {user?.role === 'BUYER' && (
         <>
           <Link to="/buyer/rfqs">Yêu cầu báo giá</Link>
@@ -146,12 +142,12 @@ export function AccountForm({ register = false, demo = false }) {
   const { search, state } = useLocation()
   const [registeredEmail, setRegisteredEmail] = useState('')
   const next = new URLSearchParams(search).get('next')
-  const destinations = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: '/admin/don-hang' }
+  const destinations = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: adminPath }
   if (next?.startsWith('/')) {
     try {
       const url = new URL(next, window.location.origin)
       if (url.origin === window.location.origin) {
-        const roots = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: '/admin' }
+        const roots = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: adminPath }
         for (const [role, root] of Object.entries(roots)) {
           if (url.pathname === root || url.pathname.startsWith(root + '/'))
             destinations[role] = url.pathname + url.search + url.hash

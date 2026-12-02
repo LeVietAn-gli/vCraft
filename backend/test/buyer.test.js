@@ -416,6 +416,36 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     assert.equal((await call('POST', '/plans/' + p.id + '/accept', a.cookie)).status, 409)
     plan = await offer()
   })
+  await t.test('Admin đọc được RFQ đã gửi, báo giá và phương án nhưng không sửa được', async () => {
+    const draftId = rfqs[1]
+    const listed = await call('GET', '/rfqs?limit=50', admin.cookie)
+    assert.equal(listed.status, 200)
+    assert.ok(listed.data.some((row) => row.id === id))
+    assert.equal(
+      listed.data.some((row) => row.status === 'DRAFT'),
+      false,
+    )
+    assert.equal((await call('GET', '/rfqs?status=DRAFT', admin.cookie)).meta.total, 0)
+    const detail = await call('GET', '/rfqs/' + id, admin.cookie)
+    assert.equal(detail.status, 200)
+    assert.equal(detail.data.buyer.fullName, 'An')
+    assert.equal(detail.data.plans[0].id, plan.id)
+    assert.equal((await call('GET', '/rfqs/' + draftId, admin.cookie)).status, 404)
+    assert.deepEqual(
+      (await call('GET', '/rfqs/' + id + '/bids', admin.cookie)).data
+        .map((b) => b.lineTotal)
+        .sort(),
+      ['493.60', '740.40'],
+    )
+    assert.equal(
+      (await call('GET', '/rfqs/' + id + '/plans/current', admin.cookie)).data.id,
+      plan.id,
+    )
+    assert.equal((await call('GET', '/rfqs/' + id + '/bids', artisan.cookie)).status, 403)
+    assert.equal((await call('PATCH', '/rfqs/' + id, admin.cookie, { title: 'X' })).status, 403)
+    assert.equal((await call('POST', '/rfqs', admin.cookie, sample(category))).status, 403)
+    assert.equal((await call('POST', '/plans/' + plan.id + '/accept', admin.cookie)).status, 403)
+  })
   await t.test('Buyer không duyệt phương án có hạn hoàn thành đã qua', async () => {
     const item = await db.allocationPlanItem.findFirstOrThrow({ where: { planId: plan.id } })
     await db.allocationPlanItem.update({

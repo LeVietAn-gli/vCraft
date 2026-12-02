@@ -4,12 +4,14 @@ const workshop = { select: { name: true, slug: true } }
 const orderSummary = { rfq: { select: { id: true, title: true, code: true, unit: true } } }
 const rfqMissing = () => new AppError(404, 'RFQ_NOT_FOUND', 'Không tìm thấy yêu cầu báo giá.')
 const orderMissing = () => new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.')
-const latestPlan = {
-  where: { status: { not: 'DRAFT' } },
+const newestPlan = {
   orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   take: 1,
   include: { items: { include: { workshop }, orderBy: { id: 'asc' } } },
 }
+const latestPlan = { ...newestPlan, where: { status: { not: 'DRAFT' } } }
+const buyerContact = { select: { fullName: true, email: true, phone: true } }
+const sent = { NOT: { status: 'DRAFT' } }
 const bidList = { include: { workshop }, orderBy: [{ unitPrice: 'asc' }, { id: 'asc' }] }
 const withTotals = (bids) =>
   bids.map((b) => ({ ...b, lineTotal: b.unitPrice.mul(b.quantityOffered).toFixed(2) }))
@@ -37,10 +39,23 @@ async function code(tx, kind) {
   return [kind, new Date().getUTCFullYear(), String(number).padStart(4, '0')].join('-')
 }
 export function buyerRepository(db) {
-  async function ownedRfq(buyerId, id, include) {
-    const row = await db.rfq.findFirst({ where: { id, buyerId }, include })
+  async function findRfq(where, include) {
+    const row = await db.rfq.findFirst({ where, include })
     if (!row) throw rfqMissing()
     return row
+  }
+  const ownedRfq = (buyerId, id, include) => findRfq({ id, buyerId }, include)
+  const sentRfq = (id, include) => findRfq({ id, ...sent }, include)
+  async function rfqWithBids(where, include) {
+    const row = await findRfq(where, {
+      category: { select: { id: true, name: true } },
+      referenceProduct: { select: { id: true, name: true, slug: true } },
+      invitations: { include: { workshop }, orderBy: { createdAt: 'asc' } },
+      order: { select: { id: true, status: true } },
+      bids: bidList,
+      ...include,
+    })
+    return { ...row, bids: withTotals(row.bids) }
   }
   async function findOrder(where, details) {
     const include = details
@@ -74,27 +89,34 @@ export function buyerRepository(db) {
         plans: { where: { status: 'PENDING_BUYER' }, select: { id: true, status: true }, take: 1 },
       }),
     async rfqDetail(buyerId, id) {
-      const row = await ownedRfq(buyerId, id, {
-        category: { select: { id: true, name: true } },
-        referenceProduct: { select: { id: true, name: true, slug: true } },
-        invitations: { include: { workshop }, orderBy: { createdAt: 'asc' } },
-        order: { select: { id: true, status: true } },
-        plans: latestPlan,
-        bids: bidList,
-      })
+      const row = await rfqWithBids({ id, buyerId }, { plans: latestPlan })
       const reference = row.referenceWorkshopSlug
         ? await db.workshop.findFirst({
             where: { slug: row.referenceWorkshopSlug, status: 'APPROVED' },
             select: { id: true, slug: true, name: true },
           })
         : null
-      return { ...row, workshop: reference, bids: withTotals(row.bids) }
+      return { ...row, workshop: reference }
     },
     async bids(buyerId, id) {
       return withTotals((await ownedRfq(buyerId, id, { bids: bidList })).bids)
     },
     async currentPlan(buyerId, id) {
       return (await ownedRfq(buyerId, id, { plans: latestPlan })).plans[0] ?? null
+    },
+    listAdminRfqs: (query) =>
+      pageOf(db.rfq, sent, query, {
+        buyer: { select: { fullName: true } },
+        order: { select: { id: true, status: true } },
+        plans: { select: { id: true, status: true }, orderBy: newestPlan.orderBy, take: 1 },
+        _count: { select: { invitations: true, bids: true } },
+      }),
+    adminRfq: (id) => rfqWithBids({ id, ...sent }, { buyer: buyerContact, plans: newestPlan }),
+    async adminBids(id) {
+      return withTotals((await sentRfq(id, { bids: bidList })).bids)
+    },
+    async adminPlan(id) {
+      return (await sentRfq(id, { plans: newestPlan })).plans[0] ?? null
     },
     async lockRfq(buyerId, id) {
       const [found] =

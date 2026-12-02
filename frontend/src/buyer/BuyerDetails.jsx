@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
 import { apiFetch } from '../api/client.js'
 import { Button, Dialog, Field, Resource } from '../components/UI.jsx'
+import { adminOrderPath } from '../pages/AdminArea.jsx'
 import {
   Badge,
   currency,
@@ -341,7 +342,7 @@ export function OrderDetail({ admin = false }) {
     <Resource state={state}>
       {(order) => (
         <>
-          <Link to={admin ? '/admin/don-hang' : orderPath}>
+          <Link to={admin ? adminOrderPath : orderPath}>
             {admin ? 'Đơn hàng toàn làng' : 'Đơn hàng của tôi'}
           </Link>
           <header>

@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Resource } from '../components/UI.jsx'
+import { adminRfqPath } from './AdminArea.jsx'
 import { Pagination } from '../components/Pagination.jsx'
 
 function WorkflowForm({ label, submit, children }) {
@@ -157,7 +158,7 @@ export function AdminRfqList() {
           <>
             {rows.map((rfq) => (
               <p key={rfq.id}>
-                <Link to={'/admin/rfqs/' + rfq.id}>
+                <Link to={adminRfqPath + '/' + rfq.id}>
                   {rfq.code} · {rfq.title}
                 </Link>{' '}
                 · {rfq.status}
@@ -218,7 +219,7 @@ export function AdminRfqDetail() {
         const editable = rfq.status === 'BIDDING' && plan?.status !== 'PENDING_BUYER'
         return (
           <>
-            <Link to="/admin/rfqs">Quay lại danh sách</Link>
+            <Link to={adminRfqPath}>Quay lại danh sách</Link>
             <h1>{rfq.title}</h1>
             <p>
               {rfq.description} · {rfq.quantity} {rfq.unit}

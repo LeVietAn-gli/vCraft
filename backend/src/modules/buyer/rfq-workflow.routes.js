@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
+import { requireAdmin } from '../auth/auth.js'
 import { AppError, validate } from '../../errors.js'
 import { approvedWorkshop } from '../workshops/approved-workshop.js'
 import { byId } from '../workshops/workshops.schema.js'
@@ -45,14 +46,6 @@ const publicBid = (bid) => ({
   notes: bid.note,
   status: bid.status,
 })
-
-function adminOnly(req, res, next) {
-  res.set('Cache-Control', 'private, no-store')
-  if (!req.user) throw new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.')
-  if (req.user.role !== 'ADMIN')
-    throw new AppError(403, 'FORBIDDEN', 'Chức năng dành cho ban quản lý.')
-  next()
-}
 
 function bidWindow(rfq) {
   if (
@@ -185,7 +178,7 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
     json(res, publicBid(bid))
   })
 
-  router.get('/admin/rfqs', adminOnly, validate(query, 'query'), async (req, res) => {
+  router.get('/admin/rfqs', requireAdmin, validate(query, 'query'), async (req, res) => {
     const { page, limit, status } = req.validated.query
     const where = { status: status ?? { not: 'DRAFT' } }
     const [data, total] = await db.$transaction(
@@ -206,20 +199,20 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
       meta: { page, limit, pageSize: limit, total, totalPages: Math.ceil(total / limit) },
     })
   })
-  router.get('/admin/rfqs/:id', adminOnly, params, async (req, res) => {
+  router.get('/admin/rfqs/:id', requireAdmin, params, async (req, res) => {
     const rfq = await adminRfq(req.params.id)
     json(res, {
       ...rfq,
       bids: rfq.bids.map((bid) => ({ ...publicBid(bid), workshop: bid.workshop })),
     })
   })
-  router.get('/admin/rfqs/:id/matches', adminOnly, params, async (req, res) => {
+  router.get('/admin/rfqs/:id/matches', requireAdmin, params, async (req, res) => {
     const rfq = await adminRfq(req.params.id)
     json(res, req.query.manual === '1' ? await repo.candidates() : await matchWorkshops(repo, rfq))
   })
   router.post(
     '/admin/rfqs/:id/invitations',
-    adminOnly,
+    requireAdmin,
     params,
     validate(workshopIds),
     async (req, res) => {
@@ -242,61 +235,67 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
       json(res, result)
     },
   )
-  router.put('/admin/rfqs/:id/plan', adminOnly, params, validate(allocations), async (req, res) => {
-    const saved = await atomic(req.params.id, async (tx, rfq) => {
-      await openPlan(tx, rfq)
-      const rows = req.validated.body.allocations
-      if (rows.reduce((sum, row) => sum + row.quantity, 0) !== rfq.quantity)
-        throw bad('Tổng phân bổ phải đúng số lượng RFQ.')
-      const bids = await tx.bid.findMany({
-        where: {
-          rfqId: rfq.id,
-          status: 'SUBMITTED',
-          id: { in: rows.map((row) => row.bidId) },
-          workshop: { status: 'APPROVED', owner: { status: 'ACTIVE' } },
-        },
-      })
-      const byId = new Map(bids.map((bid) => [bid.id, bid]))
-      const now = new Date()
-      let totalAmount = new Prisma.Decimal(0)
-      const items = rows.map(({ bidId, quantity }) => {
-        const bid = byId.get(bidId)
-        if (!bid || quantity > bid.quantityOffered || !validFinish(bid.completionAt, rfq, now))
-          throw bad('Kiểm tra báo giá, số lượng và hạn hoàn thành.')
-        const lineTotal = bid.unitPrice.mul(quantity)
-        totalAmount = totalAmount.add(lineTotal)
-        return {
-          bidId,
-          quantity,
-          unitPrice: bid.unitPrice,
-          workshopId: bid.workshopId,
-          lineTotal,
-          completionAt: bid.completionAt,
-          dueDate: new Date(calendarDay.format(bid.completionAt)),
+  router.put(
+    '/admin/rfqs/:id/plan',
+    requireAdmin,
+    params,
+    validate(allocations),
+    async (req, res) => {
+      const saved = await atomic(req.params.id, async (tx, rfq) => {
+        await openPlan(tx, rfq)
+        const rows = req.validated.body.allocations
+        if (rows.reduce((sum, row) => sum + row.quantity, 0) !== rfq.quantity)
+          throw bad('Tổng phân bổ phải đúng số lượng RFQ.')
+        const bids = await tx.bid.findMany({
+          where: {
+            rfqId: rfq.id,
+            status: 'SUBMITTED',
+            id: { in: rows.map((row) => row.bidId) },
+            workshop: { status: 'APPROVED', owner: { status: 'ACTIVE' } },
+          },
+        })
+        const byId = new Map(bids.map((bid) => [bid.id, bid]))
+        const now = new Date()
+        let totalAmount = new Prisma.Decimal(0)
+        const items = rows.map(({ bidId, quantity }) => {
+          const bid = byId.get(bidId)
+          if (!bid || quantity > bid.quantityOffered || !validFinish(bid.completionAt, rfq, now))
+            throw bad('Kiểm tra báo giá, số lượng và hạn hoàn thành.')
+          const lineTotal = bid.unitPrice.mul(quantity)
+          totalAmount = totalAmount.add(lineTotal)
+          return {
+            bidId,
+            quantity,
+            unitPrice: bid.unitPrice,
+            workshopId: bid.workshopId,
+            lineTotal,
+            completionAt: bid.completionAt,
+            dueDate: new Date(calendarDay.format(bid.completionAt)),
+          }
+        })
+        if (totalAmount.gt('9999999999.99')) throw bad('Tổng phương án vượt giới hạn lưu trữ.')
+        const draft = await tx.allocationPlan.findFirst({
+          where: { rfqId: rfq.id, status: 'DRAFT' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        })
+        const data = { totalAmount, totalQuantity: rfq.quantity, createdById: req.user.id }
+        if (draft) {
+          await tx.allocationPlanItem.deleteMany({ where: { planId: draft.id } })
+          return tx.allocationPlan.update({
+            where: { id: draft.id },
+            data: { ...data, items: { create: items } },
+            include: { items: true },
+          })
         }
-      })
-      if (totalAmount.gt('9999999999.99')) throw bad('Tổng phương án vượt giới hạn lưu trữ.')
-      const draft = await tx.allocationPlan.findFirst({
-        where: { rfqId: rfq.id, status: 'DRAFT' },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      })
-      const data = { totalAmount, totalQuantity: rfq.quantity, createdById: req.user.id }
-      if (draft) {
-        await tx.allocationPlanItem.deleteMany({ where: { planId: draft.id } })
-        return tx.allocationPlan.update({
-          where: { id: draft.id },
-          data: { ...data, items: { create: items } },
+        return tx.allocationPlan.create({
+          data: { ...data, rfqId: rfq.id, items: { create: items } },
           include: { items: true },
         })
-      }
-      return tx.allocationPlan.create({
-        data: { ...data, rfqId: rfq.id, items: { create: items } },
-        include: { items: true },
       })
-    })
-    json(res, saved)
-  })
-  router.post('/admin/rfqs/:id/offer', adminOnly, params, validate(offer), async (req, res) => {
+      json(res, saved)
+    },
+  )
+  router.post('/admin/rfqs/:id/offer', requireAdmin, params, validate(offer), async (req, res) => {
     const result = await atomic(req.params.id, async (tx, rfq) => {
       const plan = await tx.allocationPlan.findFirst({
         where: { id: req.validated.body.planId, rfqId: rfq.id },
