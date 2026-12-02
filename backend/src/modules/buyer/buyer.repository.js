@@ -70,7 +70,8 @@ export function buyerRepository(db) {
     listRfqs: (buyerId, query) =>
       pageOf(db.rfq, { buyerId }, query, {
         order: { select: { id: true, status: true } },
-        plans: { where: { status: 'PENDING_BUYER' }, select: { id: true }, take: 1 },
+        category: { select: { id: true, name: true, slug: true } },
+        plans: { where: { status: 'PENDING_BUYER' }, select: { id: true, status: true }, take: 1 },
       }),
     async rfqDetail(buyerId, id) {
       const row = await ownedRfq(buyerId, id, {
@@ -81,7 +82,13 @@ export function buyerRepository(db) {
         plans: latestPlan,
         bids: bidList,
       })
-      return { ...row, bids: withTotals(row.bids) }
+      const reference = row.referenceWorkshopSlug
+        ? await db.workshop.findFirst({
+            where: { slug: row.referenceWorkshopSlug, status: 'APPROVED' },
+            select: { id: true, slug: true, name: true },
+          })
+        : null
+      return { ...row, workshop: reference, bids: withTotals(row.bids) }
     },
     async bids(buyerId, id) {
       return withTotals((await ownedRfq(buyerId, id, { bids: bidList })).bids)
@@ -95,6 +102,13 @@ export function buyerRepository(db) {
       if (!found) throw rfqMissing()
       return db.rfq.findUniqueOrThrow({ where: { id } })
     },
+    referenceProduct: (slug) =>
+      db.product.findFirst({
+        where: { slug, status: 'VISIBLE', workshop: { status: 'APPROVED' } },
+        select: { id: true, categoryId: true },
+      }),
+    checkWorkshop: (slug) =>
+      db.workshop.findFirst({ where: { slug, status: 'APPROVED' }, select: { id: true } }),
     checkCategory: (id) => db.category.findUnique({ where: { id }, select: { id: true } }),
     checkProduct: (id, categoryId) =>
       db.product.findFirst({

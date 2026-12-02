@@ -72,7 +72,7 @@ export function workshopRepository(db) {
     categories: () =>
       db.category.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }], select: category }),
     detail: (slug) => db.workshop.findFirst({ where: { slug, ...approved }, select: publicFields }),
-    async list({ q, categoryId, isOpenForVisit, page, limit }) {
+    async list({ q, categoryId, isOpenForVisit, page, limit, newest = false }) {
       const where = {
         ...approved,
         name: q ? { contains: q, mode: 'insensitive' } : undefined,
@@ -83,7 +83,7 @@ export function workshopRepository(db) {
         async (tx) => {
           const rows = await tx.workshop.findMany({
             where,
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            orderBy: [newest ? { createdAt: 'desc' } : { name: 'asc' }, { id: 'asc' }],
             skip: (page - 1) * limit,
             take: limit,
             select: itemFields,

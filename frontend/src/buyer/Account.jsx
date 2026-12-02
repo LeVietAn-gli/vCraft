@@ -18,6 +18,24 @@ export function AccountProvider({ children }) {
   return <Account.Provider value={{ user: state.data, state, reload }}>{children}</Account.Provider>
 }
 
+export function BuyerDashboard() {
+  const { user } = useAccount()
+  return (
+    <section className="stack">
+      <h1>Người mua</h1>
+      <p>
+        {user.fullName} · {user.email}
+      </p>
+      <div className="actions">
+        <Button to="/buyer/rfqs">Yêu cầu báo giá</Button>
+        <Button variant="secondary" to="/buyer/orders">
+          Đơn mua buôn
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 export function BuyerArea() {
   const { state, user } = useAccount()
   const location = useLocation()
@@ -94,8 +112,8 @@ export function AccountMenu() {
       {user?.role === 'ADMIN' && <Link to="/admin/don-hang">Đơn toàn làng</Link>}
       {user?.role === 'BUYER' && (
         <>
-          <Link to="/buyer/rfq">Yêu cầu báo giá</Link>
-          <Link to="/buyer/don-hang">Đơn hàng</Link>
+          <Link to="/buyer/rfqs">Yêu cầu báo giá</Link>
+          <Link to="/buyer/orders">Đơn hàng</Link>
         </>
       )}
       {user ? (
@@ -121,8 +139,9 @@ export function AccountForm({ register = false, demo = false }) {
   const { reload } = useAccount()
   const navigate = useNavigate()
   const { search, state } = useLocation()
+  const [registeredEmail, setRegisteredEmail] = useState('')
   const next = new URLSearchParams(search).get('next')
-  const destinations = { BUYER: '/buyer/rfq', ARTISAN: '/nghe-nhan', ADMIN: '/admin/don-hang' }
+  const destinations = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: '/admin/don-hang' }
   if (next?.startsWith('/')) {
     try {
       const url = new URL(next, window.location.origin)
@@ -141,14 +160,15 @@ export function AccountForm({ register = false, demo = false }) {
     event.preventDefault()
     const form = event.currentTarget
     const body = Object.fromEntries(new FormData(form))
+    if (!body.phone) delete body.phone
     setFields({})
     setBusy(true)
     setError('')
-    let registered = false
     try {
       if (register) {
         await apiFetch('/auth/register', { method: 'POST', body: { ...body, role: 'BUYER' } })
-        registered = true
+        setRegisteredEmail(body.email)
+        return
       }
       const { data } = await apiFetch(demo ? '/demo/session' : '/auth/login', {
         method: 'POST',
@@ -157,13 +177,6 @@ export function AccountForm({ register = false, demo = false }) {
       reload()
       navigate(destinations[data.role] ?? '/', { replace: true })
     } catch (e) {
-      if (registered) {
-        navigate('/dang-nhap' + search, {
-          replace: true,
-          state: { registeredEmail: body.email },
-        })
-        return
-      }
       const messages = Object.fromEntries(
         (e.details ?? []).map(({ field, message }) => [field, message]),
       )
@@ -175,6 +188,17 @@ export function AccountForm({ register = false, demo = false }) {
     } finally {
       setBusy(false)
     }
+  }
+  if (register && registeredEmail) {
+    return (
+      <section className="container section stack">
+        <h1>Đăng ký thành công</h1>
+        <p role="status">Tài khoản Buyer đã sẵn sàng.</p>
+        <Link to={'/dang-nhap' + search} state={{ registeredEmail }}>
+          Đăng nhập
+        </Link>
+      </section>
+    )
   }
   return (
     <div className="container narrow section stack">
@@ -189,7 +213,14 @@ export function AccountForm({ register = false, demo = false }) {
           <>
             <Field label="Họ và tên" error={fields.fullName}>
               {(props) => (
-                <input {...props} name="fullName" autoComplete="name" maxLength={150} required />
+                <input
+                  {...props}
+                  name="fullName"
+                  autoComplete="name"
+                  minLength={2}
+                  maxLength={120}
+                  required
+                />
               )}
             </Field>
             <Field label="Số điện thoại" error={fields.phone}>
@@ -201,7 +232,6 @@ export function AccountForm({ register = false, demo = false }) {
                   autoComplete="tel"
                   minLength={8}
                   maxLength={20}
-                  required
                 />
               )}
             </Field>
@@ -225,7 +255,7 @@ export function AccountForm({ register = false, demo = false }) {
               {...props}
               name="password"
               type="password"
-              minLength={register ? 8 : 1}
+              minLength={register ? 12 : 1}
               autoComplete={register ? 'new-password' : 'current-password'}
               required
             />

@@ -9,7 +9,14 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import Home from './pages/Home.jsx'
 import WorkshopEditor from './pages/WorkshopEditor.jsx'
-import { AccountForm, AccountMenu, AccountProvider, BuyerArea, RoleArea } from './buyer/Account.jsx'
+import {
+  AccountForm,
+  AccountMenu,
+  AccountProvider,
+  BuyerArea,
+  BuyerDashboard,
+  RoleArea,
+} from './buyer/Account.jsx'
 import { BuyerList } from './buyer/BuyerLists.jsx'
 import { RfqDetail, OrderDetail } from './buyer/BuyerDetails.jsx'
 import './buyer/Buyer.css'
@@ -71,7 +78,15 @@ createRoot(document.getElementById('root')).render(
             <Route path=":id" element={<OrderDetail admin />} />
           </Route>
           <Route path="/buyer" element={<BuyerArea />}>
-            <Route index element={<BuyerList />} />
+            <Route index element={<BuyerDashboard />} />
+            <Route path="moi" element={<RfqHandoff />} />
+            <Route path="rfqs" element={<BuyerList />} />
+            <Route path="rfqs/:id" element={<RfqDetail />} />
+            <Route path="rfqs/:id/sua" element={<RfqHandoff />} />
+            <Route path="nhap" element={<BuyerList />} />
+            <Route path="nhap/:id" element={<RfqDetail />} />
+            <Route path="orders" element={<BuyerList orders />} />
+            <Route path="orders/:id" element={<OrderDetail />} />
             <Route path="rfq" element={<BuyerList />} />
             <Route path="rfq/tao" element={<RfqHandoff />} />
             <Route path="rfq/:id" element={<RfqDetail />} />

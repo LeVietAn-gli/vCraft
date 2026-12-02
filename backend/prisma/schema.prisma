@@ -37,6 +37,7 @@ enum BatchStatus {
 }
 
 model User {
+  news              News[]
   rfqs              Rfq[]
   orders            Order[]
   createdPlans      AllocationPlan[]
@@ -286,8 +287,10 @@ model Rfq {
   code               String           @unique @db.VarChar(20)
   buyerId            String           @db.Uuid
   buyer              User             @relation(fields: [buyerId], references: [id], onDelete: Restrict)
-  categoryId         String           @db.Uuid
-  category           Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId         String?          @db.Uuid
+  category           Category?         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  dueAt DateTime? @db.Timestamptz(3)
+  referenceWorkshopSlug String?
   referenceProductId String?          @db.Uuid
   referenceProduct   Product?         @relation(fields: [referenceProductId], references: [id], onDelete: Restrict)
   title              String           @db.VarChar(200)
@@ -295,8 +298,8 @@ model Rfq {
   quantity           Int
   unit               String           @default("chiếc") @db.VarChar(30)
   budgetMax          Decimal?         @db.Decimal(12, 2)
-  bidDeadline        DateTime
-  requiredBy         DateTime         @db.Date
+  bidDeadline        DateTime?
+  requiredBy         DateTime?         @db.Date
   contactName        String           @db.VarChar(150)
   contactPhone       String?          @db.VarChar(20)
   deliveryAddress    String           @db.VarChar(300)
@@ -424,4 +427,38 @@ model ProductionTask {
 
   @@unique([orderId, workshopId])
   @@index([workshopId, status])
+}
+
+enum NewsType {
+  MATERIAL_PRICE
+  POWER_OUTAGE
+  SUPPORT_POLICY
+}
+
+model News {
+  id        String      @id @default(uuid()) @db.Uuid
+  authorId  String      @db.Uuid
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  type      NewsType
+  title     String
+  body      String
+  published Boolean     @default(false)
+  images    NewsImage[]
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([published, createdAt])
+}
+
+model NewsImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  newsId    String   @db.Uuid
+  news      News     @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  imageUrl  String
+  thumbUrl  String
+  altText   String
+  sortOrder Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([newsId, sortOrder])
 }

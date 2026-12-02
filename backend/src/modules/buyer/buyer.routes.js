@@ -1,9 +1,19 @@
+import { workshopRepository } from '../workshops/workshops.repository.js'
+import { productRepository } from '../products/products.repository.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { requireBuyer } from '../auth/auth.js'
 import { validate } from '../../errors.js'
 import { byId } from '../workshops/workshops.schema.js'
-import { draft, patch, reason, rfqQuery, orderQuery } from './buyer.schema.js'
+import {
+  draft,
+  patch,
+  buyerDraft,
+  buyerPatch,
+  reason,
+  rfqQuery,
+  orderQuery,
+} from './buyer.schema.js'
 import { rfqService } from './rfq.service.js'
 import { ordersService } from './orders.service.js'
 import { buyerRepository } from './buyer.repository.js'
@@ -17,15 +27,43 @@ function orderReader(req, res, next) {
 
 export function buyerRoutes(db) {
   const router = Router()
+  router.get('/public/home', async (_req, res) => {
+    const [products, workshops, news] = await Promise.all([
+      productRepository(db).catalog({ page: 1, limit: 3, sort: '-createdAt' }),
+      workshopRepository(db).list({ page: 1, limit: 3, newest: true }),
+      db.news.findMany({
+        where: { published: true },
+        take: 3,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          title: true,
+          type: true,
+          body: true,
+          createdAt: true,
+          images: {
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+            select: { id: true, imageUrl: true, thumbUrl: true, altText: true, sortOrder: true },
+          },
+        },
+      }),
+    ])
+    res.json({ data: { products: products.data, workshops: workshops.data, news } })
+  })
   const repo = buyerRepository(db)
   const controller = buyerController(rfqService(repo), ordersService(repo))
   const id = validate(byId, 'params')
   const empty = validate(z.strictObject({}))
   router.get('/rfqs', requireBuyer, validate(rfqQuery, 'query'), controller.listRfqs)
+  router.get('/buyer/rfqs', requireBuyer, validate(rfqQuery, 'query'), controller.buyerRfqs)
   router.post('/rfqs', requireBuyer, validate(draft), controller.create)
+  router.post('/buyer/rfqs', requireBuyer, validate(buyerDraft), controller.create)
   router.get('/rfqs/:id', requireBuyer, id, controller.rfq)
+  router.get('/buyer/rfqs/:id', requireBuyer, id, controller.buyerDetail)
   router.patch('/rfqs/:id', requireBuyer, id, validate(patch), controller.edit)
+  router.patch('/buyer/rfqs/:id', requireBuyer, id, validate(buyerPatch), controller.editDraft)
   router.post('/rfqs/:id/send', requireBuyer, id, empty, controller.send)
+  router.post('/buyer/rfqs/:id/send', requireBuyer, id, empty, controller.sendBuyer)
   router.get('/rfqs/:id/bids', requireBuyer, id, controller.bids)
   router.get('/rfqs/:id/plans/current', requireBuyer, id, controller.currentPlan)
   router.post('/plans/:id/accept', requireBuyer, id, empty, controller.accept)
@@ -39,5 +77,27 @@ export function buyerRoutes(db) {
     req.user.role === 'ADMIN' ? controller.adminOrder(req, res) : controller.order(req, res),
   )
   router.post('/orders/:id/confirm-received', requireBuyer, id, empty, controller.receive)
+  router.get('/buyer/orders', requireBuyer, validate(orderQuery, 'query'), controller.buyerOrders)
+  router.get('/buyer/orders/:id', requireBuyer, id, controller.buyerOrder)
+  const decision = z.strictObject({ planId: z.uuid() })
+  router.post(
+    '/buyer/rfqs/:id/accept',
+    requireBuyer,
+    id,
+    validate(decision),
+    controller.acceptForRfq,
+  )
+  router.post(
+    '/buyer/rfqs/:id/reject',
+    requireBuyer,
+    id,
+    validate(
+      decision.extend({
+        reason: z.string().trim().max(800).optional(),
+      }),
+    ),
+    controller.rejectForRfq,
+  )
+  router.post('/buyer/orders/:id/receive', requireBuyer, id, empty, controller.receiveBuyer)
   return router
 }

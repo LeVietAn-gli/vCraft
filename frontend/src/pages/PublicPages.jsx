@@ -31,6 +31,9 @@ export function Workshop() {
               <h1>{data.name}</h1>
               <p>{data.address}</p>
               <p>{data.description}</p>
+              <Link to={'/buyer/moi?' + new URLSearchParams({ xuong: data.slug })}>
+                Tạo yêu cầu báo giá từ xưởng
+              </Link>
             </header>
             <section>
               <h2>Câu chuyện gia đình</h2>
@@ -94,7 +97,7 @@ export function Workshop() {
 
 export function Trace() {
   const { maLo } = useParams()
-  const state = useResource('/trace/' + encodeURIComponent(maLo))
+  const state = useResource('/public/batches/' + encodeURIComponent(maLo))
   if (state.error?.status === 404)
     return (
       <div className="container narrow section">
@@ -133,14 +136,14 @@ export function Trace() {
               <h2>Sản phẩm cùng lô</h2>
               {!batch.products.length && <p>Chưa có sản phẩm được công khai trong lô.</p>}
               <ul className="traceProducts">
-                {batch.products.map((item) => (
+                {batch.products.map(({ product: item, quantity }) => (
                   <li key={item.slug}>
                     <Link to={'/san-pham/' + item.slug}>
                       {item.thumbUrl && (
                         <img src={item.thumbUrl} alt="" loading="lazy" width="64" height="64" />
                       )}
                       <span>
-                        {item.name} · {item.quantity}
+                        {item.name} · {quantity}
                       </span>
                     </Link>
                   </li>

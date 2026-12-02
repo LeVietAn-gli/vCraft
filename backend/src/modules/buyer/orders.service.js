@@ -1,6 +1,10 @@
 import { AppError } from '../../errors.js'
 import { transition } from './rfq.service.js'
 
+function checkRfq(plan, rfqId) {
+  if (rfqId && plan.rfqId !== rfqId)
+    throw new AppError(404, 'PLAN_NOT_FOUND', 'Không tìm thấy phương án.')
+}
 function pending(plan) {
   if (plan.status === 'DRAFT') throw new AppError(409, 'PLAN_NOT_SENT', 'Phương án chưa được gửi.')
   if (plan.status === 'REJECTED')
@@ -36,12 +40,19 @@ function verifyAllocation(plan) {
   )
     throw new AppError(409, 'PLAN_STALE', 'Tổng phân bổ không khớp với yêu cầu.')
 }
-export async function acceptInTransaction(tx, buyerId, id) {
+export async function acceptInTransaction(tx, buyerId, id, rfqId) {
   const plan = await tx.lockPlan(buyerId, id)
+  checkRfq(plan, rfqId)
   if (plan.status === 'ACCEPTED')
     return { order: await tx.orderForPlan(id), alreadyProcessed: true }
   pending(plan)
   verifyAllocation(plan)
+  if (rfqId) {
+    const now = Date.now()
+    const due = plan.rfq.dueAt ?? plan.rfq.requiredBy
+    if (!due || plan.items.some((item) => item.dueDate <= now || item.dueDate > due))
+      throw new AppError(409, 'PLAN_STALE', 'Hạn hoàn thành trong phương án không còn hợp lệ.')
+  }
   const rfq = await tx.setRfqStatus(plan.rfqId, buyerId, 'BIDDING', 'ACCEPTED')
   if (rfq.count !== 1) throw transition()
   await tx.decidePlan(id, { status: 'ACCEPTED' })
@@ -78,9 +89,9 @@ export function ordersService(repo) {
     async detailAdmin(id) {
       return orderProgress(await repo.adminOrder(id))
     },
-    async accept(buyerId, id) {
+    async accept(buyerId, id, rfqId) {
       try {
-        return await repo.transaction((tx) => acceptInTransaction(tx, buyerId, id))
+        return await repo.transaction((tx) => acceptInTransaction(tx, buyerId, id, rfqId))
       } catch (e) {
         if (e.code === 'P2002')
           throw new AppError(
@@ -91,9 +102,10 @@ export function ordersService(repo) {
         throw e
       }
     },
-    reject(buyerId, id, reason) {
+    reject(buyerId, id, reason, rfqId) {
       return repo.transaction(async (tx) => {
         const plan = await tx.lockPlan(buyerId, id)
+        checkRfq(plan, rfqId)
         pending(plan)
         await tx.updateBids(plan.rfqId, { in: plan.items.map((i) => i.bidId) }, { lockedAt: null })
         return tx.decidePlan(id, { status: 'REJECTED', rejectReason: reason || null })
@@ -102,7 +114,11 @@ export function ordersService(repo) {
     receive(buyerId, id) {
       return repo.transaction(async (tx) => {
         const order = await tx.ownedOrder(buyerId, id)
-        if ((await tx.receive(id, buyerId)).count !== 1) throw transition()
+        if ((await tx.receive(id, buyerId)).count !== 1) {
+          const current = await tx.ownedOrder(buyerId, id)
+          if (current.status === 'DELIVERED') return current
+          throw transition()
+        }
         if ((await tx.setRfqStatus(order.rfqId, buyerId, 'IN_PRODUCTION', 'DELIVERED')).count !== 1)
           throw transition()
         return tx.ownedOrder(buyerId, id)
