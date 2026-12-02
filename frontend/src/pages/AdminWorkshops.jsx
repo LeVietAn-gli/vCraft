@@ -1,8 +1,10 @@
+import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { date, instant } from '../buyer/BuyerUI.jsx'
 import { Pagination } from '../components/Pagination.jsx'
-import { Button, Gallery, Resource } from '../components/UI.jsx'
+import { Button, Dialog, Field, Gallery, Resource } from '../components/UI.jsx'
 import { CoordinateMap, coordinates } from '../components/WorkshopMap.jsx'
 import { adminWorkshopPath } from './AdminArea.jsx'
 import { week } from './WorkshopEditor.jsx'
@@ -28,6 +30,112 @@ function Review({ workshop }) {
         </p>
       )}
       {workshop.rejectionReason && <p>Lý do từ chối: {workshop.rejectionReason}</p>}
+    </>
+  )
+}
+
+const decisions = {
+  approve: {
+    title: 'Duyệt hồ sơ xưởng?',
+    confirm: 'Xác nhận duyệt',
+    done: 'Đã duyệt hồ sơ. Xưởng đã hiển thị công khai và có thể nhận lời mời báo giá.',
+  },
+  reject: {
+    title: 'Từ chối hồ sơ xưởng?',
+    confirm: 'Xác nhận từ chối',
+    done: 'Đã từ chối hồ sơ. Nghệ nhân sẽ thấy lý do trong trang hồ sơ xưởng.',
+  },
+}
+
+function Decision({ workshop, onDone }) {
+  const [action, setAction] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [reasonError, setReasonError] = useState('')
+  const reasonInput = useRef(null)
+  function open(next) {
+    setError('')
+    setReasonError('')
+    setAction(next)
+  }
+  async function decide() {
+    if (action === 'reject' && !reason.trim()) {
+      setReasonError('Nhập lý do từ chối.')
+      reasonInput.current?.focus()
+      return
+    }
+    setBusy(true)
+    setError('')
+    setReasonError('')
+    try {
+      await apiFetch('/admin/workshops/' + workshop.id + '/' + action, {
+        method: 'POST',
+        body: action === 'reject' ? { reason } : undefined,
+      })
+      setAction('')
+      onDone(decisions[action].done)
+    } catch (e) {
+      if (e.status === 409) {
+        setAction('')
+        onDone('Hồ sơ này đã được xử lý trước đó. Trang đã tải trạng thái mới nhất.')
+        return
+      }
+      const field = e.details?.find((detail) => detail.field === 'reason')
+      if (field) setReasonError(field.message)
+      else setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <div className="actions">
+        <Button onClick={() => open('approve')}>Duyệt</Button>
+        <Button variant="secondary" onClick={() => open('reject')}>
+          Từ chối
+        </Button>
+      </div>
+      {action && (
+        <Dialog
+          title={decisions[action].title}
+          close={(event) => {
+            if (busy) event.preventDefault()
+            else setAction('')
+          }}
+        >
+          {action === 'approve' ? (
+            <p>
+              <strong>{workshop.name}</strong> sẽ hiển thị công khai, được đăng sản phẩm và nhận lời
+              mời báo giá.
+            </p>
+          ) : (
+            <Field label="Lý do từ chối (bắt buộc)" error={reasonError}>
+              {(props) => (
+                <textarea
+                  {...props}
+                  ref={reasonInput}
+                  required
+                  maxLength={2000}
+                  rows={4}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <div>
+            <Button disabled={busy} onClick={decide}>
+              {busy ? 'Đang gửi…' : decisions[action].confirm}
+            </Button>
+          </div>
+        </Dialog>
+      )}
     </>
   )
 }
@@ -92,6 +200,8 @@ export function AdminWorkshopList() {
 export function AdminWorkshopDetail() {
   const { id } = useParams()
   const state = useResource('/admin/workshops/' + encodeURIComponent(id))
+  const [notice, setNotice] = useState('')
+  const { reload } = state
   return (
     <Resource state={state}>
       {(data) => (
@@ -106,7 +216,21 @@ export function AdminWorkshopDetail() {
                 <StatusBadge status={data.status} />
               </p>
               <Review workshop={data} />
+              {data.status === 'PENDING' && (
+                <Decision
+                  workshop={data}
+                  onDone={(message) => {
+                    setNotice(message)
+                    reload()
+                  }}
+                />
+              )}
             </div>
+            {notice && (
+              <p role="status" className="panel">
+                {notice}
+              </p>
+            )}
           </header>
           <section>
             <h2>Chủ xưởng</h2>
