@@ -17,8 +17,14 @@ export function buyerController(rfqs, orders) {
     res.json({ data: toWire(await read(req.user.id, req.params.id)) })
   const list = (read) => async (req, res) =>
     res.json(toWire(await read(req.user.id, req.validated.query)))
+  const adminDetail = (read) => async (req, res) =>
+    res.json({ data: toWire(await read(req.params.id)) })
   return {
     listRfqs: list(rfqs.list),
+    listAdminRfqs: async (req, res) => res.json(toWire(await rfqs.listAdmin(req.validated.query))),
+    adminRfq: adminDetail(rfqs.detailAdmin),
+    adminBids: adminDetail(rfqs.bidsAdmin),
+    adminPlan: adminDetail(rfqs.currentPlanAdmin),
     listOrders: list(orders.list),
     listAdminOrders: async (req, res) =>
       res.json(toWire(await orders.listAdmin(req.validated.query))),

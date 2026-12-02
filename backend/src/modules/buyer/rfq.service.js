@@ -35,6 +35,10 @@ export function rfqService(repo) {
     detail: repo.rfqDetail,
     bids: repo.bids,
     currentPlan: repo.currentPlan,
+    listAdmin: repo.listAdminRfqs,
+    detailAdmin: repo.adminRfq,
+    bidsAdmin: repo.adminBids,
+    currentPlanAdmin: repo.adminPlan,
     create(buyerId, body) {
       return repo.transaction(async (tx) => {
         checkDates(body)
