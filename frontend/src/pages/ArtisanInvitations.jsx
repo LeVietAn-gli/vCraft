@@ -5,6 +5,7 @@ import { useResource } from '../api/useResource.js'
 import { Badge, date, instant, labels } from '../buyer/BuyerUI.jsx'
 import { Pagination } from '../components/Pagination.jsx'
 import { Button, Field, Resource } from '../components/UI.jsx'
+import { ArtisanQuote } from './RfqWorkflow.jsx'
 import { invitationPath } from './ArtisanArea.jsx'
 
 const statuses = ['INVITED', 'VIEWED', 'BID_SUBMITTED']
@@ -129,6 +130,7 @@ function Invitation({ initial }) {
           </div>
         )}
       </section>
+      <ArtisanQuote rfq={rfq} />
     </>
   )
 }

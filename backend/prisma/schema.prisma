@@ -82,6 +82,7 @@ model Workshop {
   longitude       Decimal?              @db.Decimal(9, 6)
   isOpenForVisit  Boolean               @default(false)
   openingHours    Json                  @default("{}")
+  rfqIntake       WorkshopIntake?
   acceptsOrders   Boolean               @default(true)
   status          WorkshopStatus        @default(PENDING)
   rejectionReason String?
@@ -97,6 +98,13 @@ model Workshop {
   batches         ProductionBatch[]
 
   @@index([status])
+}
+
+model WorkshopIntake {
+  workshopId  String   @id @db.Uuid
+  workshop    Workshop @relation(fields: [workshopId], references: [id], onDelete: Cascade)
+  accepting   Boolean  @default(true)
+  maxQuantity Int?
 }
 
 model WorkshopCategory {
@@ -339,6 +347,7 @@ model Bid {
   workshop        Workshop             @relation(fields: [workshopId], references: [id], onDelete: Restrict)
   quantityOffered Int
   unitPrice       Decimal              @db.Decimal(12, 2)
+  completionAt    DateTime?            @db.Timestamptz(3)
   leadTimeDays    Int
   note            String?
   status          BidStatus            @default(SUBMITTED)
@@ -379,6 +388,7 @@ model AllocationPlanItem {
   quantity   Int
   unitPrice  Decimal         @db.Decimal(12, 2)
   lineTotal  Decimal         @db.Decimal(12, 2)
+  completionAt DateTime?       @db.Timestamptz(3)
   dueDate    DateTime        @db.Date
   task       ProductionTask?
 
@@ -422,6 +432,7 @@ model ProductionTask {
   batch             ProductionBatch?   @relation(fields: [batchId], references: [id], onDelete: Restrict)
   startedAt         DateTime?
   completedAt       DateTime?
+  handedOverAt      DateTime?          @db.Timestamptz(3)
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 

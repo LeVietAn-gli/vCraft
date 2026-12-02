@@ -7,6 +7,7 @@ import './styles/tokens.css'
 import './styles/global.css'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { AdminRfqDetail, AdminRfqList, ArtisanIntake, Community } from './pages/RfqWorkflow.jsx'
 import Home from './pages/Home.jsx'
 import WorkshopEditor from './pages/WorkshopEditor.jsx'
 import {
@@ -48,6 +49,7 @@ createRoot(document.getElementById('root')).render(
           <div className="actions">
             <Link to="/kham-pha">Khám phá</Link>
             <Link to="/lang-nghe">Làng nghề</Link>
+            <Link to="/cong-dong">Cộng đồng</Link>
             <AccountMenu />
           </div>
         </nav>
@@ -55,6 +57,7 @@ createRoot(document.getElementById('root')).render(
       <main id="content" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/cong-dong" element={<Community />} />
           <Route path="/kham-pha" element={<Catalog />} />
           <Route path="/san-pham/:slug" element={<ProductDetail />} />
           <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />
@@ -68,10 +71,15 @@ createRoot(document.getElementById('root')).render(
           <Route path="/nghe-nhan/anh-nhat-ky/:id" element={<MilestoneAlbum />} />
           <Route element={<RoleArea role="ARTISAN" title="Khu vực nghệ nhân" />}>
             <Route path={artisanPath} element={<ArtisanHome />} />
+            <Route path={artisanPath + '/nhan-rfq'} element={<ArtisanIntake />} />
             <Route path={invitationPath} element={<ArtisanInvitationList />} />
             <Route path={invitationPath + '/:id'} element={<ArtisanInvitationDetail />} />
             <Route path={taskPath} element={<ArtisanTaskList />} />
             <Route path={taskPath + '/:id'} element={<ArtisanTaskDetail />} />
+          </Route>
+          <Route path="/admin/rfqs" element={<RoleArea role="ADMIN" title="Điều phối báo giá" />}>
+            <Route index element={<AdminRfqList />} />
+            <Route path=":id" element={<AdminRfqDetail />} />
           </Route>
           <Route path="/admin/don-hang" element={<RoleArea role="ADMIN" title="Đơn toàn làng" />}>
             <Route index element={<BuyerList orders admin />} />

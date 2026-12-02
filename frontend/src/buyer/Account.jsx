@@ -109,7 +109,12 @@ export function AccountMenu() {
           <Link to="/nghe-nhan/nhiem-vu">Nhiệm vụ</Link>
         </>
       )}
-      {user?.role === 'ADMIN' && <Link to="/admin/don-hang">Đơn toàn làng</Link>}
+      {user?.role === 'ADMIN' && (
+        <>
+          <Link to="/admin/rfqs">Điều phối báo giá</Link>
+          <Link to="/admin/don-hang">Đơn toàn làng</Link>
+        </>
+      )}
       {user?.role === 'BUYER' && (
         <>
           <Link to="/buyer/rfqs">Yêu cầu báo giá</Link>

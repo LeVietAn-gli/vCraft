@@ -120,7 +120,7 @@ function Plan({ rfqId, plan, onChange }) {
       </p>
       <DataTable
         name="Phân bổ theo xưởng"
-        columns={['Xưởng', 'Số lượng', 'Đơn giá', 'Thành tiền', 'Hạn giao']}
+        columns={['Xưởng', 'Số lượng', 'Đơn giá', 'Thành tiền', 'Hạn hoàn thành']}
         rows={plan.items.map((i) => ({
           id: i.id,
           cells: [
@@ -128,7 +128,7 @@ function Plan({ rfqId, plan, onChange }) {
             i.quantity,
             currency(i.unitPrice),
             currency(i.lineTotal),
-            date(i.dueDate),
+            i.completionAt ? instant(i.completionAt) : date(i.dueDate),
           ],
         }))}
       />

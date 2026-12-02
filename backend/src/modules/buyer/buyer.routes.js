@@ -17,6 +17,7 @@ import {
 import { rfqService } from './rfq.service.js'
 import { ordersService } from './orders.service.js'
 import { buyerRepository } from './buyer.repository.js'
+import { buyerPublicRoutes } from './buyer-public.routes.js'
 import { buyerController } from './buyer.controller.js'
 
 function orderReader(req, res, next) {
@@ -27,6 +28,7 @@ function orderReader(req, res, next) {
 
 export function buyerRoutes(db) {
   const router = Router()
+  router.use(buyerPublicRoutes(db))
   router.get('/public/home', async (_req, res) => {
     const [products, workshops, news] = await Promise.all([
       productRepository(db).catalog({ page: 1, limit: 3, sort: '-createdAt' }),

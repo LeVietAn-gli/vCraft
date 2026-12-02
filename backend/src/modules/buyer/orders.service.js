@@ -50,7 +50,18 @@ export async function acceptInTransaction(tx, buyerId, id, rfqId) {
   if (rfqId) {
     const now = Date.now()
     const due = plan.rfq.dueAt ?? plan.rfq.requiredBy
-    if (!due || plan.items.some((item) => item.dueDate <= now || item.dueDate > due))
+    if (
+      !due ||
+      plan.items.some(
+        (item) =>
+          (item.completionAt ?? item.dueDate) <= now ||
+          (item.completionAt ?? item.dueDate) > due ||
+          (item.completionAt &&
+            (+item.completionAt !== +item.bid.completionAt ||
+              item.bid.workshop.status !== 'APPROVED' ||
+              item.bid.workshop.owner.status !== 'ACTIVE')),
+      )
+    )
       throw new AppError(409, 'PLAN_STALE', 'Hạn hoàn thành trong phương án không còn hợp lệ.')
   }
   const rfq = await tx.setRfqStatus(plan.rfqId, buyerId, 'BIDDING', 'ACCEPTED')

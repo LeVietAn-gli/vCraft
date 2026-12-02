@@ -27,7 +27,7 @@ function moneyValue(value) {
 function RequestForm({ draft, product = draft?.product, workshop = draft?.workshop }) {
   const { user } = useAccount()
   const navigate = useNavigate()
-  const categories = useResource('/categories')
+  const categories = useResource('/public/categories')
   const [budget, setBudget] = useState(moneyInput(draft?.budget))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -177,7 +177,7 @@ function RequestForm({ draft, product = draft?.product, workshop = draft?.worksh
 }
 
 function Reference({ slug, id }) {
-  const state = useResource('/products/' + encodeURIComponent(slug))
+  const state = useResource('/public/products/' + encodeURIComponent(slug))
   return (
     <Resource state={state}>
       {(product) =>
@@ -191,7 +191,7 @@ function Reference({ slug, id }) {
   )
 }
 function WorkshopReference({ slug }) {
-  const state = useResource('/workshops/' + encodeURIComponent(slug))
+  const state = useResource('/public/workshops/' + encodeURIComponent(slug))
   return <Resource state={state}>{(workshop) => <RequestForm workshop={workshop} />}</Resource>
 }
 function Edit({ id }) {

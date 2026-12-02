@@ -65,3 +65,12 @@ Lịch sử tác giả Nguyen Tien Manh gồm các commit Buyer từ 1ce9fb4 đ�
 - Sửa lỗi ngày giao tại Việt Nam bị lưu lùi một ngày trong requiredBy nếu dueAt là đầu buổi sáng. Kiểm thử hồi quy dùng hạn giao lúc 01:00 UTC+7 và kiểm tra cả dueAt lẫn requiredBy.
 - API gửi lại RFQ ánh xạ ACCEPTED thành BUYER_ACCEPTED giống API danh sách và chi tiết Buyer.
 - Build và lint đạt. Hai file kiểm thử backend đạt 25/25, 0 bỏ qua, trên PGlite đã áp migration và seed. Chrome mở được chi tiết bản nháp sau đăng nhập và trang truy xuất; môi trường chạy tạm có lỗi ENOENT rải rác và chưa xác nhận tải đủ ảnh. Docker Desktop từ chối quyền kết nối trong phiên này.
+
+## Hoàn thiện luồng Buyer dựa trên vCraft-09
+
+- Buyer gửi RFQ, hệ thống lọc xưởng theo danh mục và cấu hình nhận RFQ. Danh sách ghép ưu tiên xưởng tham chiếu. Admin có thể mời bổ sung khi thiếu xưởng phù hợp.
+- Artisan gửi hoặc cập nhật báo giá có hạn hoàn thành cụ thể. API kiểm tra quyền theo lời mời, thời hạn, giá và giới hạn số lượng. Admin lưu phương án từ báo giá hợp lệ và khóa báo giá khi gửi phương án.
+- Buyer xem hạn hoàn thành cam kết, có thể từ chối để mở báo giá hoặc chấp nhận để tạo đơn và nhiệm vụ. Phương án cũ không thể dùng để duyệt thay phương án mới.
+- Luồng mới tách hoàn thành sản xuất khỏi bàn giao. Đơn chuyển sang READY khi mọi xưởng đã bàn giao. API tiến độ cũ vẫn hỗ trợ thao tác hoàn thành và bàn giao gộp. Migration điền thời điểm bàn giao cho các nhiệm vụ COMPLETED cũ.
+- Bổ sung trang cộng đồng và các API công khai cho danh mục, gợi ý, sản phẩm, xưởng, bản đồ và tin đã đăng. Phần điều phối và cấu hình báo giá có giao diện cơ bản.
+- Khi cập nhật bản chạy local, dùng npm run db:generate và npm run db:migrate trước khi khởi động lại. Migration mới là 202612030001_rfq_completion.

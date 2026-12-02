@@ -13,6 +13,7 @@ const fields = {
   createdAt: true,
   rfq: {
     select: {
+      id: true,
       code: true,
       title: true,
       description: true,
@@ -21,6 +22,7 @@ const fields = {
       unit: true,
       bidDeadline: true,
       requiredBy: true,
+      dueAt: true,
       category: { select: { name: true } },
     },
   },

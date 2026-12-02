@@ -211,7 +211,7 @@ export function workshopRepository(db) {
     async canReadMedia(url, user) {
       const workshop = { OR: [approved, ...(user?.id ? [{ ownerId: user.id }] : [])] }
       const accessible = user?.role === 'ADMIN' ? {} : { workshop }
-      const [photo, document, product, milestone] = await Promise.all([
+      const [photo, document, product, milestone, news] = await Promise.all([
         db.workshopImage.findFirst({
           where: { OR: [{ imageUrl: url }, { thumbUrl: url }], ...accessible },
           select: { id: true },
@@ -246,8 +246,15 @@ export function workshopRepository(db) {
           },
           select: { id: true },
         }),
+        db.newsImage.findFirst({
+          where: {
+            OR: [{ imageUrl: url }, { thumbUrl: url }],
+            news: { published: true },
+          },
+          select: { id: true },
+        }),
       ])
-      return Boolean(photo || document || product || milestone)
+      return Boolean(photo || document || product || milestone || news)
     },
 
     lookupUser: (where) =>

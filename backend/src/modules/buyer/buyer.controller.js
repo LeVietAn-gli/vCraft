@@ -22,7 +22,10 @@ function buyerRfq(row) {
     status: selected.status === 'PENDING_BUYER' ? 'OFFERED' : selected.status,
     total: selected.totalAmount,
     rejectionReason: selected.rejectReason,
-    allocations: selected.items?.map((item) => ({ ...item, completionAt: item.dueDate })),
+    allocations: selected.items?.map((item) => ({
+      ...item,
+      completionAt: item.completionAt ?? item.dueDate,
+    })),
   }
   const quotes = new Map(
     rfq.bids?.map((bid) => [
@@ -31,9 +34,9 @@ function buyerRfq(row) {
         ...bid,
         quantity: bid.quantityOffered,
         notes: bid.note,
-        completionAt: new Date(
-          Date.parse(bid.createdAt) + bid.leadTimeDays * 86400000,
-        ).toISOString(),
+        completionAt:
+          bid.completionAt ??
+          new Date(Date.parse(bid.createdAt) + bid.leadTimeDays * 86400000).toISOString(),
       },
     ]),
   )
@@ -59,6 +62,10 @@ function buyerOrder(row) {
     ...order,
     total: order.totalAmount,
     deliveredAt: order.receivedAt,
+    tasks: order.tasks?.map((task) => ({
+      ...task,
+      status: task.handedOverAt ? 'HANDED_OVER' : task.status,
+    })),
   }
 }
 

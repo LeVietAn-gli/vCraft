@@ -9,6 +9,7 @@ import { invitationRoutes } from '../src/modules/invitations/invitations.routes.
 import { taskRoutes } from '../src/modules/tasks/tasks.routes.js'
 import { createApp, requireArtisan } from '../src/app.js'
 import { installAuth } from '../src/modules/auth/auth.js'
+import { rfqWorkflowRoutes } from '../src/modules/buyer/rfq-workflow.routes.js'
 import { buyerRoutes } from '../src/modules/buyer/buyer.routes.js'
 import { draft, patch, checkDates } from '../src/modules/buyer/buyer.schema.js'
 import { ordersService } from '../src/modules/buyer/orders.service.js'
@@ -59,6 +60,7 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     origin,
     supplementalRoutes: [
       buyerRoutes(db),
+      rfqWorkflowRoutes(db, requireArtisan),
       taskRoutes(db, requireArtisan),
       invitationRoutes(db, requireArtisan),
     ],
@@ -592,6 +594,117 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     assert.equal((await call('GET', '/rfqs/' + id, a.cookie)).data.status, 'DELIVERED')
     assert.equal((await call('POST', '/auth/logout', a.cookie)).status, 204)
     assert.equal((await call('GET', '/auth/me', a.cookie)).status, 401)
+  })
+  await t.test('Buyer nhận đơn từ báo giá thật sau khi xưởng bàn giao', async () => {
+    const created = await call('POST', '/buyer/rfqs', b.cookie, {
+      title: 'Bộ chén mua buôn',
+      description: 'Giao hai bộ chén',
+      quantity: 2,
+      categoryId: category,
+      workshopSlug: studio.slug,
+      dueAt: new Date(Date.now() + 9 * day).toISOString(),
+    })
+    assert.equal(created.status, 201)
+    const workflowId = created.data.id
+    rfqs.push(workflowId)
+    const buyerPath = '/buyer/rfqs/' + workflowId
+    const adminPath = '/admin/rfqs/' + workflowId
+    const bidPath = '/artisan/rfqs/' + workflowId + '/bid'
+    const intakePath = '/artisan/rfq-intake'
+    assert.equal(
+      (await call('PUT', intakePath, artisan.cookie, { accepting: true, maxQuantity: 1 })).status,
+      200,
+    )
+    assert.equal((await call('POST', buyerPath + '/send', b.cookie)).data.status, 'BIDDING')
+    assert.equal((await call('GET', adminPath + '/matches', admin.cookie)).data[0].id, studio.id)
+
+    const completionAt = new Date(Date.now() + 3 * day).toISOString()
+    const quote = { quantity: 2, unitPrice: '2000.25', completionAt }
+    assert.equal((await call('PUT', bidPath, b.cookie, quote)).status, 403)
+    assert.equal((await call('PUT', bidPath, artisan.cookie, quote)).status, 400)
+    assert.equal(
+      (await call('PUT', intakePath, artisan.cookie, { accepting: true, maxQuantity: 2 })).status,
+      200,
+    )
+    const bid = await call('PUT', bidPath, artisan.cookie, quote)
+    assert.equal(bid.status, 200)
+    const overview = await call('GET', buyerPath, b.cookie)
+    assert.equal(
+      overview.data.invitations.find((row) => row.bid?.id === bid.data.id).bid.completionAt,
+      completionAt,
+    )
+
+    const plan = { allocations: [{ bidId: bid.data.id, quantity: 2 }] }
+    assert.equal((await call('PUT', adminPath + '/plan', b.cookie, plan)).status, 403)
+    const saved = await call('PUT', adminPath + '/plan', admin.cookie, plan)
+    assert.equal(saved.status, 200)
+    assert.equal(Number(saved.data.totalAmount), 4000.5)
+    assert.equal((await call('GET', buyerPath, b.cookie)).data.plan, null)
+    const offer = { planId: saved.data.id }
+    assert.equal((await call('POST', adminPath + '/offer', admin.cookie, offer)).status, 200)
+    assert.equal((await call('PUT', bidPath, artisan.cookie, quote)).status, 409)
+    assert.equal(
+      (await call('GET', buyerPath, b.cookie)).data.plan.allocations[0].completionAt,
+      completionAt,
+    )
+    assert.equal(
+      (await call('POST', buyerPath + '/reject', b.cookie, { ...offer, reason: 'Xin chia lại' }))
+        .status,
+      200,
+    )
+    assert.equal((await call('PUT', bidPath, artisan.cookie, quote)).status, 200)
+    const revised = await call('PUT', adminPath + '/plan', admin.cookie, plan)
+    assert.equal(revised.status, 200)
+    const revisedOffer = { planId: revised.data.id }
+    assert.notEqual(revisedOffer.planId, offer.planId)
+    assert.equal((await call('POST', adminPath + '/offer', admin.cookie, revisedOffer)).status, 200)
+    assert.equal((await call('POST', buyerPath + '/accept', b.cookie, offer)).status, 409)
+    const accepted = await call('POST', buyerPath + '/accept', b.cookie, revisedOffer)
+    assert.equal(accepted.status, 200)
+    const orderPath = '/buyer/orders/' + accepted.data.id
+    const taskPath = '/artisan/tasks/' + (await call('GET', orderPath, b.cookie)).data.tasks[0].id
+    assert.equal(
+      (await call('PATCH', taskPath, secondArtisan.cookie, { event: 'PROGRESS' })).status,
+      404,
+    )
+    assert.equal(
+      (await call('PATCH', taskPath, artisan.cookie, { event: 'PROGRESS', completedQuantity: 1 }))
+        .status,
+      200,
+    )
+    assert.equal(
+      (await call('PATCH', taskPath, artisan.cookie, { event: 'COMPLETE', completedQuantity: 2 }))
+        .data.status,
+      'COMPLETED',
+    )
+    assert.equal((await call('POST', orderPath + '/receive', b.cookie)).status, 409)
+    assert.equal(
+      (await call('PATCH', taskPath, artisan.cookie, { event: 'HAND_OVER' })).data.status,
+      'HANDED_OVER',
+    )
+    assert.equal((await call('GET', orderPath, b.cookie)).data.status, 'READY')
+    const received = await call('POST', orderPath + '/receive', b.cookie)
+    assert.equal(received.data.status, 'DELIVERED')
+    assert.equal(
+      (await call('POST', orderPath + '/receive', b.cookie)).data.deliveredAt,
+      received.data.deliveredAt,
+    )
+  })
+  await t.test('API gợi ý và phân trang tin cộng đồng', async () => {
+    const hints = await call('GET', '/public/suggestions?category=gom' + tag)
+    assert.equal(hints.status, 200)
+    assert.equal(hints.data.selectedCategory.id, category)
+    const input = { authorId: admin.id, title: tag, type: 'SUPPORT_POLICY', body: 'Thông báo' }
+    const published = await db.news.create({ data: { ...input, published: true } })
+    try {
+      await db.news.create({ data: input })
+      const list = await call('GET', '/public/news?type=SUPPORT_POLICY&pageSize=1')
+      assert.equal(list.status, 200)
+      assert.equal(list.meta.pageSize, 1)
+      assert.equal(list.data[0].id, published.id)
+    } finally {
+      await db.news.deleteMany({ where: { authorId: admin.id, title: tag } })
+    }
   })
   await t.test('Origin thiếu hoặc khác origin ứng dụng không thể đăng xuất Buyer', async () => {
     for (const originHeader of [null, 'http://elsewhere.test']) {

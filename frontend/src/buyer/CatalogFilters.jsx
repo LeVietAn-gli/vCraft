@@ -17,7 +17,8 @@ function SearchForm({ params, apply, categories }) {
   const [categoryTerm, setCategoryTerm] = useState(
     categories.find(({ id }) => id === params.get('categoryId'))?.name || '',
   )
-  const hints = useResource('/workshops/suggest?' + new URLSearchParams({ q: lookup }))
+  const hints = useResource('/public/suggestions?' + new URLSearchParams({ q: lookup }))
+  const workshopHints = hints.data?.workshops ?? []
   function submit(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -35,8 +36,9 @@ function SearchForm({ params, apply, categories }) {
       }
       next.set('categoryId', selected.id)
     }
-    const names = hints.data?.filter((w) => w.name === term) ?? []
-    const match = hints.data?.find((w) => w.slug === term) ?? (names.length === 1 ? names[0] : null)
+    const names = workshopHints.filter((w) => w.name === term)
+    const match =
+      workshopHints.find((w) => w.slug === term) ?? (names.length === 1 ? names[0] : null)
     if (term && !chosen && !match) {
       setError('Chọn một xưởng trong danh sách gợi ý.')
       return
@@ -83,13 +85,13 @@ function SearchForm({ params, apply, categories }) {
               value={term}
               onChange={(e) => {
                 setTerm(e.target.value)
-                setChosen(hints.data?.find((w) => w.slug === e.target.value)?.slug || '')
+                setChosen(workshopHints.find((w) => w.slug === e.target.value)?.slug || '')
               }}
             />
           )}
         </Field>
         <datalist id="buyer-workshop-hints">
-          {hints.data?.map((w) => (
+          {workshopHints.map((w) => (
             <option key={w.slug} value={w.slug} label={w.name}>
               {w.name}
             </option>

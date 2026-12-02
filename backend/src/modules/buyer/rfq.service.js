@@ -54,6 +54,16 @@ function storedDraft(row) {
     requiredBy: row.requiredBy?.toISOString().slice(0, 10) ?? null,
   }
 }
+// vCraft-09 permits partial quotes and prioritizes the referenced workshop.
+export async function matchWorkshops(repo, rfq) {
+  if (!rfq.categoryId) return []
+  const candidates = await repo.candidates(rfq.categoryId)
+  return candidates.sort(
+    (a, b) =>
+      Number(b.slug === rfq.referenceWorkshopSlug) - Number(a.slug === rfq.referenceWorkshopSlug) ||
+      a.id.localeCompare(b.id),
+  )
+}
 export function rfqService(repo) {
   return {
     list: repo.listRfqs,
@@ -108,7 +118,9 @@ export function rfqService(repo) {
         const value = storedDraft(row)
         checkDates(value)
         await checkReference(tx, value)
-        const matches = await tx.matches(value.categoryId)
+        const matches = buyerRoute
+          ? await matchWorkshops(tx, row)
+          : await tx.matches(value.categoryId)
         if (!buyerRoute && !matches.length)
           throw new AppError(
             422,

@@ -11,6 +11,7 @@ const taskFields = {
   dueDate: true,
   startedAt: true,
   completedAt: true,
+  handedOverAt: true,
   updatedAt: true,
   order: {
     select: {
@@ -41,6 +42,30 @@ function progressData(task, body) {
     progressNote: body.progressNote === '' ? null : body.progressNote,
     startedAt: status !== 'ASSIGNED' ? (task.startedAt ?? now) : undefined,
     completedAt: status === 'COMPLETED' ? now : undefined,
+    handedOverAt: status === 'COMPLETED' ? now : undefined,
+  }
+}
+
+function taskEvent(task, { event, completedQuantity, progressNote }) {
+  if (task.handedOverAt) throw transition()
+  const quantity = completedQuantity ?? task.completedQuantity
+  if (quantity < task.completedQuantity || quantity > task.quantity)
+    throw new AppError(400, 'VALIDATION_ERROR', 'Số lượng hoàn thành ngoài phạm vi được giao.')
+  if (event === 'HAND_OVER') {
+    if (task.status !== 'COMPLETED' || quantity !== task.quantity) throw transition()
+    return { handedOverAt: new Date() }
+  }
+  if (task.status === 'COMPLETED' || (event === 'COMPLETE' && task.status !== 'IN_PROGRESS'))
+    throw transition()
+  if (event === 'COMPLETE' && quantity !== task.quantity)
+    throw new AppError(400, 'VALIDATION_ERROR', 'Cần hoàn thành đủ số lượng được giao.')
+  const now = new Date()
+  return {
+    status: event === 'COMPLETE' ? 'COMPLETED' : 'IN_PROGRESS',
+    progressNote: progressNote === '' ? null : progressNote,
+    completedQuantity: quantity,
+    startedAt: task.startedAt ?? now,
+    completedAt: event === 'COMPLETE' ? now : undefined,
   }
 }
 
@@ -88,7 +113,7 @@ export function taskRepository(db) {
             where: { ...where, orderId: target.orderId },
           })
           if (!task) throw missing()
-          const data = progressData(task, body)
+          const data = body.event ? taskEvent(task, body) : progressData(task, body)
           if (status !== 'IN_PRODUCTION') throw transition()
 
           const changed = await tx.productionTask.updateMany({
@@ -97,15 +122,15 @@ export function taskRepository(db) {
           })
           if (changed.count !== 1) throw transition()
 
-          if (data.status !== 'ASSIGNED') {
+          if (data.status && data.status !== 'ASSIGNED') {
             await tx.rfq.updateMany({
               where: { id: rfqId, status: 'ACCEPTED' },
               data: { status: 'IN_PRODUCTION' },
             })
           }
-          if (data.status === 'COMPLETED') {
+          if (data.handedOverAt) {
             const remaining = await tx.productionTask.count({
-              where: { orderId: target.orderId, status: { not: 'COMPLETED' } },
+              where: { orderId: target.orderId, handedOverAt: null },
             })
             if (!remaining) {
               await tx.order.update({
