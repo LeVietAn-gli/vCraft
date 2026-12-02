@@ -87,6 +87,34 @@ export const studios = [
     products: [],
     pending: true,
   },
+  {
+    account: 'cho-duyet2',
+    slug: 'dat-viet',
+    name: 'Đất Việt',
+    position: [20.9765, 105.9135],
+    visits: false,
+    orders: true,
+    categories: [1, 2],
+    products: [],
+    pending: true,
+    certificate: {
+      title: 'Giấy chứng nhận nghệ nhân làng nghề',
+      issuer: 'Hội Gốm sứ Bát Tràng',
+      issuedAt: '2024-05-20',
+      photo: 'gom-men-lam',
+    },
+  },
+  {
+    account: 'tu-choi1',
+    slug: 'gom-moi',
+    name: 'Gốm Mới',
+    position: [20.9712, 105.9178],
+    visits: false,
+    orders: true,
+    categories: [2],
+    products: [],
+    rejected: 'Ảnh xưởng chưa thể hiện khu sản xuất. Vui lòng bổ sung ảnh lò nung và bàn xoay.',
+  },
 ]
 
 export const batches = [
