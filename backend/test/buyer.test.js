@@ -95,7 +95,7 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
           host: '127.0.0.1',
           port: server.address().port,
           headers: {
-            Origin: source,
+            ...(source ? { Origin: source } : {}),
             ...(cookie ? { Cookie: cookie } : {}),
             ...(body ? { 'Content-Type': 'application/json' } : {}),
           },
@@ -131,6 +131,7 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     const login = await call('POST', '/auth/login', null, { email, password })
     assert.equal(login.status, 200)
     assert.match(login.cookie, /HttpOnly/)
+    assert.match(login.cookie, /SameSite=Lax/i)
     return { id: signup.data.id, cookie: login.cookie.split(';')[0] }
   }
   const a = await account('An'),
@@ -138,6 +139,26 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     artisan = await account('Tho', 'ARTISAN'),
     secondArtisan = await account('ThoHai', 'ARTISAN'),
     admin = await account('QuanLy', 'ADMIN')
+  await t.test('Hết hạn phiên ở server, Buyer đăng nhập lại để tiếp tục', async () => {
+    const buyer = await account('Phien')
+    assert.equal((await call('GET', '/auth/me', buyer.cookie)).data.id, buyer.id)
+    const expired = await db.session.updateMany({
+      where: { sess: { path: ['userId'], equals: buyer.id } },
+      data: { expire: new Date(Date.now() - day) },
+    })
+    assert.equal(expired.count, 1)
+    assert.equal((await call('GET', '/auth/me', buyer.cookie)).status, 401)
+    assert.equal((await call('GET', '/rfqs', buyer.cookie)).status, 401)
+    const login = await call('POST', '/auth/login', null, {
+      email: 'Phien-' + tag + '@example.test',
+      password,
+    })
+    assert.equal(login.status, 200)
+    const fresh = login.cookie.split(';')[0]
+    assert.notEqual(fresh, buyer.cookie)
+    assert.equal((await call('GET', '/rfqs', fresh)).status, 200)
+    assert.equal((await call('GET', '/rfqs', buyer.cookie)).status, 401)
+  })
   const addCategory = async (name) => {
     const c = await db.category.create({ data: { name, slug: name + tag } })
     categories.push(c.id)
@@ -233,6 +254,24 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     )
     assert.equal((await call('GET', '/rfqs?status=SENT', b.cookie)).data.length, 0)
   })
+  await t.test('Phân trang RFQ theo trạng thái và theo đúng Buyer', async () => {
+    const ownDrafts = []
+    for (const buyer of [a, b, a]) {
+      const created = await call('POST', '/rfqs', buyer.cookie, sample(category))
+      assert.equal(created.status, 201)
+      rfqs.push(created.data.id)
+      if (buyer === a) ownDrafts.push(created.data.id)
+    }
+    const seen = []
+    for (const page of [1, 2, 3]) {
+      const result = await call('GET', '/rfqs?status=DRAFT&limit=1&page=' + page, a.cookie)
+      assert.equal(result.status, 200)
+      assert.deepEqual(result.meta, { page, limit: 1, total: 2, totalPages: 2 })
+      assert.equal(result.data.length, page <= 2 ? 1 : 0)
+      seen.push(...result.data.map((row) => row.id))
+    }
+    assert.deepEqual(seen.sort(), ownDrafts.sort())
+  })
   await t.test('Lời mời của đúng xưởng và ghi nhận đã xem một lần', async () => {
     assert.equal((await call('GET', '/invitations')).status, 401)
     assert.equal((await call('GET', '/invitations', a.cookie)).status, 403)
@@ -314,6 +353,25 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     assert.equal((await db.bid.findFirst({ where: { rfqId: id } })).lockedAt, null)
     assert.equal((await call('POST', '/plans/' + p.id + '/accept', a.cookie)).status, 409)
     plan = await offer()
+  })
+  await t.test('Buyer chỉ duyệt được phương án còn khớp với báo giá đã khóa', async () => {
+    const bid = await db.bid.findUniqueOrThrow({
+      where: { rfqId_workshopId: { rfqId: id, workshopId: studio.id } },
+    })
+    await db.bid.update({ where: { id: bid.id }, data: { unitPrice: bid.unitPrice.add(1) } })
+    try {
+      const response = await call('POST', '/plans/' + plan.id + '/accept', a.cookie)
+      assert.equal(response.status, 409)
+      assert.equal(response.error.code, 'PLAN_STALE')
+      assert.equal(await db.order.count({ where: { rfqId: id } }), 0)
+      assert.equal(
+        (await db.allocationPlan.findUniqueOrThrow({ where: { id: plan.id } })).status,
+        'PENDING_BUYER',
+      )
+      assert.equal((await db.rfq.findUniqueOrThrow({ where: { id } })).status, 'BIDDING')
+    } finally {
+      await db.bid.update({ where: { id: bid.id }, data: { unitPrice: bid.unitPrice } })
+    }
   })
   await t.test('Lỗi khi tạo nhiệm vụ hoàn tác cả phương án, RFQ và đơn', async () => {
     const broken = db.$extends({
@@ -441,5 +499,26 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     assert.equal((await call('GET', '/rfqs/' + id, a.cookie)).data.status, 'DELIVERED')
     assert.equal((await call('POST', '/auth/logout', a.cookie)).status, 204)
     assert.equal((await call('GET', '/auth/me', a.cookie)).status, 401)
+  })
+  await t.test('Origin thiếu hoặc khác origin ứng dụng không thể đăng xuất Buyer', async () => {
+    for (const originHeader of [null, 'http://elsewhere.test']) {
+      const denied = await call('POST', '/auth/logout', b.cookie, undefined, originHeader)
+      assert.equal(denied.status, 403)
+      assert.equal(denied.error.code, 'CSRF_REJECTED')
+      assert.equal((await call('GET', '/auth/me', b.cookie)).data.id, b.id)
+    }
+    assert.equal((await call('POST', '/auth/logout', b.cookie)).status, 204)
+  })
+  await t.test('Giới hạn đăng nhập sai trả đúng mã lỗi và không cấp phiên', async () => {
+    const email = 'An-' + tag + '@example.test'
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      const denied = await call('POST', '/auth/login', null, { email, password: 'sai' })
+      assert.equal(denied.status, 401)
+      assert.equal(denied.cookie, undefined)
+    }
+    const limited = await call('POST', '/auth/login', null, { email, password })
+    assert.equal(limited.status, 429)
+    assert.equal(limited.error.code, 'TOO_MANY_ATTEMPTS')
+    assert.equal(limited.cookie, undefined)
   })
 })

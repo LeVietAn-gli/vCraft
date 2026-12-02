@@ -11,16 +11,17 @@ function SearchForm({ params, apply, categories }) {
   const [chosen, setChosen] = useState(initialWorkshop),
     [error, setError] = useState('')
   useEffect(() => {
-    const timer = setTimeout(() => setLookup(term.trim()), 250)
+    const timer = setTimeout(() => setLookup(chosen ? '' : term.trim()), 250)
     return () => clearTimeout(timer)
-  }, [term])
+  }, [term, chosen])
   const hints = useResource('/workshops/suggest?' + new URLSearchParams({ q: lookup }))
   function submit(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const next = new URLSearchParams()
     for (const [key, value] of data) if (value.trim()) next.set(key, value.trim())
-    const match = hints.data?.find((w) => w.name === term || w.slug === term)
+    const names = hints.data?.filter((w) => w.name === term) ?? []
+    const match = hints.data?.find((w) => w.slug === term) ?? (names.length === 1 ? names[0] : null)
     if (term && !chosen && !match) {
       setError('Chọn một xưởng trong danh sách gợi ý.')
       return
@@ -63,15 +64,15 @@ function SearchForm({ params, apply, categories }) {
               value={term}
               onChange={(e) => {
                 setTerm(e.target.value)
-                setChosen('')
+                setChosen(hints.data?.find((w) => w.slug === e.target.value)?.slug || '')
               }}
             />
           )}
         </Field>
         <datalist id="buyer-workshop-hints">
           {hints.data?.map((w) => (
-            <option key={w.slug} value={w.name}>
-              {w.slug}
+            <option key={w.slug} value={w.slug} label={w.name}>
+              {w.name}
             </option>
           ))}
         </datalist>

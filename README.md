@@ -56,6 +56,20 @@ Mở `/dang-ky` để tạo tài khoản người mua, hoặc vào `/dang-nhap` 
 
 Các tệp WebP trong `frontend/public/images/` là ảnh minh họa nghề gốm tạo bằng OpenAI ImageGen, kế thừa từ bản vCraft của nhóm. Seed tái sử dụng ảnh này cho xưởng, sản phẩm và nhật ký. Tên xưởng và tọa độ seed là dữ liệu minh họa. Bản đồ dùng Leaflet và ghi nguồn OpenStreetMap ngay trên bản đồ. Logo và favicon lấy từ mã nguồn của nhóm.
 
+### Demo và vấn đáp Buyer (N1-T6-07)
+
+Chuẩn bị tài khoản `buyer1@vcraft.local` và một bộ seed mà `RFQ-DEMO-02` còn chờ duyệt. Thao tác chấp nhận và xác nhận nhận hàng sẽ lưu quyết định. Khi tập nhiều lần trên cùng dữ liệu, có thể mở hộp thoại rồi đóng trước bước xác nhận.
+
+1. Mở một sản phẩm từ **Khám phá**, chọn **Yêu cầu báo giá**, chỉ ra sản phẩm tham khảo và liên hệ được tự điền. Nhập số lượng, chọn hạn báo giá trước ngày cần hàng, lưu nháp rồi gửi. Mở chi tiết và chỉ ra các xưởng được mời.
+2. Chuyển sang yêu cầu mẫu **RFQ-DEMO-02 · Bộ chén làm quà tặng** để trình diễn giai đoạn đã có báo giá. Đối chiếu **100 chiếc × 45.000 đồng = 4.500.000 đồng** với tổng tiền trong hộp thoại. Xác nhận đặt hàng, mở đơn vừa tạo và chỉ ra nhiệm vụ của xưởng.
+3. Mở đơn mẫu **Bát gốm cho cửa hàng** của `RFQ-DEMO-03`. Đơn này đã ở trạng thái chờ nhận. Xác nhận đã nhận đủ hàng, tải lại trang và chỉ ra thời điểm nhận được lưu.
+
+| Câu hỏi vấn đáp | Cách giải thích và chỉ mã nguồn |
+|---|---|
+| Làm sao biết đúng chủ RFQ? | Middleware đọc tài khoản từ phiên. API dùng ID tài khoản đó để truy vấn đồng thời theo `buyerId` và ID của RFQ. Nếu Buyer khác mở cùng đường dẫn, API trả 404. Xem `requireBuyer` trong [auth.js](backend/src/modules/auth/auth.js) và `ownedRfq` trong [buyer.repository.js](backend/src/modules/buyer/buyer.repository.js). |
+| Hai tab cùng chấp nhận thì tạo mấy đơn? | Một đơn. `lockPlan` khóa dòng phương án bằng `FOR UPDATE`. Yêu cầu thứ hai chờ yêu cầu đầu hoàn tất, đọc trạng thái đã chấp nhận rồi trả lại đơn cũ với `alreadyProcessed: true`. Xem [buyer.repository.js](backend/src/modules/buyer/buyer.repository.js) và [orders.service.js](backend/src/modules/buyer/orders.service.js). |
+| Nếu tạo đơn thành công nhưng ghi nhiệm vụ bị lỗi thì sao? | Việc đổi trạng thái, tạo đơn, tạo nhiệm vụ và chốt báo giá nằm trong cùng giao dịch. Lỗi khi ghi nhiệm vụ làm giao dịch rollback, nên Buyer vẫn có thể xử lý phương án đang chờ duyệt. Xem `acceptInTransaction` trong [orders.service.js](backend/src/modules/buyer/orders.service.js). |
+
 ## Kiểm thử
 
 ```bash

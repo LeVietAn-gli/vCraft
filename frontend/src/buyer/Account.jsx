@@ -116,24 +116,40 @@ export function AccountMenu() {
 
 export function AccountForm({ register = false, demo = false }) {
   const [error, setError] = useState('')
+  const [fields, setFields] = useState({})
   const [busy, setBusy] = useState(false)
   const { reload } = useAccount()
   const navigate = useNavigate()
-  const { search } = useLocation()
+  const { search, state } = useLocation()
   const next = new URLSearchParams(search).get('next')
-  const destinations = {
-    BUYER: next?.startsWith('/buyer/') ? next : '/buyer/rfq',
-    ARTISAN: next?.startsWith('/nghe-nhan/') ? next : '/nghe-nhan',
-    ADMIN: next?.startsWith('/admin/') ? next : '/admin/don-hang',
+  const destinations = { BUYER: '/buyer/rfq', ARTISAN: '/nghe-nhan', ADMIN: '/admin/don-hang' }
+  if (next?.startsWith('/')) {
+    try {
+      const url = new URL(next, window.location.origin)
+      if (url.origin === window.location.origin) {
+        const roots = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: '/admin' }
+        for (const [role, root] of Object.entries(roots)) {
+          if (url.pathname === root || url.pathname.startsWith(root + '/'))
+            destinations[role] = url.pathname + url.search + url.hash
+        }
+      }
+    } catch {
+      // Keep the default landing page for each role.
+    }
   }
   async function submit(event) {
     event.preventDefault()
-    const body = Object.fromEntries(new FormData(event.currentTarget))
+    const form = event.currentTarget
+    const body = Object.fromEntries(new FormData(form))
+    setFields({})
     setBusy(true)
     setError('')
+    let registered = false
     try {
-      if (register)
+      if (register) {
         await apiFetch('/auth/register', { method: 'POST', body: { ...body, role: 'BUYER' } })
+        registered = true
+      }
       const { data } = await apiFetch(demo ? '/demo/session' : '/auth/login', {
         method: 'POST',
         body: { email: body.email, password: body.password },
@@ -141,7 +157,21 @@ export function AccountForm({ register = false, demo = false }) {
       reload()
       navigate(destinations[data.role] ?? '/', { replace: true })
     } catch (e) {
-      setError(e.message)
+      if (registered) {
+        navigate('/dang-nhap' + search, {
+          replace: true,
+          state: { registeredEmail: body.email },
+        })
+        return
+      }
+      const messages = Object.fromEntries(
+        (e.details ?? []).map(({ field, message }) => [field, message]),
+      )
+      if (e.code === 'EMAIL_TAKEN') messages.email = e.message
+      setFields(messages)
+      const first = Array.from(form.elements).find((input) => messages[input.name])
+      first?.focus()
+      setError(first ? 'Kiểm tra lại trường được đánh dấu.' : e.message)
     } finally {
       setBusy(false)
     }
@@ -151,15 +181,18 @@ export function AccountForm({ register = false, demo = false }) {
       <h1>
         {register ? 'Tạo tài khoản người mua' : demo ? 'Đăng nhập tài khoản mẫu' : 'Đăng nhập'}
       </h1>
+      {!register && state?.registeredEmail && (
+        <p role="status">Tài khoản đã được tạo. Vui lòng đăng nhập để tiếp tục.</p>
+      )}
       <form onSubmit={submit} className="panel stack">
         {register && (
           <>
-            <Field label="Họ và tên">
+            <Field label="Họ và tên" error={fields.fullName}>
               {(props) => (
                 <input {...props} name="fullName" autoComplete="name" maxLength={150} required />
               )}
             </Field>
-            <Field label="Số điện thoại">
+            <Field label="Số điện thoại" error={fields.phone}>
               {(props) => (
                 <input
                   {...props}
@@ -174,12 +207,19 @@ export function AccountForm({ register = false, demo = false }) {
             </Field>
           </>
         )}
-        <Field label="Email">
+        <Field label="Email" error={fields.email}>
           {(props) => (
-            <input {...props} name="email" type="email" autoComplete="username" required />
+            <input
+              {...props}
+              name="email"
+              type="email"
+              autoComplete="username"
+              defaultValue={state?.registeredEmail ?? ''}
+              required
+            />
           )}
         </Field>
-        <Field label="Mật khẩu">
+        <Field label="Mật khẩu" error={fields.password}>
           {(props) => (
             <input
               {...props}
