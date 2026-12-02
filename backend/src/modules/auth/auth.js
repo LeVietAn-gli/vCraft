@@ -32,6 +32,14 @@ export function requireBuyer(req, res, next) {
   next()
 }
 
+export function requireAdmin(req, res, next) {
+  res.set('Cache-Control', 'private, no-store')
+  if (!req.user) throw loginRequired()
+  if (req.user.role !== 'ADMIN')
+    throw new AppError(403, 'FORBIDDEN', 'Chức năng dành cho Ban quản lý làng nghề.')
+  next()
+}
+
 export function installAuth(app, { db, connectionString, secret, secure, demoPassword }) {
   const activeAccounts = {
     status: 'ACTIVE',
