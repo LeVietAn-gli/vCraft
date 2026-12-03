@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AppError } from '../../errors.js'
 import { approvedWorkshop } from '../workshops/approved-workshop.js'
 
-const bidFields = {
+export const bidFields = {
   id: true,
   rfqId: true,
   status: true,
@@ -27,7 +27,7 @@ export function bidRepository(db) {
     save(ownerId, rfqId, body) {
       return db.$transaction(async (tx) => {
         const workshopId = await approvedWorkshop(tx, ownerId)
-        // Khóa lời mời chứng minh xưởng đã được mời và tuần tự hóa các lần gửi báo giá của chính nó, 
+        // Khóa lời mời chứng minh xưởng đã được mời và tuần tự hóa các lần gửi báo giá của chính nó,
         // vì vậy nhấp đúp vào báo giá đầu tiên không thể vi phạm ràng buộc duy nhất.
         const [invitation] = await tx.$queryRaw`SELECT "id" FROM "RfqInvitation"
           WHERE "rfqId" = ${rfqId}::uuid AND "workshopId" = ${workshopId}::uuid FOR UPDATE`

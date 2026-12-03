@@ -7,6 +7,7 @@ import { createApp, requireArtisan } from '../src/app.js'
 import { installAuth } from '../src/modules/auth/auth.js'
 import { bidRoutes } from '../src/modules/bids/bids.routes.js'
 import { bidBody } from '../src/modules/bids/bids.schema.js'
+import { invitationRoutes } from '../src/modules/invitations/invitations.routes.js'
 import { createMedia } from '../src/modules/media/media.service.js'
 import {
   connectDatabase,
@@ -43,7 +44,7 @@ test('Báo giá kiểm tra dữ liệu đầu vào', () => {
 })
 
 const url = process.env.VCRAFT_TEST_DATABASE_URL
-test('Artisan gửi và sửa báo giá qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
+test('Artisan gửi, sửa và xem lại báo giá qua HTTP và PostgreSQL', { skip: !url }, async (t) => {
   const db = connectDatabase(url)
   const tag = randomUUID(),
     origin = 'http://bids.test',
@@ -53,7 +54,7 @@ test('Artisan gửi và sửa báo giá qua HTTP và PostgreSQL', { skip: !url }
     repository: workshopRepository(db),
     media: createMedia(tmpdir(), 1),
     origin,
-    supplementalRoutes: [bidRoutes(db, requireArtisan)],
+    supplementalRoutes: [bidRoutes(db, requireArtisan), invitationRoutes(db, requireArtisan)],
     installSession: (app) => {
       store = installAuth(app, { db, connectionString: url, secret: randomUUID(), secure: false })
     },
@@ -234,6 +235,34 @@ test('Artisan gửi và sửa báo giá qua HTTP và PostgreSQL', { skip: !url }
       assert.equal((await db.rfq.findUniqueOrThrow({ where: { id: rfq.id } })).status, 'BIDDING')
     },
   )
+  await t.test('Chi tiết lời mời trả RFQ id và đúng báo giá của xưởng mình', async () => {
+    const invitationOf = async (artisan) =>
+      (
+        await db.rfqInvitation.findFirstOrThrow({
+          where: { rfqId: rfq.id, workshopId: artisan.workshopId },
+        })
+      ).id
+    const mine = await call('GET', '/invitations/' + (await invitationOf(invited)), invited.cookie)
+    assert.equal(mine.status, 200)
+    assert.equal(mine.data.rfq.id, rfq.id)
+    assert.equal(mine.data.bid.quantityOffered, 60)
+    assert.equal(mine.data.bid.unitPrice, '42000.00')
+    assert.equal(mine.data.bid.lineTotal, '2520000.00')
+    assert.equal(mine.data.bid.lockedAt, null)
+    assert.equal(Object.hasOwn(mine.data.bid, 'workshopId'), false)
+    const theirs = await call('GET', '/invitations/' + (await invitationOf(second)), second.cookie)
+    assert.equal(theirs.data.bid.quantityOffered, offer.quantityOffered)
+    assert.notEqual(theirs.data.bid.id, mine.data.bid.id)
+    const list = await call('GET', '/invitations', invited.cookie)
+    assert.ok(list.data.some((row) => row.rfq.id === rfq.id))
+    const fresh = await addRfq()
+    const unanswered = await db.rfqInvitation.findFirstOrThrow({
+      where: { rfqId: fresh.id, workshopId: invited.workshopId },
+    })
+    const viewed = await call('PATCH', '/invitations/' + unanswered.id + '/view', invited.cookie)
+    assert.equal(viewed.data.rfq.id, fresh.id)
+    assert.equal(viewed.data.bid, null)
+  })
   await t.test('Bid đã khóa trong phương án thì không sửa được', async () => {
     const lockedAt = new Date()
     await db.bid.updateMany({
