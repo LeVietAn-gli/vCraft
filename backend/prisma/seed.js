@@ -80,17 +80,30 @@ async function seedBatch(spec, workshopId, ownerId, products) {
   }
 }
 
-async function seedStudio(spec, categoryIds) {
+// Review state is reset on every run so approve/reject can be demoed again after `npm run seed`.
+function reviewState(spec, adminId) {
+  if (spec.pending)
+    return { status: 'PENDING', rejectionReason: null, reviewedById: null, reviewedAt: null }
+  return {
+    status: spec.rejected ? 'REJECTED' : 'APPROVED',
+    rejectionReason: spec.rejected ?? null,
+    reviewedById: adminId,
+    reviewedAt: new Date('2026-11-01T02:00:00Z'),
+  }
+}
+
+async function seedStudio(spec, categoryIds, adminId) {
   const owner = await user(spec.account, 'Nghệ nhân xưởng ' + spec.name, 'ARTISAN')
   const [latitude, longitude] = spec.position
+  const review = reviewState(spec, adminId)
   const workshop = await db.workshop.upsert({
     where: { ownerId: owner.id },
-    update: {},
+    update: review,
     create: {
       ownerId: owner.id,
       slug: spec.slug,
       name: 'Xưởng gốm ' + spec.name,
-      status: spec.pending ? 'PENDING' : 'APPROVED',
+      ...review,
       address: 'Bát Tràng, Hà Nội (vị trí minh họa)',
       description: 'Hồ sơ mẫu giới thiệu sản phẩm và công đoạn làm gốm.',
       history: 'Gia đình truyền nghề vuốt dáng, trang trí men và nung gốm qua các thế hệ.',
@@ -108,6 +121,25 @@ async function seedStudio(spec, categoryIds) {
     await image('tho-gom', (files) =>
       db.workshopImage.create({
         data: { ...files, workshopId: workshop.id, altText: 'Ảnh minh họa người thợ vuốt gốm' },
+      }),
+    )
+  }
+  if (
+    spec.certificate &&
+    !(await db.workshopCertificate.count({ where: { workshopId: workshop.id } }))
+  ) {
+    const { photo, issuedAt, ...certificate } = spec.certificate
+    const path = fileURLToPath(
+      new URL('../../frontend/public/images/' + photo + '.webp', import.meta.url),
+    )
+    await media.upload([{ path }], { certificate: true }, ([{ imageUrl }]) =>
+      db.workshopCertificate.create({
+        data: {
+          ...certificate,
+          issuedAt: new Date(issuedAt),
+          fileUrl: imageUrl,
+          workshopId: workshop.id,
+        },
       }),
     )
   }
@@ -159,16 +191,19 @@ async function seedStudio(spec, categoryIds) {
 
 try {
   await mkdir(directory, { recursive: true })
-  await user('admin', 'Ban quản lý demo', 'ADMIN')
+  const admin = await user('admin', 'Ban quản lý demo', 'ADMIN')
   await user('buyer1', 'Người mua demo', 'BUYER')
   const categoryIds = []
   for (const [slug, name] of categories) {
     const row = await db.category.upsert({ where: { slug }, update: {}, create: { slug, name } })
     categoryIds.push(row.id)
   }
-  for (const studio of studios) await seedStudio(studio, categoryIds)
+  for (const studio of studios) await seedStudio(studio, categoryIds, admin.id)
   await seedBuyers(db, config.VCRAFT_DEMO_PASSWORD)
-  console.info('Đã nạp 8 hồ sơ xưởng, 30 sản phẩm, hai lô và tài khoản demo.')
+  console.info(
+    'Đã nạp ' + studios.length + ' hồ sơ xưởng, 30 sản phẩm, hai lô và tài khoản demo.',
+    'Trạng thái duyệt của các xưởng mẫu đã được đặt lại.',
+  )
 } finally {
   await db.$disconnect()
 }

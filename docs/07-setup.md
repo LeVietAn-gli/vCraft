@@ -180,7 +180,10 @@ Mật khẩu chung của tài khoản mẫu được ghi trong README, không gh
 | Admin | `admin@vcraft.local` | |
 | Buyer | `buyer1@vcraft.local` … `buyer3@vcraft.local` | |
 | Artisan (đã duyệt) | `xuong1@vcraft.local` … `xuong8@vcraft.local` | `APPROVED` |
-| Artisan (chờ duyệt) | `cho-duyet1@vcraft.local`, `cho-duyet2@vcraft.local` | `PENDING` |
+| Artisan (chờ duyệt) | `cho-duyet1@vcraft.local`, `cho-duyet2@vcraft.local` | `PENDING` (`cho-duyet2` có chứng nhận) |
+| Artisan (bị từ chối) | `tu-choi1@vcraft.local` | `REJECTED`, kèm lý do |
+
+Mỗi lần chạy `npm run seed`, trạng thái duyệt của các xưởng mẫu (trạng thái, lý do từ chối, người duyệt, thời điểm duyệt) được đặt lại như bảng trên. Nhờ vậy có thể demo lại thao tác duyệt / từ chối của Admin. Các dữ liệu khác (hồ sơ, sản phẩm, RFQ, đơn hàng) vẫn giữ như lúc demo.
 
 Số lượng dữ liệu của từng loại theo bảng ở `03-database.md`, mục 7.
 
