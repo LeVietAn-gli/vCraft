@@ -7,7 +7,7 @@ const approved = { status: 'APPROVED' }
 const category = { id: true, name: true, slug: true }
 const image = { id: true, imageUrl: true, thumbUrl: true, altText: true, sortOrder: true }
 const certificate = { id: true, title: true, issuer: true, issuedAt: true, fileUrl: true }
-const publicFields = {
+export const publicFields = {
   slug: true,
   name: true,
   description: true,

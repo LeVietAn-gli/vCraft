@@ -3,6 +3,7 @@ import { invitationRoutes } from './modules/invitations/invitations.routes.js'
 import { taskRoutes } from './modules/tasks/tasks.routes.js'
 import { rfqWorkflowRoutes } from './modules/buyer/rfq-workflow.routes.js'
 import { buyerRoutes } from './modules/buyer/buyer.routes.js'
+import { adminRoutes } from './modules/admin/admin.routes.js'
 import { batchRepository } from './modules/production/batches.repository.js'
 import { milestoneRepository } from './modules/production/milestones.repository.js'
 import { productRepository } from './modules/products/products.repository.js'
@@ -38,6 +39,7 @@ const app = createApp({
   frontend: fileURLToPath(new URL('../../frontend/dist/', import.meta.url)),
   supplementalRoutes: [
     buyerRoutes(database),
+    adminRoutes(database),
     rfqWorkflowRoutes(database, requireArtisan),
     taskRoutes(database, requireArtisan),
     invitationRoutes(database, requireArtisan),
