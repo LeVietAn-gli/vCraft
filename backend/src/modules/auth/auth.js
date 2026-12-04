@@ -12,11 +12,11 @@ const credentials = z.strictObject({ email, password: z.string().min(1).max(128)
 const registration = credentials.extend({
   password: z
     .string()
-    .min(8)
+    .min(12)
     .max(72)
     .refine((value) => Buffer.byteLength(value) <= 72, 'Mật khẩu tối đa 72 byte.'),
-  fullName: z.string().trim().min(1).max(150),
-  phone,
+  fullName: z.string().trim().min(2).max(120),
+  phone: phone.optional(),
   role: z.literal('BUYER').default('BUYER'),
 })
 const profile = { id: true, email: true, fullName: true, phone: true, role: true }

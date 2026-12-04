@@ -123,6 +123,7 @@ export async function seedBuyers(db, password) {
           completedQuantity: ready ? 100 : 40,
           startedAt: new Date(),
           completedAt: ready ? new Date() : null,
+          handedOverAt: ready ? new Date() : null,
         },
       })
       await tx.order.update({ where: { id: order.id }, data: { status: stage } })

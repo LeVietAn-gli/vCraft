@@ -42,25 +42,35 @@ function DataTable({ name, columns, rows }) {
     </div>
   )
 }
-function BidTable({ bids }) {
+function BidTable({ invitations }) {
+  const bids = invitations.flatMap((entry) => (entry.bid ? [entry.bid] : []))
+  const quoted = new Set(bids.map((bid) => bid.workshop.slug))
+  const waiting = invitations.filter(({ workshop }) => !quoted.has(workshop.slug))
   return (
     <section className="panel buyerCard">
       <h2>So sánh báo giá</h2>
-      {bids.length ? (
+      {bids.length || waiting.length ? (
         <DataTable
           name="So sánh báo giá"
-          columns={['Xưởng', 'Cam kết', 'Đơn giá', 'Thành tiền', 'Thời gian', 'Ghi chú']}
-          rows={bids.map((b) => ({
-            id: b.id,
-            cells: [
-              b.workshop.name,
-              b.quantityOffered,
-              currency(b.unitPrice),
-              currency(b.lineTotal),
-              b.leadTimeDays + ' ngày',
-              b.note || '—',
-            ],
-          }))}
+          columns={['Xưởng', 'Cam kết', 'Đơn giá', 'Thành tiền', 'Hoàn thành dự kiến', 'Ghi chú']}
+          rows={bids
+            .map((b) => ({
+              id: b.id,
+              cells: [
+                b.workshop.name,
+                b.quantityOffered,
+                currency(b.unitPrice),
+                currency(b.lineTotal),
+                instant(b.completionAt),
+                b.note || '—',
+              ],
+            }))
+            .concat(
+              waiting.map(({ id, workshop }) => ({
+                id,
+                cells: [workshop.name, 'Chưa chào giá', '—', '—', '—', '—'],
+              })),
+            )}
         />
       ) : (
         <p>Chưa có báo giá từ xưởng.</p>
@@ -78,7 +88,7 @@ function ActionFailure({ message, reload }) {
     </div>
   )
 }
-function Plan({ plan, onChange }) {
+function Plan({ rfqId, plan, onChange }) {
   const [action, setAction] = useState('')
   const [busy, setBusy] = useState(false)
   const [reason, setReason] = useState('')
@@ -88,11 +98,11 @@ function Plan({ plan, onChange }) {
     setBusy(true)
     setError('')
     try {
-      const { data } = await apiFetch('/plans/' + plan.id + '/' + action, {
+      const { data } = await apiFetch('/buyer/rfqs/' + rfqId + '/' + action, {
         method: 'POST',
-        body: action === 'reject' ? { reason } : undefined,
+        body: action === 'reject' ? { planId: plan.id, reason } : { planId: plan.id },
       })
-      if (action === 'accept') navigate(orderPath + '/' + data.order.id)
+      if (action === 'accept') navigate(orderPath + '/' + data.id)
       else {
         setAction('')
         onChange()
@@ -111,7 +121,7 @@ function Plan({ plan, onChange }) {
       </p>
       <DataTable
         name="Phân bổ theo xưởng"
-        columns={['Xưởng', 'Số lượng', 'Đơn giá', 'Thành tiền', 'Hạn giao']}
+        columns={['Xưởng', 'Số lượng', 'Đơn giá', 'Thành tiền', 'Hạn hoàn thành']}
         rows={plan.items.map((i) => ({
           id: i.id,
           cells: [
@@ -119,7 +129,7 @@ function Plan({ plan, onChange }) {
             i.quantity,
             currency(i.unitPrice),
             currency(i.lineTotal),
-            date(i.dueDate),
+            i.completionAt ? instant(i.completionAt) : date(i.dueDate),
           ],
         }))}
       />
@@ -128,7 +138,7 @@ function Plan({ plan, onChange }) {
         <strong>{currency(plan.totalAmount)}</strong>
       </p>
       {plan.rejectReason && <p>Lý do từ chối · {plan.rejectReason}</p>}
-      {plan.status === 'PENDING_BUYER' && (
+      {plan.status === 'OFFERED' && (
         <div className="actions">
           <Button
             onClick={() => {
@@ -166,7 +176,7 @@ function Plan({ plan, onChange }) {
               {(props) => (
                 <textarea
                   {...props}
-                  maxLength={2000}
+                  maxLength={800}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />
@@ -189,7 +199,7 @@ function SendDraft({ id, reload }) {
     setBusy(true)
     setError('')
     try {
-      await apiFetch('/rfqs/' + id + '/send', { method: 'POST' })
+      await apiFetch('/buyer/rfqs/' + id + '/send', { method: 'POST' })
       reload()
     } catch (e) {
       setError(e.message)
@@ -208,7 +218,7 @@ function SendDraft({ id, reload }) {
 }
 export function RfqDetail() {
   const { id } = useParams(),
-    state = useResource('/rfqs/' + id)
+    state = useResource('/buyer/rfqs/' + id)
   return (
     <Resource state={state}>
       {(r) => (
@@ -232,10 +242,10 @@ export function RfqDetail() {
             <p>{r.description}</p>
             <dl className="buyerInfo">
               {Object.entries({
-                'Danh mục': r.category.name,
+                'Danh mục': r.category?.name || 'Chưa chọn',
                 'Số lượng': r.quantity + ' ' + r.unit,
                 'Ngân sách': r.budgetMax == null ? 'Chưa đặt' : currency(r.budgetMax),
-                'Hạn báo giá': instant(r.bidDeadline),
+                'Hạn báo giá': r.bidDeadline ? instant(r.bidDeadline) : '—',
                 'Ngày cần hàng': date(r.requiredBy),
                 'Liên hệ': [r.contactName, r.contactPhone].filter(Boolean).join(' · '),
                 'Địa chỉ giao': r.deliveryAddress,
@@ -250,9 +260,9 @@ export function RfqDetail() {
               <Link to={'/san-pham/' + r.referenceProduct.slug}>{r.referenceProduct.name}</Link>
             )}
             <div className="actions">
-              {['DRAFT', 'SENT', 'BIDDING'].includes(r.status) && (
+              {r.status === 'DRAFT' && (
                 <Button variant="secondary" to={rfqPath + '/' + id + '/sua'}>
-                  {r.status === 'DRAFT' ? 'Sửa bản nháp' : 'Sửa thông tin liên hệ'}
+                  Sửa bản nháp
                 </Button>
               )}
               {r.status === 'DRAFT' && <SendDraft id={id} reload={state.reload} />}
@@ -272,9 +282,9 @@ export function RfqDetail() {
                   ))}
                 </ul>
               </section>
-              <BidTable bids={r.bids} />
-              {r.plans[0] ? (
-                <Plan plan={r.plans[0]} onChange={state.reload} />
+              <BidTable invitations={r.invitations} />
+              {r.plan ? (
+                <Plan rfqId={r.id} plan={r.plan} onChange={state.reload} />
               ) : (
                 <p>Chưa có phương án chia đơn được gửi.</p>
               )}
@@ -293,7 +303,7 @@ function Receipt({ order, reload }) {
     setBusy(true)
     setError('')
     try {
-      await apiFetch('/orders/' + order.id + '/confirm-received', { method: 'POST' })
+      await apiFetch('/buyer/orders/' + order.id + '/receive', { method: 'POST' })
       setOpen(false)
       reload()
     } catch (e) {
@@ -304,7 +314,9 @@ function Receipt({ order, reload }) {
   }
   return (
     <div>
-      <Button onClick={() => setOpen(true)}>Xác nhận đã nhận hàng</Button>
+      <Button disabled={order.status !== 'READY'} onClick={() => setOpen(true)}>
+        Xác nhận đã nhận hàng
+      </Button>
       {open && (
         <Dialog
           title="Bạn đã nhận đủ hàng?"
@@ -325,7 +337,7 @@ function Receipt({ order, reload }) {
 }
 export function OrderDetail({ admin = false }) {
   const { id } = useParams(),
-    state = useResource('/orders/' + id)
+    state = useResource((admin ? '/orders/' : '/buyer/orders/') + id)
   return (
     <Resource state={state}>
       {(order) => (
@@ -350,8 +362,10 @@ export function OrderDetail({ admin = false }) {
             <p>
               Tổng tiền <strong>{currency(order.totalAmount)}</strong>
             </p>
-            {order.receivedAt && <p>Đã nhận hàng lúc {instant(order.receivedAt)}</p>}
-            {!admin && order.status === 'READY' && <Receipt order={order} reload={state.reload} />}
+            {(admin ? order.receivedAt : order.deliveredAt) && (
+              <p>Đã nhận hàng lúc {instant(admin ? order.receivedAt : order.deliveredAt)}</p>
+            )}
+            {!admin && !order.deliveredAt && <Receipt order={order} reload={state.reload} />}
           </section>
           <h2>Tiến độ từng xưởng</h2>
           {order.tasks.map((t) => (

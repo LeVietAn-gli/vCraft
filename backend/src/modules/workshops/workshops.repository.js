@@ -72,7 +72,7 @@ export function workshopRepository(db) {
     categories: () =>
       db.category.findMany({ orderBy: [{ name: 'asc' }, { id: 'asc' }], select: category }),
     detail: (slug) => db.workshop.findFirst({ where: { slug, ...approved }, select: publicFields }),
-    async list({ q, categoryId, isOpenForVisit, page, limit }) {
+    async list({ q, categoryId, isOpenForVisit, page, limit, newest = false }) {
       const where = {
         ...approved,
         name: q ? { contains: q, mode: 'insensitive' } : undefined,
@@ -83,7 +83,7 @@ export function workshopRepository(db) {
         async (tx) => {
           const rows = await tx.workshop.findMany({
             where,
-            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            orderBy: [newest ? { createdAt: 'desc' } : { name: 'asc' }, { id: 'asc' }],
             skip: (page - 1) * limit,
             take: limit,
             select: itemFields,
@@ -211,7 +211,7 @@ export function workshopRepository(db) {
     async canReadMedia(url, user) {
       const workshop = { OR: [approved, ...(user?.id ? [{ ownerId: user.id }] : [])] }
       const accessible = user?.role === 'ADMIN' ? {} : { workshop }
-      const [photo, document, product, milestone] = await Promise.all([
+      const [photo, document, product, milestone, news] = await Promise.all([
         db.workshopImage.findFirst({
           where: { OR: [{ imageUrl: url }, { thumbUrl: url }], ...accessible },
           select: { id: true },
@@ -246,8 +246,15 @@ export function workshopRepository(db) {
           },
           select: { id: true },
         }),
+        db.newsImage.findFirst({
+          where: {
+            OR: [{ imageUrl: url }, { thumbUrl: url }],
+            news: { published: true },
+          },
+          select: { id: true },
+        }),
       ])
-      return Boolean(photo || document || product || milestone)
+      return Boolean(photo || document || product || milestone || news)
     },
 
     lookupUser: (where) =>

@@ -88,7 +88,13 @@ function BidForm({ rfq, bid, onSaved }) {
   const [values, setValues] = useState({
     quantityOffered: bid?.quantityOffered ?? '',
     unitPrice: bid?.unitPrice ?? '',
-    leadTimeDays: bid?.leadTimeDays ?? '',
+    completionAt: bid?.completionAt
+      ? new Date(
+          Date.parse(bid.completionAt) - new Date(bid.completionAt).getTimezoneOffset() * 60000,
+        )
+          .toISOString()
+          .slice(0, 16)
+      : '',
     note: bid?.note ?? '',
   })
   const [busy, setBusy] = useState(false)
@@ -110,7 +116,7 @@ function BidForm({ rfq, bid, onSaved }) {
         body: {
           quantityOffered: Number(values.quantityOffered),
           unitPrice: values.unitPrice,
-          leadTimeDays: Number(values.leadTimeDays),
+          completionAt: new Date(values.completionAt).toISOString(),
           note: values.note,
         },
       })
@@ -140,7 +146,10 @@ function BidForm({ rfq, bid, onSaved }) {
         <>
           <p>
             Đã báo giá {bid.quantityOffered} {rfq.unit} × {currency(bid.unitPrice)} ={' '}
-            <strong>{currency(bid.lineTotal)}</strong> · làm trong {bid.leadTimeDays} ngày
+            <strong>{currency(bid.lineTotal)}</strong> ·{' '}
+            {bid.completionAt
+              ? 'Hoàn thành ' + instant(bid.completionAt)
+              : 'Làm trong ' + bid.leadTimeDays + ' ngày'}
           </p>
           {bid.note && <p>Ghi chú: {bid.note}</p>}
           <p className="muted">Cập nhật lúc {instant(bid.updatedAt)}</p>
@@ -187,19 +196,15 @@ function BidForm({ rfq, bid, onSaved }) {
               />
             )}
           </Field>
-          <Field label="Thời gian hoàn thành (ngày)" error={fields.leadTimeDays}>
+          <Field label="Hạn hoàn thành cam kết" error={fields.completionAt}>
             {(props) => (
               <input
                 {...props}
-                name="leadTimeDays"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={3650}
-                step={1}
+                name="completionAt"
+                type="datetime-local"
                 required
-                value={values.leadTimeDays}
-                onChange={change('leadTimeDays')}
+                value={values.completionAt}
+                onChange={change('completionAt')}
               />
             )}
           </Field>

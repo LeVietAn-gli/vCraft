@@ -43,3 +43,34 @@ Ba ca đã được bổ sung vào [buyer.test.js](../backend/test/buyer.test.js
 | Trang chủ | Khi nguồn tin nổi bật của nhóm sẵn sàng, đối chiếu nội dung trang chủ với dữ liệu thật từ API. |
 | Luồng RFQ đến nhận hàng | Dùng RFQ do Buyer gửi để theo dõi báo giá của xưởng, duyệt phương án do Admin gửi, rồi xác nhận khi đơn đã sẵn sàng sau sản xuất. Hiện phần Buyer đã có thể dùng dữ liệu mẫu. |
 | Review tuần 6 (N1-T6-06) | Khi có thay đổi phía N3 để review, đối chiếu các trường hợp chia thiếu, chia vượt và báo giá thay đổi trong lúc phương án còn nháp với mục T5–T6 trong tài liệu luồng báo giá. |
+
+## Đối chiếu phần N1 với bản dự phòng vCraft-09
+
+Lịch sử tác giả Nguyen Tien Manh gồm các commit Buyer từ 1ce9fb4 đến 27ed054. Commit 936c1a0 là merge từ main; thay đổi của thành viên khác trong merge thuộc phạm vi của họ.
+
+- Sau khi đăng ký, Buyer nhận thông báo thành công và chọn đăng nhập. Trang /buyer hiển thị tên, email và lối vào RFQ, đơn mua buôn.
+- Đường dẫn chính gồm /buyer/moi, /buyer/rfqs và /buyer/orders. Nút từ trang sản phẩm truyền slug theo tham số san-pham. Các liên kết RFQ cũ vẫn mở được.
+- Danh sách so sánh ghi rõ xưởng được mời nhưng chưa chào giá. Buyer gửi quyết định qua /api/buyer/rfqs/:id/accept hoặc reject với planId. Giao dịch kiểm tra chủ sở hữu và phương án phải thuộc đúng RFQ. Đơn sẵn sàng được xác nhận qua /api/buyer/orders/:id/receive.
+- Khác biệt còn lại gồm cấu trúc Prisma và dữ liệu RFQ dùng chung với Artisan, Admin. Bản nhóm dùng categoryId, referenceProductId, bidDeadline, requiredBy và trạng thái PENDING_BUYER; bản dự phòng dùng các trường và trạng thái khác. Những thay đổi trên đồng bộ đường dẫn và một số hành vi, chưa chứng minh tương thích toàn bộ payload, giao diện và dữ liệu giữa hai phiên bản.
+
+## Đồng bộ các hành vi riêng của Buyer với vCraft-09
+
+- API duyệt phương án của Buyer trả PLAN_STALE khi hạn hoàn thành của dòng phân bổ đã qua hoặc vượt hạn giao RFQ. Dữ liệu báo giá cũ vẫn hiển thị ngày dự kiến từ thời điểm tạo và leadTimeDays.
+- API đơn hàng Buyer bổ sung total, deliveredAt và pageSize. Trên trang chi tiết, nút nhận hàng hiện ở trạng thái khóa cho đến khi đơn READY và ẩn sau khi nhận.
+- Bộ lọc tìm kiếm hỗ trợ gợi ý danh mục từ dữ liệu danh mục công khai. Trang chủ lấy ba xưởng được duyệt mới nhất qua tùy chọn riêng của truy vấn.
+- Artisan vẫn gọi các API lời mời và nhiệm vụ với bidDeadline, requiredBy, unit, COMPLETED và READY. Admin tiếp tục đọc đơn qua /api/orders với receivedAt và totalAmount. Việc tách hoàn thành và bàn giao hoặc bổ sung giờ cam kết trực tiếp từ báo giá cần dữ liệu phía Artisan.
+
+## Kiểm thử lại sau đồng bộ
+
+- Sửa lỗi ngày giao tại Việt Nam bị lưu lùi một ngày trong requiredBy nếu dueAt là đầu buổi sáng. Kiểm thử hồi quy dùng hạn giao lúc 01:00 UTC+7 và kiểm tra cả dueAt lẫn requiredBy.
+- API gửi lại RFQ ánh xạ ACCEPTED thành BUYER_ACCEPTED giống API danh sách và chi tiết Buyer.
+- Build và lint đạt. Hai file kiểm thử backend đạt 25/25, 0 bỏ qua, trên PGlite đã áp migration và seed. Chrome mở được chi tiết bản nháp sau đăng nhập và trang truy xuất; môi trường chạy tạm có lỗi ENOENT rải rác và chưa xác nhận tải đủ ảnh. Docker Desktop từ chối quyền kết nối trong phiên này.
+
+## Hoàn thiện luồng Buyer dựa trên vCraft-09
+
+- Buyer gửi RFQ, hệ thống lọc xưởng theo danh mục và cấu hình nhận RFQ. Danh sách ghép ưu tiên xưởng tham chiếu. Admin có thể mời bổ sung khi thiếu xưởng phù hợp.
+- Artisan gửi hoặc cập nhật báo giá có hạn hoàn thành cụ thể. API kiểm tra quyền theo lời mời, thời hạn, giá và giới hạn số lượng. Admin lưu phương án từ báo giá hợp lệ và khóa báo giá khi gửi phương án.
+- Buyer xem hạn hoàn thành cam kết, có thể từ chối để mở báo giá hoặc chấp nhận để tạo đơn và nhiệm vụ. Phương án cũ không thể dùng để duyệt thay phương án mới.
+- Luồng mới tách hoàn thành sản xuất khỏi bàn giao. Đơn chuyển sang READY khi mọi xưởng đã bàn giao. API tiến độ cũ vẫn hỗ trợ thao tác hoàn thành và bàn giao gộp. Migration điền thời điểm bàn giao cho các nhiệm vụ COMPLETED cũ.
+- Bổ sung trang cộng đồng và các API công khai cho danh mục, gợi ý, sản phẩm, xưởng, bản đồ và tin đã đăng. Phần điều phối và cấu hình báo giá có giao diện cơ bản.
+- Khi cập nhật bản chạy local, dùng npm run db:generate và npm run db:migrate trước khi khởi động lại. Migration mới là 202612030001_rfq_completion.

@@ -35,5 +35,22 @@ export function taskRoutes(db, requireArtisan) {
       res.json({ data: await repo.update(req.user.id, req.params.id, req.validated.body) })
     },
   )
+  router.patch(
+    '/artisan/tasks/:id',
+    requireArtisan,
+    validate(byId, 'params'),
+    validate(
+      z.strictObject({
+        event: z.enum(['PROGRESS', 'COMPLETE', 'HAND_OVER']),
+        progressNote: progress.shape.progressNote,
+        completedQuantity: z.number().int().min(0).max(2147483647).optional(),
+      }),
+    ),
+    async (req, res) => {
+      res.set('Cache-Control', 'private, no-store')
+      const task = await repo.update(req.user.id, req.params.id, req.validated.body)
+      res.json({ data: { ...task, status: task.handedOverAt ? 'HANDED_OVER' : task.status } })
+    },
+  )
   return router
 }

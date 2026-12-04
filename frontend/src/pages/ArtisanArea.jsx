@@ -15,6 +15,7 @@ export function ArtisanHome() {
           ['lo-san-xuat', 'Lô sản xuất và mã QR'],
           ['anh-nhat-ky', 'Ảnh nhật ký'],
           ['loi-moi', 'Lời mời báo giá'],
+          ['nhan-rfq', 'Cấu hình nhận báo giá'],
           ['nhiem-vu', 'Nhiệm vụ sản xuất'],
         ].map(([path, title]) => (
           <Link key={path} className="panel" to={artisanPath + '/' + path}>

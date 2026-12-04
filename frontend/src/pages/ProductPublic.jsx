@@ -46,13 +46,8 @@ export function Catalog() {
 }
 
 export function rfqLink(product) {
-  const query = new URLSearchParams({
-    referenceProductId: product.id,
-    productSlug: product.slug,
-    categoryId: product.category.id,
-    workshopSlug: product.workshop.slug,
-  })
-  return '/buyer/rfq/tao?' + query
+  const query = new URLSearchParams({ 'san-pham': product.slug, xuong: product.workshop.slug })
+  return '/buyer/moi?' + query
 }
 
 export function ProductDetail() {

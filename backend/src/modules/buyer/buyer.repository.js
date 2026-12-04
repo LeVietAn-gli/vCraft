@@ -85,9 +85,19 @@ export function buyerRepository(db) {
     listRfqs: (buyerId, query) =>
       pageOf(db.rfq, { buyerId }, query, {
         order: { select: { id: true, status: true } },
-        plans: { where: { status: 'PENDING_BUYER' }, select: { id: true }, take: 1 },
+        category: { select: { id: true, name: true, slug: true } },
+        plans: { where: { status: 'PENDING_BUYER' }, select: { id: true, status: true }, take: 1 },
       }),
-    rfqDetail: (buyerId, id) => rfqWithBids({ id, buyerId }, { plans: latestPlan }),
+    async rfqDetail(buyerId, id) {
+      const row = await rfqWithBids({ id, buyerId }, { plans: latestPlan })
+      const reference = row.referenceWorkshopSlug
+        ? await db.workshop.findFirst({
+            where: { slug: row.referenceWorkshopSlug, status: 'APPROVED' },
+            select: { id: true, slug: true, name: true },
+          })
+        : null
+      return { ...row, workshop: reference }
+    },
     async bids(buyerId, id) {
       return withTotals((await ownedRfq(buyerId, id, { bids: bidList })).bids)
     },
@@ -114,6 +124,13 @@ export function buyerRepository(db) {
       if (!found) throw rfqMissing()
       return db.rfq.findUniqueOrThrow({ where: { id } })
     },
+    referenceProduct: (slug) =>
+      db.product.findFirst({
+        where: { slug, status: 'VISIBLE', workshop: { status: 'APPROVED' } },
+        select: { id: true, categoryId: true },
+      }),
+    checkWorkshop: (slug) =>
+      db.workshop.findFirst({ where: { slug, status: 'APPROVED' }, select: { id: true } }),
     checkCategory: (id) => db.category.findUnique({ where: { id }, select: { id: true } }),
     checkProduct: (id, categoryId) =>
       db.product.findFirst({
@@ -132,18 +149,53 @@ export function buyerRepository(db) {
         where: { status: 'APPROVED', acceptsOrders: true, categories: { some: { categoryId } } },
         select: { id: true },
       }),
+    candidates: (categoryId) =>
+      db.workshop.findMany({
+        where: {
+          status: 'APPROVED',
+          owner: { status: 'ACTIVE' },
+          categories: categoryId ? { some: { categoryId } } : undefined,
+          OR: [
+            { rfqIntake: { is: { accepting: true } } },
+            { rfqIntake: null, acceptsOrders: true },
+          ],
+        },
+        select: { id: true, slug: true, name: true, rfqIntake: true },
+        orderBy: { id: 'asc' },
+      }),
     invite: (rfqId, matches) =>
       db.rfqInvitation.createMany({
         data: matches.map(({ id: workshopId }) => ({ rfqId, workshopId })),
       }),
+    async lockWorkflow(id) {
+      const [row] = await db.$queryRaw`SELECT id FROM "Rfq" WHERE id=${id}::uuid FOR UPDATE`
+      if (!row) throw rfqMissing()
+      return db.rfq.findUniqueOrThrow({ where: { id } })
+    },
     async lockPlan(buyerId, id) {
       const [row] =
         await db.$queryRaw`SELECT p.id FROM "AllocationPlan" p JOIN "Rfq" r ON r.id=p."rfqId"
-        WHERE p.id=${id}::uuid AND r."buyerId"=${buyerId}::uuid FOR UPDATE OF p`
+        WHERE p.id=${id}::uuid AND r."buyerId"=${buyerId}::uuid FOR UPDATE OF r`
       if (!row) throw new AppError(404, 'PLAN_NOT_FOUND', 'Không tìm thấy phương án.')
       return db.allocationPlan.findUniqueOrThrow({
         where: { id },
-        include: { items: { include: { bid: true } }, rfq: true },
+        include: {
+          items: {
+            include: {
+              bid: {
+                include: {
+                  workshop: {
+                    select: {
+                      status: true,
+                      owner: { select: { status: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          rfq: true,
+        },
       })
     },
     orderForPlan: (planId) => db.order.findUniqueOrThrow({ where: { planId } }),
@@ -179,7 +231,12 @@ export function buyerRepository(db) {
     adminOrder: (id) => findOrder({ id }, true),
     receive: (id, buyerId) =>
       db.order.updateMany({
-        where: { id, buyerId, status: 'READY' },
+        where: {
+          id,
+          buyerId,
+          status: 'READY',
+          tasks: { some: {}, every: { handedOverAt: { not: null } } },
+        },
         data: { status: 'DELIVERED', receivedAt: new Date() },
       }),
   }

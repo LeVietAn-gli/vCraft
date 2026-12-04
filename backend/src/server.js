@@ -1,6 +1,7 @@
 import { installAuth } from './modules/auth/auth.js'
 import { invitationRoutes } from './modules/invitations/invitations.routes.js'
 import { taskRoutes } from './modules/tasks/tasks.routes.js'
+import { rfqWorkflowRoutes } from './modules/buyer/rfq-workflow.routes.js'
 import { buyerRoutes } from './modules/buyer/buyer.routes.js'
 import { adminRoutes } from './modules/admin/admin.routes.js'
 import { bidRoutes } from './modules/bids/bids.routes.js'
@@ -40,6 +41,7 @@ const app = createApp({
   supplementalRoutes: [
     buyerRoutes(database),
     adminRoutes(database),
+    rfqWorkflowRoutes(database, requireArtisan),
     taskRoutes(database, requireArtisan),
     invitationRoutes(database, requireArtisan),
     bidRoutes(database, requireArtisan),

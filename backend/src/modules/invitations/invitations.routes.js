@@ -23,6 +23,7 @@ const fields = {
       unit: true,
       bidDeadline: true,
       requiredBy: true,
+      dueAt: true,
       category: { select: { name: true } },
     },
   },

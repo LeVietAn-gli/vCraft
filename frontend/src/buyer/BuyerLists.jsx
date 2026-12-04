@@ -7,12 +7,12 @@ import { Badge, currency, labels, orderPath, orderStates, rfqPath, rfqStates } f
 
 function nextStep(rfq) {
   if (rfq.order?.status === 'READY') return 'Xác nhận đã nhận hàng'
-  if (rfq.plans.length) return 'Duyệt phương án chia đơn'
+  if (rfq.plan?.status === 'OFFERED') return 'Duyệt phương án chia đơn'
   return {
     DRAFT: 'Hoàn thiện và gửi yêu cầu',
     SENT: 'Chờ xưởng báo giá',
     BIDDING: 'Xem báo giá của các xưởng',
-    ACCEPTED: 'Theo dõi đơn hàng',
+    BUYER_ACCEPTED: 'Theo dõi đơn hàng',
     IN_PRODUCTION: 'Xem tiến độ sản xuất',
     DELIVERED: 'Xem lại đơn đã nhận',
   }[rfq.status]
@@ -20,14 +20,18 @@ function nextStep(rfq) {
 export function BuyerList({ orders = false, admin = false }) {
   const [params, setParams] = useSearchParams()
   const path = admin ? adminOrderPath : orders ? orderPath : rfqPath
-  const state = useResource((orders ? '/orders?' : '/rfqs?') + params)
+  const query = new URLSearchParams(params)
+  if (!admin && !query.has('pageSize') && !query.has('limit')) query.set('pageSize', '12')
+  const state = useResource(
+    (admin ? '/orders?' : orders ? '/buyer/orders?' : '/buyer/rfqs?') + query,
+  )
   return (
     <>
       <header className="actions">
         <h1>
           {admin ? 'Đơn hàng toàn làng' : orders ? 'Đơn hàng của tôi' : 'Yêu cầu báo giá của tôi'}
         </h1>
-        {!orders && <Button to={rfqPath + '/tao'}>Tạo yêu cầu báo giá</Button>}
+        {!orders && <Button to="/buyer/moi">Tạo yêu cầu báo giá</Button>}
       </header>
       <Field label="Lọc theo trạng thái">
         {(props) => (

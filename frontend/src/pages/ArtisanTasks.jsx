@@ -74,27 +74,26 @@ function TaskProgress({ initial }) {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const assigned = task.status === 'ASSIGNED'
-  const complete = task.status === 'COMPLETED'
+  const complete = task.status === 'COMPLETED' || task.status === 'HANDED_OVER'
   async function submit(event) {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
-    const status = event.nativeEvent.submitter?.value || task.status
+    const action = event.nativeEvent.submitter?.value || 'IN_PROGRESS'
     setBusy(true)
     setNotice('')
     setError('')
     try {
-      const { data } = await apiFetch('/tasks/' + task.id + '/progress', {
+      const isProgress = action === 'IN_PROGRESS'
+      const { data } = await apiFetch('/artisan/tasks/' + task.id, {
         method: 'PATCH',
         body: {
-          status,
-          ...(status === 'IN_PROGRESS' && {
-            completedQuantity: Number(values.get('quantity') ?? 0),
-          }),
-          progressNote: values.get('note'),
+          event: isProgress ? 'PROGRESS' : action,
+          completedQuantity: isProgress ? Number(values.get('quantity') ?? 0) : task.quantity,
+          progressNote: values.get('note') ?? undefined,
         },
       })
       setTask(data)
-      setNotice(data.status === 'COMPLETED' ? 'Đã hoàn thành và bàn giao.' : 'Đã lưu tiến độ.')
+      setNotice(data.handedOverAt ? 'Đã bàn giao.' : 'Đã lưu tiến độ.')
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -118,7 +117,15 @@ function TaskProgress({ initial }) {
         <Progress {...progressOf(task)} />
         {complete ? (
           <>
-            <p>Đã bàn giao ngày {date(task.completedAt)}</p>
+            {task.handedOverAt ? (
+              <p>Đã bàn giao ngày {date(task.handedOverAt)}</p>
+            ) : (
+              <form onSubmit={submit}>
+                <Button type="submit" value="HAND_OVER" disabled={busy}>
+                  Bàn giao
+                </Button>
+              </form>
+            )}
             {task.progressNote && <p>{task.progressNote}</p>}
           </>
         ) : (
@@ -154,8 +161,13 @@ function TaskProgress({ initial }) {
               <Button type="submit" value="IN_PROGRESS" disabled={busy}>
                 {assigned ? 'Bắt đầu' : 'Lưu tiến độ'}
               </Button>
-              <Button type="submit" value="COMPLETED" variant="secondary" disabled={busy}>
-                Hoàn thành và bàn giao
+              <Button
+                type="submit"
+                value="COMPLETE"
+                variant="secondary"
+                disabled={busy || assigned}
+              >
+                Hoàn thành sản xuất
               </Button>
             </div>
           </form>

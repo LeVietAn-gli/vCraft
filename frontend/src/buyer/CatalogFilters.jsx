@@ -14,14 +14,31 @@ function SearchForm({ params, apply, categories }) {
     const timer = setTimeout(() => setLookup(chosen ? '' : term.trim()), 250)
     return () => clearTimeout(timer)
   }, [term, chosen])
-  const hints = useResource('/workshops/suggest?' + new URLSearchParams({ q: lookup }))
+  const [categoryTerm, setCategoryTerm] = useState(
+    categories.find(({ id }) => id === params.get('categoryId'))?.name || '',
+  )
+  const hints = useResource('/public/suggestions?' + new URLSearchParams({ q: lookup }))
+  const workshopHints = hints.data?.workshops ?? []
   function submit(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const next = new URLSearchParams()
     for (const [key, value] of data) if (value.trim()) next.set(key, value.trim())
-    const names = hints.data?.filter((w) => w.name === term) ?? []
-    const match = hints.data?.find((w) => w.slug === term) ?? (names.length === 1 ? names[0] : null)
+    if (categoryTerm) {
+      const matches = categories.filter(({ name }) => name === categoryTerm)
+      const selected =
+        categories.find(({ id }) => id === categoryTerm) ??
+        matches.find(({ id }) => id === params.get('categoryId')) ??
+        (matches.length === 1 ? matches[0] : undefined)
+      if (!selected) {
+        setError('Chọn một danh mục trong danh sách gợi ý.')
+        return
+      }
+      next.set('categoryId', selected.id)
+    }
+    const names = workshopHints.filter((w) => w.name === term)
+    const match =
+      workshopHints.find((w) => w.slug === term) ?? (names.length === 1 ? names[0] : null)
     if (term && !chosen && !match) {
       setError('Chọn một xưởng trong danh sách gợi ý.')
       return
@@ -42,18 +59,22 @@ function SearchForm({ params, apply, categories }) {
     <form className="panel stack" onSubmit={submit}>
       <div className="buyerInfo">
         <Input label="Tìm sản phẩm" name="q" maxLength={100} defaultValue={params.get('q') || ''} />
-        <Field label="Danh mục">
+        <Field label="Tìm danh mục">
           {(props) => (
-            <select {...props} name="categoryId" defaultValue={params.get('categoryId') || ''}>
-              <option value="">Tất cả danh mục</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <input
+              {...props}
+              list="buyer-category-hints"
+              autoComplete="off"
+              value={categoryTerm}
+              onChange={(event) => setCategoryTerm(event.target.value)}
+            />
           )}
         </Field>
+        <datalist id="buyer-category-hints">
+          {categories.map((category) => (
+            <option key={category.id} value={category.id} label={category.name} />
+          ))}
+        </datalist>
         <Field label="Tìm xưởng">
           {(props) => (
             <input
@@ -64,13 +85,13 @@ function SearchForm({ params, apply, categories }) {
               value={term}
               onChange={(e) => {
                 setTerm(e.target.value)
-                setChosen(hints.data?.find((w) => w.slug === e.target.value)?.slug || '')
+                setChosen(workshopHints.find((w) => w.slug === e.target.value)?.slug || '')
               }}
             />
           )}
         </Field>
         <datalist id="buyer-workshop-hints">
-          {hints.data?.map((w) => (
+          {workshopHints.map((w) => (
             <option key={w.slug} value={w.slug} label={w.name}>
               {w.name}
             </option>
