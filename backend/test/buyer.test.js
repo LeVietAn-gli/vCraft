@@ -1,3 +1,4 @@
+import { bidRoutes } from '../src/modules/bids/bids.routes.js'
 import { buyerRepository } from '../src/modules/buyer/buyer.repository.js'
 import { createMedia } from '../src/modules/media/media.service.js'
 import assert from 'node:assert/strict'
@@ -61,6 +62,7 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     supplementalRoutes: [
       buyerRoutes(db),
       rfqWorkflowRoutes(db, requireArtisan),
+      bidRoutes(db, requireArtisan),
       taskRoutes(db, requireArtisan),
       invitationRoutes(db, requireArtisan),
     ],
@@ -656,8 +658,13 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       (await call('PUT', intakePath, artisan.cookie, { accepting: true, maxQuantity: 2 })).status,
       200,
     )
-    const bid = await call('PUT', bidPath, artisan.cookie, quote)
-    assert.equal(bid.status, 200)
+    const bid = await call('PUT', '/rfqs/' + workflowId + '/bids/mine', artisan.cookie, {
+      quantityOffered: quote.quantity,
+      unitPrice: quote.unitPrice,
+      completionAt,
+    })
+    assert.equal(bid.status, 201)
+    assert.equal(bid.data.completionAt, completionAt)
     const overview = await call('GET', buyerPath, b.cookie)
     assert.equal(
       overview.data.invitations.find((row) => row.bid?.id === bid.data.id).bid.completionAt,

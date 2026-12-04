@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
+import { bidRepository } from '../bids/bids.repository.js'
 import { requireAdmin } from '../auth/auth.js'
 import { AppError, validate } from '../../errors.js'
 import { approvedWorkshop } from '../workshops/approved-workshop.js'
@@ -9,7 +10,6 @@ import { buyerRepository } from './buyer.repository.js'
 import { listQuery } from './buyer.schema.js'
 import { matchWorkshops, transition } from './rfq.service.js'
 
-const day = 86400000
 const quantity = z.number().int().min(1).max(1000000)
 const quote = z.strictObject({
   quantity,
@@ -41,7 +41,7 @@ const calendarDay = new Intl.DateTimeFormat('en-CA', {
 const publicBid = (bid) => ({
   id: bid.id,
   quantity: bid.quantityOffered,
-  unitPrice: bid.unitPrice.toFixed(2),
+  unitPrice: typeof bid.unitPrice === 'string' ? bid.unitPrice : bid.unitPrice.toFixed(2),
   completionAt: bid.completionAt,
   notes: bid.note,
   status: bid.status,
@@ -127,53 +127,13 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
     json(res, bid ? { ...publicBid(bid), locked: Boolean(bid.lockedAt) } : { locked: false })
   })
   router.put('/artisan/rfqs/:id/bid', requireArtisan, params, validate(quote), async (req, res) => {
-    const bid = await atomic(req.params.id, async (tx, rfq) => {
-      const workshopId = await approvedWorkshop(tx, req.user.id, true)
-      const invitation = await tx.rfqInvitation.findUnique({
-        where: { rfqId_workshopId: { rfqId: rfq.id, workshopId } },
-      })
-      if (!invitation) throw missing()
-      if (rfq.status !== 'BIDDING') throw transition()
-      bidWindow(rfq)
-      const previous = await tx.bid.findUnique({
-        where: { rfqId_workshopId: { rfqId: rfq.id, workshopId } },
-      })
-      if (
-        previous?.lockedAt ||
-        (await tx.allocationPlan.findFirst({
-          where: { rfqId: rfq.id, status: 'PENDING_BUYER' },
-          select: { id: true },
-        }))
-      )
-        throw transition()
-      const cap = await tx.workshopIntake.findUnique({ where: { workshopId } })
-      const input = req.validated.body
-      const completionAt = new Date(input.completionAt)
-      const now = new Date()
-      if (
-        input.quantity > Math.min(rfq.quantity, cap?.maxQuantity ?? rfq.quantity) ||
-        !new Prisma.Decimal(input.unitPrice).gt(0) ||
-        !validFinish(completionAt, rfq, now)
-      ) {
-        throw bad('Kiểm tra số lượng cam kết, đơn giá và hạn hoàn thành.')
-      }
-      const value = {
-        quantityOffered: input.quantity,
-        unitPrice: input.unitPrice,
-        completionAt,
-        leadTimeDays: Math.max(1, Math.ceil((+completionAt - +now) / day)),
-        note: input.notes,
-      }
-      const saved = await tx.bid.upsert({
-        where: { rfqId_workshopId: { rfqId: rfq.id, workshopId } },
-        create: { rfqId: rfq.id, workshopId, ...value },
-        update: value,
-      })
-      await tx.rfqInvitation.update({
-        where: { id: invitation.id },
-        data: { status: 'BID_SUBMITTED' },
-      })
-      return saved
+    const { quantity, unitPrice, completionAt, notes } = req.validated.body
+    if (Number(unitPrice) <= 0) throw bad('Đơn giá phải lớn hơn 0.')
+    const { bid } = await bidRepository(db).save(req.user.id, req.params.id, {
+      quantityOffered: quantity,
+      unitPrice,
+      completionAt,
+      note: notes || null,
     })
     json(res, publicBid(bid))
   })
