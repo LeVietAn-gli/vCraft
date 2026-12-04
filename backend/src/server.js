@@ -4,6 +4,7 @@ import { taskRoutes } from './modules/tasks/tasks.routes.js'
 import { rfqWorkflowRoutes } from './modules/buyer/rfq-workflow.routes.js'
 import { buyerRoutes } from './modules/buyer/buyer.routes.js'
 import { adminRoutes } from './modules/admin/admin.routes.js'
+import { bidRoutes } from './modules/bids/bids.routes.js'
 import { batchRepository } from './modules/production/batches.repository.js'
 import { milestoneRepository } from './modules/production/milestones.repository.js'
 import { productRepository } from './modules/products/products.repository.js'
@@ -43,6 +44,7 @@ const app = createApp({
     rfqWorkflowRoutes(database, requireArtisan),
     taskRoutes(database, requireArtisan),
     invitationRoutes(database, requireArtisan),
+    bidRoutes(database, requireArtisan),
     demoDataRoutes({ repository, origin: config.APP_PUBLIC_URL, requireArtisan }),
   ],
   installSession(app) {

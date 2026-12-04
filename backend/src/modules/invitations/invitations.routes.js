@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { AppError, validate } from '../../errors.js'
+import { bidFields, withLineTotal } from '../bids/bids.repository.js'
 import { listQuery } from '../buyer/buyer.schema.js'
 import { approvedWorkshop } from '../workshops/approved-workshop.js'
 import { byId } from '../workshops/workshops.schema.js'
@@ -28,10 +29,15 @@ const fields = {
   },
 }
 
+// Chi tiết lời mời kèm báo giá của chính xưởng (hoặc null) để form báo giá điền sẵn dữ liệu cũ.
 async function readInvitation(db, where) {
   const invitation = await db.rfqInvitation.findFirst({ where, select: fields })
   if (!invitation) throw new AppError(404, 'INVITATION_NOT_FOUND', 'Không tìm thấy lời mời.')
-  return invitation
+  const bid = await db.bid.findUnique({
+    where: { rfqId_workshopId: { rfqId: invitation.rfq.id, workshopId: where.workshopId } },
+    select: bidFields,
+  })
+  return { ...invitation, bid: bid && withLineTotal(bid) }
 }
 
 export function invitationRoutes(db, requireArtisan) {
