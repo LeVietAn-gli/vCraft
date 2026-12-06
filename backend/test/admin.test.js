@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import test from 'node:test'
-import { createApp } from '../src/app.js'
+import { createApp, requireArtisan } from '../src/app.js'
 import { adminRoutes } from '../src/modules/admin/admin.routes.js'
 import { installAuth, requireAdmin } from '../src/modules/auth/auth.js'
 import { buyerRoutes } from '../src/modules/buyer/buyer.routes.js'
+import { invitationRoutes } from '../src/modules/invitations/invitations.routes.js'
 import { createMedia } from '../src/modules/media/media.service.js'
 import {
   connectDatabase,
@@ -44,7 +45,7 @@ test('Admin xem và duyệt hồ sơ xưởng qua HTTP và PostgreSQL', { skip: 
     repository: workshopRepository(db),
     media: createMedia(tmpdir(), 1),
     origin,
-    supplementalRoutes: [adminRoutes(db), buyerRoutes(db)],
+    supplementalRoutes: [adminRoutes(db), buyerRoutes(db), invitationRoutes(db, requireArtisan)],
     installSession: (app) => {
       store = installAuth(app, { db, connectionString: url, secret: randomUUID(), secure: false })
     },
@@ -295,5 +296,46 @@ test('Admin xem và duyệt hồ sơ xưởng qua HTTP và PostgreSQL', { skip: 
     const row = await db.workshop.findUniqueOrThrow({ where: { id: third.id } })
     assert.equal(row.status, winner.status)
     assert.equal(row.rejectionReason, winner.rejectionReason)
+  })
+  await t.test('Nghệ nhân tự đăng ký, đăng nhập và chờ Admin duyệt xưởng', async () => {
+    const input = {
+      role: 'ARTISAN',
+      fullName: 'Nghệ nhân mới',
+      email: 'tu-dang-ky-' + tag + '@example.test',
+      password,
+      workshopName: 'Xưởng mới',
+      workshopAddress: 'Bát Tràng, Hà Nội',
+    }
+    const invalid = await call('POST', '/auth/register', undefined, {
+      ...input,
+      workshopAddress: undefined,
+    })
+    assert.equal(invalid.status, 400)
+    assert.ok(invalid.error.details.some(({ field }) => field === 'workshopAddress'))
+    assert.equal(
+      (await call('POST', '/auth/register', undefined, { ...input, role: 'ADMIN' })).status,
+      400,
+    )
+    const created = await call('POST', '/auth/register', undefined, input)
+    assert.equal(created.status, 201)
+    users.push(created.data.id)
+    const workshop = await db.workshop.findUniqueOrThrow({ where: { ownerId: created.data.id } })
+    studios.push(workshop.id)
+    assert.equal(created.data.role, 'ARTISAN')
+    assert.equal(workshop.status, 'PENDING')
+    assert.equal(workshop.name, input.workshopName)
+    assert.equal(workshop.address, input.workshopAddress)
+    assert.equal((await call('POST', '/auth/register', undefined, input)).status, 409)
+
+    const session = await call('POST', '/auth/login', undefined, { email: input.email, password })
+    assert.equal(session.status, 200)
+    assert.equal(session.data.role, 'ARTISAN')
+    assert.equal((await call('GET', '/me/workshop', session.cookie)).data.status, 'PENDING')
+    assert.equal((await call('GET', '/invitations', session.cookie)).status, 403)
+    assert.equal((await call('GET', '/workshops/' + workshop.slug)).status, 404)
+    assert.equal((await approve(workshop)).status, 200)
+    assert.equal((await call('GET', '/me/workshop', session.cookie)).data.status, 'APPROVED')
+    assert.equal((await call('GET', '/invitations', session.cookie)).status, 200)
+    assert.equal((await call('GET', '/workshops/' + workshop.slug)).status, 200)
   })
 })

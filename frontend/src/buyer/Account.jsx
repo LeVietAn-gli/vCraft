@@ -141,6 +141,7 @@ export function AccountForm({ register = false, demo = false }) {
   const navigate = useNavigate()
   const { search, state } = useLocation()
   const [registeredEmail, setRegisteredEmail] = useState('')
+  const [registrationRole, setRegistrationRole] = useState('BUYER')
   const next = new URLSearchParams(search).get('next')
   const destinations = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: adminPath }
   if (next?.startsWith('/')) {
@@ -167,7 +168,7 @@ export function AccountForm({ register = false, demo = false }) {
     setError('')
     try {
       if (register) {
-        await apiFetch('/auth/register', { method: 'POST', body: { ...body, role: 'BUYER' } })
+        await apiFetch('/auth/register', { method: 'POST', body })
         setRegisteredEmail(body.email)
         return
       }
@@ -194,8 +195,17 @@ export function AccountForm({ register = false, demo = false }) {
     return (
       <section className="container section stack">
         <h1>Đăng ký thành công</h1>
-        <p role="status">Tài khoản Buyer đã sẵn sàng.</p>
-        <Link to={'/dang-nhap' + search} state={{ registeredEmail }}>
+        <p role="status">
+          {registrationRole === 'ARTISAN'
+            ? 'Hồ sơ xưởng đang chờ Admin duyệt. Bạn có thể đăng nhập để bổ sung hồ sơ.'
+            : 'Tài khoản Người mua đã sẵn sàng.'}
+        </p>
+        <Link
+          to={
+            '/dang-nhap' + (registrationRole === 'ARTISAN' ? '?next=%2Fnghe-nhan%2Fho-so' : search)
+          }
+          state={{ registeredEmail }}
+        >
           Đăng nhập
         </Link>
       </section>
@@ -203,15 +213,27 @@ export function AccountForm({ register = false, demo = false }) {
   }
   return (
     <div className="container narrow section stack">
-      <h1>
-        {register ? 'Tạo tài khoản người mua' : demo ? 'Đăng nhập tài khoản mẫu' : 'Đăng nhập'}
-      </h1>
+      <h1>{register ? 'Tạo tài khoản' : demo ? 'Đăng nhập tài khoản mẫu' : 'Đăng nhập'}</h1>
       {!register && state?.registeredEmail && (
         <p role="status">Tài khoản đã được tạo. Vui lòng đăng nhập để tiếp tục.</p>
       )}
       <form onSubmit={submit} className="panel stack">
         {register && (
           <>
+            <Field label="Loại tài khoản" error={fields.role}>
+              {(props) => (
+                <select
+                  {...props}
+                  name="role"
+                  value={registrationRole}
+                  onChange={(event) => setRegistrationRole(event.target.value)}
+                  disabled={busy}
+                >
+                  <option value="BUYER">Người mua</option>
+                  <option value="ARTISAN">Nghệ nhân</option>
+                </select>
+              )}
+            </Field>
             <Field label="Họ và tên" error={fields.fullName}>
               {(props) => (
                 <input
@@ -236,6 +258,16 @@ export function AccountForm({ register = false, demo = false }) {
                 />
               )}
             </Field>
+            {registrationRole === 'ARTISAN' && (
+              <>
+                <Field label="Tên xưởng" error={fields.workshopName}>
+                  {(props) => <input {...props} name="workshopName" maxLength={255} required />}
+                </Field>
+                <Field label="Địa chỉ xưởng" error={fields.workshopAddress}>
+                  {(props) => <input {...props} name="workshopAddress" maxLength={300} required />}
+                </Field>
+              </>
+            )}
           </>
         )}
         <Field label="Email" error={fields.email}>
@@ -275,7 +307,7 @@ export function AccountForm({ register = false, demo = false }) {
       </form>
       <div className="actions">
         {(register || demo) && <Link to={'/dang-nhap' + search}>Đăng nhập</Link>}
-        {!register && <Link to={'/dang-ky' + search}>Tạo tài khoản người mua</Link>}
+        {!register && <Link to={'/dang-ky' + search}>Tạo tài khoản</Link>}
         {!demo && import.meta.env.DEV && (
           <Link to={'/dang-nhap/demo' + search}>Tài khoản demo của nhóm</Link>
         )}
