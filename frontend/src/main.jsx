@@ -7,7 +7,8 @@ import './styles/tokens.css'
 import './styles/global.css'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
-import { ArtisanIntake, Community } from './pages/RfqWorkflow.jsx'
+import { ArtisanIntake } from './pages/RfqWorkflow.jsx'
+import { CommunityNews, CommunityPost, communityPath } from './pages/CommunityNews.jsx'
 import { AdminRfqDetail } from './pages/AdminAllocation.jsx'
 import { AdminRfqList } from './pages/AdminRfqs.jsx'
 import { AdminOrderDetail, AdminOrderList } from './pages/AdminOrders.jsx'
@@ -71,7 +72,8 @@ createRoot(document.getElementById('root')).render(
       <main id="content" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/cong-dong" element={<Community />} />
+          <Route path={communityPath} element={<CommunityNews />} />
+          <Route path={communityPath + '/:id'} element={<CommunityPost />} />
           <Route path="/kham-pha" element={<Catalog />} />
           <Route path="/san-pham/:slug" element={<ProductDetail />} />
           <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />

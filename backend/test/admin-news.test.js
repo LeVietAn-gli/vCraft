@@ -158,6 +158,9 @@ test('Admin quản lý tin cộng đồng qua HTTP và PostgreSQL', { skip: !url
     assert.equal(created.data.publishedAt, null)
     const listed = '/public/news?type=MATERIAL_PRICE&pageSize=100'
     assert.ok(!(await publicIds(listed)).includes(id))
+    assert.equal((await call('GET', '/public/news/' + id)).status, 404)
+    assert.equal((await call('GET', '/public/news/' + id, admin)).status, 404)
+    assert.equal((await call('GET', '/public/news/khong-hop-le')).status, 400)
 
     const edited = await call('PATCH', '/admin/news/' + id, admin, { body: '  Giá mới  ' })
     assert.equal(edited.data.body, 'Giá mới')
@@ -171,12 +174,18 @@ test('Admin quản lý tin cộng đồng qua HTTP và PostgreSQL', { skip: !url
     assert.ok(!(await publicIds('/public/news?type=POWER_OUTAGE&pageSize=100')).includes(id))
     const home = await call('GET', '/public/home')
     assert.ok(home.data.news.some((n) => n.id === id))
+    const shown = await call('GET', '/public/news/' + id)
+    assert.equal(shown.status, 200)
+    assert.equal(shown.data.body, 'Giá mới')
+    assert.equal(shown.data.publishedAt, published.data.publishedAt)
+    assert.equal(shown.data.author, undefined)
 
     const hidden = await call('POST', `/admin/news/${id}/hide`, admin, {})
     assert.equal(hidden.data.published, false)
     assert.equal(hidden.data.publishedAt, null)
     assert.ok(!(await publicIds(listed)).includes(id))
     assert.ok(!(await call('GET', '/public/home')).data.news.some((n) => n.id === id))
+    assert.equal((await call('GET', '/public/news/' + id)).status, 404)
   })
 
   await t.test('Trang công khai xếp theo ngày đăng, không theo ngày tạo', async () => {
@@ -248,6 +257,18 @@ test('Admin quản lý tin cộng đồng qua HTTP và PostgreSQL', { skip: !url
     assert.equal(await image(thumbUrl, admin), 200)
     await call('POST', `/admin/news/${id}/publish`, admin, {})
     assert.equal(await image(thumbUrl), 200)
+    const card = (await call('GET', '/public/news?type=POWER_OUTAGE&pageSize=100')).data.find(
+      (post) => post.id === id,
+    )
+    assert.deepEqual(
+      card.images.map(({ id }) => id),
+      [added.data[0].id],
+    )
+    const album = (await call('GET', '/public/news/' + id)).data.images
+    assert.deepEqual(
+      album.map(({ id }) => id),
+      added.data.map(({ id }) => id),
+    )
     await call('POST', `/admin/news/${id}/hide`, admin, {})
     assert.equal(await image(thumbUrl), 404)
   })
