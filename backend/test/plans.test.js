@@ -13,7 +13,7 @@ import {
 } from '../src/modules/workshops/workshops.repository.js'
 
 const url = process.env.VCRAFT_TEST_DATABASE_URL
-test('Admin lưu phương án chia đơn: lỗi theo từng dòng (T5)', { skip: !url }, async (t) => {
+test('Admin điều phối RFQ và lưu phương án chia đơn', { skip: !url }, async (t) => {
   const db = connectDatabase(url)
   const tag = randomUUID(),
     origin = 'http://plans.test',
@@ -159,7 +159,56 @@ test('Admin lưu phương án chia đơn: lỗi theo từng dòng (T5)', { skip:
   const bidB = await addBid(rfq, second, 50)
   const late = await addBid(rfq, third, 30, { completionAt: new Date(Date.now() - day) })
   const foreign = await addBid(other, first, 100)
-  const path = '/admin/rfqs/' + rfq.id + '/plan'
+  await db.rfqInvitation.createMany({
+    data: [first, second, third].map(({ id }) => ({ rfqId: rfq.id, workshopId: id })),
+  })
+  await db.bid.update({ where: { id: bidB.id }, data: { unitPrice: '11000' } })
+  const detailPath = '/admin/rfqs/' + rfq.id
+  const path = detailPath + '/plan'
+  const listed = async () =>
+    (await call('GET', '/admin/rfqs?status=BIDDING&limit=50', admin.cookie)).data.find(
+      (row) => row.id === rfq.id,
+    )
+
+  await t.test('Danh sách và chi tiết RFQ chỉ dành cho Admin', async () => {
+    for (const cookie of [null, buyer.cookie, artisan.cookie]) {
+      assert.notEqual((await call('GET', '/admin/rfqs', cookie)).status, 200)
+      assert.notEqual((await call('GET', detailPath, cookie)).status, 200)
+    }
+  })
+  await t.test('Danh sách RFQ có dữ liệu điều phối', async () => {
+    const row = await listed()
+    assert.equal(row.buyer.fullName, 'Mua')
+    assert.equal(row.category.name, category.name)
+    assert.equal(row.unit, 'chiếc')
+    assert.ok(row.bidDeadline)
+    assert.deepEqual(row._count, { invitations: 3, bids: 3 })
+    assert.deepEqual(row.plans, [])
+  })
+  await t.test('Chi tiết RFQ: báo giá có thành tiền, lời mời có tên xưởng', async () => {
+    const { status, data } = await call('GET', detailPath, admin.cookie)
+    assert.equal(status, 200)
+    assert.equal(data.buyer.fullName, 'Mua')
+    assert.equal(data.category.id, category.id)
+    assert.deepEqual(data.bids.map((bid) => bid.workshop.name).sort(), [
+      'Xưởng ba',
+      'Xưởng hai',
+      'Xưởng mot',
+    ])
+    const cheapest = data.bids[0]
+    assert.equal(cheapest.id, bidB.id)
+    assert.equal(cheapest.unitPrice, '11000.00')
+    assert.equal(cheapest.lineTotal, '550000.00')
+    assert.equal(cheapest.leadTimeDays, 10)
+    assert.equal(cheapest.lockedAt, null)
+    assert.deepEqual(data.invitations.map((invitation) => invitation.workshop.name).sort(), [
+      'Xưởng ba',
+      'Xưởng hai',
+      'Xưởng mot',
+    ])
+    assert.equal(data.invitations[0].status, 'INVITED')
+    assert.deepEqual(data.plans, [])
+  })
   const save = (allocations, cookie = admin.cookie) => call('PUT', path, cookie, { allocations })
   const plans = () => db.allocationPlan.count({ where: { rfqId: rfq.id } })
 
@@ -253,7 +302,7 @@ test('Admin lưu phương án chia đơn: lỗi theo từng dòng (T5)', { skip:
     assert.equal(saved.status, 200)
     assert.equal(saved.data.status, 'DRAFT')
     assert.equal(saved.data.totalQuantity, 100)
-    assert.equal(Number(saved.data.totalAmount), 1200050)
+    assert.equal(Number(saved.data.totalAmount), 1160030)
     const failed = await save([
       { bidId: bidA.id, quantity: 60 },
       { bidId: bidB.id, quantity: 39 },
@@ -268,5 +317,18 @@ test('Admin lưu phương án chia đơn: lỗi theo từng dòng (T5)', { skip:
       items.map((item) => item.quantity),
       [60, 40],
     )
+  })
+  await t.test('Sau khi lưu: danh sách và chi tiết hiện phương án nháp', async () => {
+    const row = await listed()
+    assert.equal(row.plans[0].status, 'DRAFT')
+    const { data } = await call('GET', detailPath, admin.cookie)
+    const [plan] = data.plans
+    assert.equal(plan.status, 'DRAFT')
+    assert.equal(plan.totalAmount, '1160030.00')
+    const item = plan.items.find(({ bidId }) => bidId === bidA.id)
+    assert.equal(item.quantity, 60)
+    assert.equal(item.unitPrice, '12000.50')
+    assert.equal(item.lineTotal, '720030.00')
+    assert.equal(item.workshop.name, 'Xưởng mot')
   })
 })

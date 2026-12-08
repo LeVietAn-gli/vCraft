@@ -38,6 +38,9 @@ const calendarDay = new Intl.DateTimeFormat('en-CA', {
   dateStyle: 'short',
   timeZone: 'Asia/Ho_Chi_Minh',
 })
+const workshopRef = { select: { id: true, name: true, slug: true } }
+const latestFirst = [{ createdAt: 'desc' }, { id: 'desc' }]
+const money = (value) => value.toFixed(2)
 const publicBid = (bid) => ({
   id: bid.id,
   quantity: bid.quantityOffered,
@@ -147,12 +150,20 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
     const rfq = await db.rfq.findFirst({
       where: { id, status: { not: 'DRAFT' } },
       include: {
-        bids: { include: { workshop: { select: { id: true, name: true, slug: true } } } },
-        invitations: { select: { workshopId: true, status: true } },
+        buyer: { select: { fullName: true, email: true, phone: true } },
+        category: { select: { id: true, name: true } },
+        bids: {
+          include: { workshop: workshopRef },
+          orderBy: [{ unitPrice: 'asc' }, { id: 'asc' }],
+        },
+        invitations: {
+          select: { workshopId: true, status: true, viewedAt: true, workshop: workshopRef },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        },
         plans: {
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          orderBy: latestFirst,
           take: 1,
-          include: { items: true },
+          include: { items: { include: { workshop: workshopRef }, orderBy: { id: 'asc' } } },
         },
       },
     })
@@ -208,7 +219,22 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
           skip: (page - 1) * limit,
           take: limit,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          select: { id: true, code: true, title: true, status: true, quantity: true },
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            status: true,
+            quantity: true,
+            unit: true,
+            bidDeadline: true,
+            dueAt: true,
+            requiredBy: true,
+            createdAt: true,
+            buyer: { select: { fullName: true } },
+            category: { select: { name: true } },
+            _count: { select: { invitations: true, bids: true } },
+            plans: { orderBy: latestFirst, take: 1, select: { id: true, status: true } },
+          },
         }),
         db.rfq.count({ where }),
       ],
@@ -223,7 +249,23 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
     const rfq = await adminRfq(req.params.id)
     json(res, {
       ...rfq,
-      bids: rfq.bids.map((bid) => ({ ...publicBid(bid), workshop: bid.workshop })),
+      budgetMax: rfq.budgetMax && money(rfq.budgetMax),
+      bids: rfq.bids.map((bid) => ({
+        ...publicBid(bid),
+        leadTimeDays: bid.leadTimeDays,
+        lockedAt: bid.lockedAt,
+        lineTotal: money(bid.unitPrice.mul(bid.quantityOffered)),
+        workshop: bid.workshop,
+      })),
+      plans: rfq.plans.map((plan) => ({
+        ...plan,
+        totalAmount: money(plan.totalAmount),
+        items: plan.items.map((item) => ({
+          ...item,
+          unitPrice: money(item.unitPrice),
+          lineTotal: money(item.lineTotal),
+        })),
+      })),
     })
   })
   router.get('/admin/rfqs/:id/matches', requireAdmin, params, async (req, res) => {
