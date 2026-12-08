@@ -134,13 +134,14 @@ export function buyerPublicRoutes(db) {
             where,
             skip: (page - 1) * pageSize,
             take: pageSize,
-            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+            orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
             select: {
               id: true,
               title: true,
               body: true,
               type: true,
               createdAt: true,
+              publishedAt: true,
               images: {
                 select: {
                   id: true,
