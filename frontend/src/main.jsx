@@ -10,6 +10,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { ArtisanIntake, Community } from './pages/RfqWorkflow.jsx'
 import { AdminRfqDetail } from './pages/AdminAllocation.jsx'
 import { AdminRfqList } from './pages/AdminRfqs.jsx'
+import { AdminOrderDetail, AdminOrderList } from './pages/AdminOrders.jsx'
 import Home from './pages/Home.jsx'
 import WorkshopEditor from './pages/WorkshopEditor.jsx'
 import {
@@ -97,8 +98,8 @@ createRoot(document.getElementById('root')).render(
               <Route path={adminWorkshopPath + '/:id'} element={<AdminWorkshopDetail />} />
               <Route path={adminRfqPath} element={<AdminRfqList />} />
               <Route path={adminRfqPath + '/:id'} element={<AdminRfqDetail />} />
-              <Route path={adminOrderPath} element={<BuyerList orders admin />} />
-              <Route path={adminOrderPath + '/:id'} element={<OrderDetail admin />} />
+              <Route path={adminOrderPath} element={<AdminOrderList />} />
+              <Route path={adminOrderPath + '/:id'} element={<AdminOrderDetail />} />
               <Route path={adminNewsPath} element={<AdminPending title="Tin cộng đồng" />} />
             </Route>
           </Route>

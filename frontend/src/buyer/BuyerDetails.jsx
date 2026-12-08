@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
 import { apiFetch } from '../api/client.js'
 import { Button, Dialog, Field, Resource } from '../components/UI.jsx'
-import { adminOrderPath } from '../pages/AdminArea.jsx'
 import {
   Badge,
   currency,
@@ -335,26 +334,20 @@ function Receipt({ order, reload }) {
     </div>
   )
 }
-export function OrderDetail({ admin = false }) {
+export function OrderDetail() {
   const { id } = useParams(),
-    state = useResource((admin ? '/orders/' : '/buyer/orders/') + id)
+    state = useResource('/buyer/orders/' + id)
   return (
     <Resource state={state}>
       {(order) => (
         <>
-          <Link to={admin ? adminOrderPath : orderPath}>
-            {admin ? 'Đơn hàng toàn làng' : 'Đơn hàng của tôi'}
-          </Link>
+          <Link to={orderPath}>Đơn hàng của tôi</Link>
           <header>
             <p>
               {order.code} · <Badge status={order.status} />
             </p>
             <h1>{order.rfq.title}</h1>
-            {admin ? (
-              <p>Yêu cầu {order.rfq.code}</p>
-            ) : (
-              <Link to={rfqPath + '/' + order.rfq.id}>Yêu cầu {order.rfq.code}</Link>
-            )}
+            <Link to={rfqPath + '/' + order.rfq.id}>Yêu cầu {order.rfq.code}</Link>
           </header>
           <section className="panel buyerCard">
             <h2>Tiến độ toàn đơn</h2>
@@ -362,10 +355,8 @@ export function OrderDetail({ admin = false }) {
             <p>
               Tổng tiền <strong>{currency(order.totalAmount)}</strong>
             </p>
-            {(admin ? order.receivedAt : order.deliveredAt) && (
-              <p>Đã nhận hàng lúc {instant(admin ? order.receivedAt : order.deliveredAt)}</p>
-            )}
-            {!admin && !order.deliveredAt && <Receipt order={order} reload={state.reload} />}
+            {order.deliveredAt && <p>Đã nhận hàng lúc {instant(order.deliveredAt)}</p>}
+            {!order.deliveredAt && <Receipt order={order} reload={state.reload} />}
           </section>
           <h2>Tiến độ từng xưởng</h2>
           {order.tasks.map((t) => (
@@ -382,7 +373,7 @@ export function OrderDetail({ admin = false }) {
                 unit={order.rfq.unit}
               />
               {t.progressNote && <p>{t.progressNote}</p>}
-              {t.batchCode && (!admin || t.batchPublic) && (
+              {t.batchCode && (
                 <Link to={'/truy-xuat/' + t.batchCode}>Nhật ký lô {t.batchCode}</Link>
               )}
             </article>

@@ -2,7 +2,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
 import { Pagination } from '../components/Pagination.jsx'
 import { Button, Field, Resource } from '../components/UI.jsx'
-import { adminOrderPath } from '../pages/AdminArea.jsx'
 import { Badge, currency, labels, orderPath, orderStates, rfqPath, rfqStates } from './BuyerUI.jsx'
 
 function nextStep(rfq) {
@@ -17,20 +16,16 @@ function nextStep(rfq) {
     DELIVERED: 'Xem lại đơn đã nhận',
   }[rfq.status]
 }
-export function BuyerList({ orders = false, admin = false }) {
+export function BuyerList({ orders = false }) {
   const [params, setParams] = useSearchParams()
-  const path = admin ? adminOrderPath : orders ? orderPath : rfqPath
+  const path = orders ? orderPath : rfqPath
   const query = new URLSearchParams(params)
-  if (!admin && !query.has('pageSize') && !query.has('limit')) query.set('pageSize', '12')
-  const state = useResource(
-    (admin ? '/orders?' : orders ? '/buyer/orders?' : '/buyer/rfqs?') + query,
-  )
+  if (!query.has('pageSize') && !query.has('limit')) query.set('pageSize', '12')
+  const state = useResource((orders ? '/buyer/orders?' : '/buyer/rfqs?') + query)
   return (
     <>
       <header className="actions">
-        <h1>
-          {admin ? 'Đơn hàng toàn làng' : orders ? 'Đơn hàng của tôi' : 'Yêu cầu báo giá của tôi'}
-        </h1>
+        <h1>{orders ? 'Đơn hàng của tôi' : 'Yêu cầu báo giá của tôi'}</h1>
         {!orders && <Button to="/buyer/moi">Tạo yêu cầu báo giá</Button>}
       </header>
       <Field label="Lọc theo trạng thái">
