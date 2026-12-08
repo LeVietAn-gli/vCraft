@@ -72,31 +72,6 @@ export function ArtisanIntake() {
   )
 }
 
-export function AdminRfqList() {
-  const [params] = useSearchParams()
-  const state = useResource('/admin/rfqs?' + params)
-  return (
-    <>
-      <h1>Điều phối báo giá</h1>
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {rows.map((rfq) => (
-              <p key={rfq.id}>
-                <Link to={adminRfqPath + '/' + rfq.id}>
-                  {rfq.code} · {rfq.title}
-                </Link>{' '}
-                · {rfq.status}
-              </p>
-            ))}
-            <Pagination meta={state.meta} toPage={(page) => '?page=' + page} />
-          </>
-        )}
-      </Resource>
-    </>
-  )
-}
-
 function InviteWorkshops({ path, rfq, reload }) {
   const state = useResource(path + '/matches?manual=1')
   const invited = new Set(rfq.invitations.map(({ workshopId }) => workshopId))
