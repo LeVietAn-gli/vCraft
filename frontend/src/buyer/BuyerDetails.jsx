@@ -382,7 +382,7 @@ export function OrderDetail({ admin = false }) {
                 unit={order.rfq.unit}
               />
               {t.progressNote && <p>{t.progressNote}</p>}
-              {t.batchCode && (
+              {t.batchCode && (!admin || t.batchPublic) && (
                 <Link to={'/truy-xuat/' + t.batchCode}>Nhật ký lô {t.batchCode}</Link>
               )}
             </article>

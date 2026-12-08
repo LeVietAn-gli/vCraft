@@ -91,14 +91,29 @@ function orderProgress(order) {
   return { ...order, tasks, progress: progressOf(tasks) }
 }
 // dueDate là cột DATE nên so theo ngày; xưởng đã bàn giao thì không còn trễ.
+const isOverdue = (task, today = new Date().toISOString().slice(0, 10)) =>
+  !task.handedOverAt && task.dueDate.toISOString().slice(0, 10) < today
 function adminSummary(order) {
-  const today = new Date().toISOString().slice(0, 10)
   return {
     ...order,
     progress: progressOf(order.tasks),
-    overdue: order.tasks.some(
-      (t) => !t.handedOverAt && t.dueDate.toISOString().slice(0, 10) < today,
-    ),
+    overdue: order.tasks.some((t) => isOverdue(t)),
+  }
+}
+// Admin thấy mã lô kể cả khi lô chưa công khai; batchPublic quyết định có link truy xuất không.
+function adminDetail(order) {
+  const tasks = order.tasks.map(({ batch, ...task }) => ({
+    ...task,
+    lineTotal: task.unitPrice.mul(task.quantity),
+    overdue: isOverdue(task),
+    batchCode: batch?.batchCode ?? null,
+    batchPublic: Boolean(batch?.isPublic && batch.workshop.status === 'APPROVED'),
+  }))
+  return {
+    ...order,
+    tasks,
+    progress: progressOf(tasks),
+    overdue: tasks.some((t) => t.overdue),
   }
 }
 export function ordersService(repo) {
@@ -113,7 +128,7 @@ export function ordersService(repo) {
       return { data: data.map(adminSummary), meta }
     },
     async detailAdmin(id) {
-      return orderProgress(await repo.adminOrder(id))
+      return adminDetail(await repo.adminOrder(id))
     },
     async accept(buyerId, id, rfqId) {
       try {

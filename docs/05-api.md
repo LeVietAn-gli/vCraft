@@ -254,7 +254,7 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
 | GET | `/api/rfqs/:id/plans/current` | B Chủ, AD | N3 |
 | POST | `/api/plans/:id/accept` | B Chủ | N1 |
 | POST | `/api/plans/:id/reject` | B Chủ | N1 + N3 |
-| GET | `/api/orders?status=&page=` | B (của mình), AD (tất cả) | N1, N3 |
+| GET | `/api/orders?status=&page=` | B (của mình), AD (tất cả; thêm `workshopId=&q=`) | N1, N3 |
 | GET | `/api/orders/:id` | B Chủ, AD | N1 |
 | POST | `/api/orders/:id/confirm-received` | B Chủ | N1 |
 | GET | `/api/tasks?status=&page=` | A | N2 |
@@ -317,6 +317,44 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
   "tasks": [
     { "workshop": { "slug": "…", "name": "…" }, "quantity": 2000, "completedQuantity": 800,
       "status": "IN_PROGRESS", "dueDate": "2026-12-10", "progressNote": "…" }
+  ]
+} }
+```
+
+**Đơn toàn làng (Admin, ADM-04).** `GET /api/orders` với Admin nhận thêm hai bộ lọc:
+- `workshopId` (uuid): chỉ lấy đơn có nhiệm vụ của xưởng đó.
+- `q` (≤ 100 ký tự): tìm theo mã đơn, mã hoặc tên RFQ, tên Buyer, không phân biệt hoa thường.
+
+Buyer gửi `workshopId` hoặc `q` sẽ nhận `400 VALIDATION_ERROR`. Nhiệm vụ đã bàn giao có `status: "HANDED_OVER"`. `overdue` bật khi có nhiệm vụ chưa bàn giao mà đã qua `dueDate`.
+
+```jsonc
+// GET /api/orders?status=IN_PRODUCTION&workshopId=…&q=coc&page=1 → 200 (Admin)
+{ "data": [ {
+    "id": "…", "code": "ORD-2026-0007", "status": "IN_PRODUCTION", "totalAmount": "212400000.00",
+    "rfq": { "id": "…", "code": "RFQ-2026-0012", "title": "…", "unit": "chiếc" },
+    "buyer": { "fullName": "…" },
+    "progress": { "completedQuantity": 1400, "quantity": 5000 }, "overdue": false,
+    "tasks": [ { "id": "…", "workshop": { "id": "…", "slug": "…", "name": "…" },
+                 "quantity": 2000, "completedQuantity": 800, "status": "IN_PROGRESS",
+                 "dueDate": "2026-12-10", "handedOverAt": null } ]
+  } ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 } }
+
+// GET /api/orders/:id → 200 (Admin): thêm Buyer, địa chỉ giao, hạn RFQ và tiền từng xưởng
+{ "data": {
+  "id": "…", "code": "ORD-2026-0007", "status": "IN_PRODUCTION", "totalAmount": "212400000.00",
+  "planId": "…", "receivedAt": null, "overdue": false,
+  "rfq": { "id": "…", "code": "RFQ-2026-0012", "title": "…", "unit": "chiếc", "quantity": 5000,
+           "deliveryAddress": "…", "dueAt": null, "requiredBy": "2026-12-15",
+           "contactName": "…", "contactPhone": "…" },
+  "buyer": { "fullName": "…", "email": "…", "phone": "…" },
+  "progress": { "completedQuantity": 1400, "quantity": 5000 },
+  "tasks": [
+    { "id": "…", "workshop": { "id": "…", "slug": "…", "name": "…" },
+      "quantity": 2000, "completedQuantity": 800, "unitPrice": "42000.00", "lineTotal": "84000000.00",
+      "status": "IN_PROGRESS", "dueDate": "2026-12-10", "progressNote": "…", "overdue": false,
+      "startedAt": "…", "completedAt": null, "handedOverAt": null,
+      "batchCode": "BT-2026-0003", "batchPublic": false }   // Admin thấy cả mã lô chưa công khai
   ]
 } }
 ```
