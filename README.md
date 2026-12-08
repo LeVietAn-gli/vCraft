@@ -50,6 +50,15 @@ Mở `/dang-ky` để tạo tài khoản người mua, hoặc vào `/dang-nhap` 
 | Buyer 2 mở đơn đang sản xuất | Xem 40/100 chiếc đã hoàn thành. Buyer 3 có một RFQ đã gửi. |
 | Chạy seed lần nữa | Quyết định đã thực hiện và tiến độ đã lưu được giữ nguyên. |
 
+| Thử với Admin (`admin@vcraft.local`) tại `/admin/don-hang` | Kết quả |
+|---|---|
+| Mở `RFQ-DEMO-07 · Bộ ấm chén quà Tết` (Buyer 2) | Đơn hai xưởng, badge **Trễ hạn**: Men Lam quá hạn chưa bàn giao, gắn lô `BT-DEMO-NOIBO` chưa công khai (Buyer không thấy mã lô); Men Ngọc đã bàn giao. |
+| Tab **Đã nhận hàng**, mở `RFQ-DEMO-08` (Buyer 3) | Đơn hai xưởng Men Ngọc và Men Rạn đã giao xong, không tính trễ dù bàn giao sau hạn. |
+| Lọc xưởng **Góc Gốm** | Chỉ còn `RFQ-DEMO-09`, nhiệm vụ mới giao, chưa làm. |
+| Lọc xưởng **Men Ngọc**, hoặc tìm `quà tết`, `Người mua mẫu 3` | Đơn có xưởng hoặc khớp tên yêu cầu, tên Buyer. |
+
+Ba đơn mẫu cho Admin lấy hạn theo ngày seed lần đầu. Seed lại không tạo thêm hay sửa các đơn này.
+
 Ở bản hiện tại, Artisan quản lý lô, QR, lời mời và tiến độ nhiệm vụ. Admin xem tiến độ đơn toàn làng. RFQ mới gửi sẽ chờ khâu báo giá và lập phương án của module N3. Xem [biên bản bàn giao Artisan Tuần 6](docs/N2-Tuan-6.md) để đối chiếu ca nghiệm thu và phạm vi tích hợp.
 
 ## Nguồn ảnh và bản đồ
