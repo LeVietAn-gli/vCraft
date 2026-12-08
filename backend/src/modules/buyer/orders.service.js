@@ -75,19 +75,31 @@ export async function acceptInTransaction(tx, buyerId, id, rfqId) {
   await tx.updateBids(plan.rfqId, { notIn: chosen }, { status: 'REJECTED', lockedAt })
   return { order, alreadyProcessed: false }
 }
-function orderProgress(order) {
-  const tasks = order.tasks.map(({ batch, ...task }) => ({
-    ...task,
-    batchCode: batch?.isPublic && batch.workshop.status === 'APPROVED' ? batch.batchCode : null,
-  }))
-  const progress = tasks.reduce(
+const progressOf = (tasks) =>
+  tasks.reduce(
     (sum, t) => ({
       quantity: sum.quantity + t.quantity,
       completedQuantity: sum.completedQuantity + t.completedQuantity,
     }),
     { quantity: 0, completedQuantity: 0 },
   )
-  return { ...order, tasks, progress }
+function orderProgress(order) {
+  const tasks = order.tasks.map(({ batch, ...task }) => ({
+    ...task,
+    batchCode: batch?.isPublic && batch.workshop.status === 'APPROVED' ? batch.batchCode : null,
+  }))
+  return { ...order, tasks, progress: progressOf(tasks) }
+}
+// dueDate là cột DATE nên so theo ngày; xưởng đã bàn giao thì không còn trễ.
+function adminSummary(order) {
+  const today = new Date().toISOString().slice(0, 10)
+  return {
+    ...order,
+    progress: progressOf(order.tasks),
+    overdue: order.tasks.some(
+      (t) => !t.handedOverAt && t.dueDate.toISOString().slice(0, 10) < today,
+    ),
+  }
 }
 export function ordersService(repo) {
   return {
@@ -96,7 +108,10 @@ export function ordersService(repo) {
       const order = await repo.ownedOrder(buyerId, id, true)
       return orderProgress(order)
     },
-    listAdmin: repo.listAdminOrders,
+    async listAdmin(query) {
+      const { data, meta } = await repo.listAdminOrders(query)
+      return { data: data.map(adminSummary), meta }
+    },
     async detailAdmin(id) {
       return orderProgress(await repo.adminOrder(id))
     },

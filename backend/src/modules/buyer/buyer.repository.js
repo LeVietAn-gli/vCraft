@@ -2,6 +2,36 @@ import { AppError } from '../../errors.js'
 
 const workshop = { select: { name: true, slug: true } }
 const orderSummary = { rfq: { select: { id: true, title: true, code: true, unit: true } } }
+const adminOrderSummary = {
+  ...orderSummary,
+  buyer: { select: { fullName: true } },
+  tasks: {
+    select: {
+      id: true,
+      quantity: true,
+      completedQuantity: true,
+      status: true,
+      dueDate: true,
+      handedOverAt: true,
+      workshop: { select: { id: true, name: true, slug: true } },
+    },
+    orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+  },
+}
+const contains = (value) => ({ contains: value, mode: 'insensitive' })
+function adminOrderScope({ q, workshopId }) {
+  return {
+    ...(workshopId && { tasks: { some: { workshopId } } }),
+    ...(q && {
+      OR: [
+        { code: contains(q) },
+        { rfq: { code: contains(q) } },
+        { rfq: { title: contains(q) } },
+        { buyer: { fullName: contains(q) } },
+      ],
+    }),
+  }
+}
 const rfqMissing = () => new AppError(404, 'RFQ_NOT_FOUND', 'Không tìm thấy yêu cầu báo giá.')
 const orderMissing = () => new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.')
 const newestPlan = {
@@ -227,7 +257,7 @@ export function buyerRepository(db) {
     updateBids: (rfqId, ids, data) => db.bid.updateMany({ where: { rfqId, id: ids }, data }),
     listOrders: (buyerId, query) => pageOf(db.order, { buyerId }, query, orderSummary),
     ownedOrder: (buyerId, id, details = false) => findOrder({ id, buyerId }, details),
-    listAdminOrders: (query) => pageOf(db.order, {}, query, orderSummary),
+    listAdminOrders: (query) => pageOf(db.order, adminOrderScope(query), query, adminOrderSummary),
     adminOrder: (id) => findOrder({ id }, true),
     receive: (id, buyerId) =>
       db.order.updateMany({

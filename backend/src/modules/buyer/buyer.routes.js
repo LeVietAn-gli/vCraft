@@ -13,6 +13,8 @@ import {
   reason,
   rfqQuery,
   orderQuery,
+  buyerOrderQuery,
+  adminOrderQuery,
 } from './buyer.schema.js'
 import { rfqService } from './rfq.service.js'
 import { ordersService } from './orders.service.js'
@@ -83,7 +85,12 @@ export function buyerRoutes(db) {
   router.get(
     '/orders',
     buyerOrAdmin,
-    validate(orderQuery, 'query'),
+    (req, res, next) =>
+      validate(req.user.role === 'ADMIN' ? adminOrderQuery : buyerOrderQuery, 'query')(
+        req,
+        res,
+        next,
+      ),
     byRole(controller.listAdminOrders, controller.listOrders),
   )
   router.get('/orders/:id', buyerOrAdmin, id, byRole(controller.adminOrder, controller.order))

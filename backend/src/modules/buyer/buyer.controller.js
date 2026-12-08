@@ -56,17 +56,24 @@ function buyerRfq(row) {
   }
 }
 
+const handedOver = (task) => ({
+  ...task,
+  status: task.handedOverAt ? 'HANDED_OVER' : task.status,
+})
+
 function buyerOrder(row) {
   const order = toWire(row)
   return {
     ...order,
     total: order.totalAmount,
     deliveredAt: order.receivedAt,
-    tasks: order.tasks?.map((task) => ({
-      ...task,
-      status: task.handedOverAt ? 'HANDED_OVER' : task.status,
-    })),
+    tasks: order.tasks?.map(handedOver),
   }
+}
+
+function adminOrder(row) {
+  const order = toWire(row)
+  return { ...order, tasks: order.tasks?.map(handedOver) }
 }
 
 export function buyerController(rfqs, orders) {
@@ -101,10 +108,12 @@ export function buyerController(rfqs, orders) {
       const order = buyerOrder(await orders.receive(req.user.id, req.params.id))
       res.json({ data: order })
     },
-    listAdminOrders: async (req, res) =>
-      res.json(toWire(await orders.listAdmin(req.validated.query))),
+    async listAdminOrders(req, res) {
+      const { data, meta } = await orders.listAdmin(req.validated.query)
+      res.json({ data: data.map(adminOrder), meta })
+    },
     adminOrder: async (req, res) =>
-      res.json({ data: toWire(await orders.detailAdmin(req.params.id)) }),
+      res.json({ data: adminOrder(await orders.detailAdmin(req.params.id)) }),
     rfq: detail(rfqs.detail),
     bids: detail(rfqs.bids),
     currentPlan: detail(rfqs.currentPlan),
