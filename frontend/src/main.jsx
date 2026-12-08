@@ -97,8 +97,6 @@ createRoot(document.getElementById('root')).render(
               <Route path={adminWorkshopPath + '/:id'} element={<AdminWorkshopDetail />} />
               <Route path={adminRfqPath} element={<AdminRfqList />} />
               <Route path={adminRfqPath + '/:id'} element={<AdminRfqDetail />} />
-              <Route path="/admin/rfqs" element={<AdminRfqList />} />
-              <Route path="/admin/rfqs/:id" element={<AdminRfqDetail />} />
               <Route path={adminOrderPath} element={<BuyerList orders admin />} />
               <Route path={adminOrderPath + '/:id'} element={<OrderDetail admin />} />
               <Route path={adminNewsPath} element={<AdminPending title="Tin cộng đồng" />} />

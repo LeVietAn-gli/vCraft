@@ -247,9 +247,10 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
 | GET | `/api/invitations/:id` | A Chủ | N3 |
 | PUT | `/api/rfqs/:id/bids/mine` | A có lời mời | N3 |
 | GET | `/api/rfqs/:id/bids` | B Chủ, AD | N3 |
-| POST | `/api/rfqs/:id/plans` | AD | N3 |
-| PUT | `/api/plans/:id/items` | AD | N3 |
-| POST | `/api/plans/:id/send` | AD | N3 |
+| GET | `/api/admin/rfqs?status=&page=` | AD | N1 + N3 |
+| GET | `/api/admin/rfqs/:id` | AD | N1 + N3 |
+| PUT | `/api/admin/rfqs/:id/plan` | AD | N1 + N3 |
+| POST | `/api/admin/rfqs/:id/offer` | AD | N1 + N3 |
 | GET | `/api/rfqs/:id/plans/current` | B Chủ, AD | N3 |
 | POST | `/api/plans/:id/accept` | B Chủ | N1 |
 | POST | `/api/plans/:id/reject` | B Chủ | N1 + N3 |
@@ -283,13 +284,19 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
 { "quantityOffered": 2000, "unitPrice": 42000, "leadTimeDays": 21, "note": "In lụa thủ công" }
 // 200 (sửa) | 201 (tạo mới) → { "data": { "id": "…", "status": "SUBMITTED", "lineTotal": "84000000.00" } }
 
-// PUT /api/plans/:id/items   (chỉ gửi bidId và quantity; giá do server chép từ bid)
-{ "items": [
-  { "bidId": "…", "quantity": 2000, "dueDate": "2026-12-10" },
-  { "bidId": "…", "quantity": 1800, "dueDate": "2026-12-10" },
-  { "bidId": "…", "quantity": 1200, "dueDate": "2026-12-12" }
+// PUT /api/admin/rfqs/:id/plan   (chỉ gửi bidId và quantity; giá và hạn do server chép từ bid)
+{ "allocations": [
+  { "bidId": "…", "quantity": 2000 },
+  { "bidId": "…", "quantity": 1800 },
+  { "bidId": "…", "quantity": 1200 }
 ] }
-// 200 → { "data": { "status": "DRAFT", "totalQuantity": 5000, "totalAmount": "212400000.00", "items": [ … ] } }
+// 200 → { "data": { "status": "DRAFT", "totalQuantity": 5000, "totalAmount": "212400000", "items": [ … ] } }
+// 400 → { "error": { "code": "EXCEEDS_COMMITMENT", "message": "…",
+//          "details": [{ "field": "allocations.1.quantity", "message": "Vượt số lượng xưởng nhận làm (1500)." }] } }
+
+// POST /api/admin/rfqs/:id/offer
+{ "planId": "…" }
+// 200 → phương án ở trạng thái PENDING_BUYER | 409 PLAN_STALE nếu bid đã đổi sau khi lưu
 
 // POST /api/plans/:id/accept → 201 (lần đầu) | 200 (gọi lặp)
 { "data": { "order": { "id": "…", "code": "ORD-2026-0007", "status": "IN_PRODUCTION" },
