@@ -327,7 +327,7 @@ Hero ảnh xưởng → tên, địa chỉ, badge "Đón khách tham quan" kèm 
 | Duyệt xưởng | Danh sách hồ sơ chờ duyệt → trang chi tiết (ảnh, chứng nhận, câu chuyện, vị trí) → nút "Duyệt" / "Từ chối" (bắt buộc nhập lý do) |
 | Chia đơn | Bảng báo giá ở bên trái; bảng phân bổ ở bên phải với ô nhập số lượng cho từng xưởng; thanh tổng `đã chia / cần chia` đổi màu khi thiếu hoặc vượt; lỗi từ server hiển thị cạnh từng dòng; nút "Gửi cho Buyer" chỉ bật khi tổng đã khớp |
 | Đơn toàn làng | Bảng lọc theo trạng thái và xưởng; trang chi tiết tiến độ từng xưởng |
-| Tin cộng đồng | Tab theo 3 nhóm; form soạn bài có ảnh bìa, công tắc "Nổi bật" và các nút Đăng / Ẩn |
+| Tin cộng đồng | Danh sách có tab theo 3 nhóm và bộ lọc Đã đăng / Đang ẩn. Trang soạn bài: nội dung → Trạng thái (nút Đăng / Ẩn, bị khóa khi còn thay đổi chưa lưu; Xóa bài có xác nhận) → Ảnh minh họa tùy chọn (tối đa 10, ảnh đầu là ảnh đại diện). Trang công khai `/cong-dong` dùng lưới thẻ ảnh và tab nhóm tin; trang chủ lấy 3 bài đăng gần nhất |
 
 ## 9. Responsive và accessibility
 
