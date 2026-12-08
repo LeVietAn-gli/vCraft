@@ -38,7 +38,7 @@ export function buyerRoutes(db) {
       db.news.findMany({
         where: { published: true },
         take: 3,
-        orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
+        orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
         select: {
           id: true,
           title: true,

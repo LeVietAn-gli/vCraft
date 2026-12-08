@@ -134,7 +134,7 @@ export function buyerPublicRoutes(db) {
             where,
             skip: (page - 1) * pageSize,
             take: pageSize,
-            orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
+            orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
             select: {
               id: true,
               title: true,
