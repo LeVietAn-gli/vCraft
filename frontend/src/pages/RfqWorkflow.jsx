@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Resource } from '../components/UI.jsx'
-import { adminRfqPath } from './AdminArea.jsx'
 import { Pagination } from '../components/Pagination.jsx'
 
 function WorkflowForm({ label, submit, children }) {
@@ -72,7 +71,7 @@ export function ArtisanIntake() {
   )
 }
 
-function InviteWorkshops({ path, rfq, reload }) {
+export function InviteWorkshops({ path, rfq, reload }) {
   const state = useResource(path + '/matches?manual=1')
   const invited = new Set(rfq.invitations.map(({ workshopId }) => workshopId))
   return (
@@ -102,77 +101,6 @@ function InviteWorkshops({ path, rfq, reload }) {
               </select>
             </label>
           </WorkflowForm>
-        )
-      }}
-    </Resource>
-  )
-}
-
-export function AdminRfqDetail() {
-  const { id } = useParams()
-  const path = '/admin/rfqs/' + id
-  const state = useResource(path)
-  return (
-    <Resource state={state}>
-      {(rfq) => {
-        const plan = rfq.plans[0]
-        const editable = rfq.status === 'BIDDING' && plan?.status !== 'PENDING_BUYER'
-        return (
-          <>
-            <Link to={adminRfqPath}>Quay lại danh sách</Link>
-            <h1>{rfq.title}</h1>
-            <p>
-              {rfq.description} · {rfq.quantity} {rfq.unit}
-            </p>
-            <p>
-              Trạng thái {rfq.status} · {rfq.invitations.length} xưởng đã mời
-            </p>
-            {['SENT', 'BIDDING'].includes(rfq.status) && plan?.status !== 'PENDING_BUYER' && (
-              <InviteWorkshops path={path} rfq={rfq} reload={state.reload} />
-            )}
-            {editable && rfq.bids.length > 0 && (
-              <WorkflowForm
-                label="Lưu phương án"
-                submit={async (fields) => {
-                  const allocations = rfq.bids
-                    .map((bid) => ({ bidId: bid.id, quantity: Number(fields.get(bid.id)) }))
-                    .filter(({ quantity }) => quantity > 0)
-                  await apiFetch(path + '/plan', { method: 'PUT', body: { allocations } })
-                  state.reload()
-                }}
-              >
-                <h2>Phân bổ đủ {rfq.quantity} sản phẩm</h2>
-                {rfq.bids.map((bid) => (
-                  <label key={bid.id}>
-                    {bid.workshop.name} · {bid.quantity} sản phẩm · {bid.unitPrice} VND/đơn vị
-                    <input
-                      type="number"
-                      name={bid.id}
-                      min="0"
-                      max={bid.quantity}
-                      defaultValue={
-                        plan?.items.find(({ bidId }) => bidId === bid.id)?.quantity ?? 0
-                      }
-                    />
-                  </label>
-                ))}
-              </WorkflowForm>
-            )}
-            {plan && (
-              <p>
-                Phương án {plan.status} · Tổng {plan.totalAmount} VND
-              </p>
-            )}
-            {editable && plan?.status === 'DRAFT' && (
-              <WorkflowForm
-                label="Gửi phương án cho Buyer"
-                submit={async () => {
-                  await apiFetch(path + '/offer', { method: 'POST', body: { planId: plan.id } })
-                  state.reload()
-                }}
-              />
-            )}
-          </>
         )
       }}
     </Resource>

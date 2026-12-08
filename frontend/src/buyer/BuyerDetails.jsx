@@ -16,7 +16,7 @@ import {
   rfqStates,
 } from './BuyerUI.jsx'
 
-function DataTable({ name, columns, rows }) {
+export function DataTable({ name, columns, rows }) {
   return (
     <div className="buyerScroll" role="region" aria-label={name} tabIndex={0}>
       <table className="buyerTable" aria-label={name}>
