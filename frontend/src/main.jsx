@@ -30,7 +30,6 @@ import { ArtisanTaskDetail, ArtisanTaskList } from './pages/ArtisanTasks.jsx'
 import {
   AdminHome,
   AdminLayout,
-  AdminPending,
   adminNewsPath,
   adminOrderPath,
   adminPath,
@@ -38,6 +37,7 @@ import {
   adminWorkshopPath,
 } from './pages/AdminArea.jsx'
 import { AdminWorkshopDetail, AdminWorkshopList } from './pages/AdminWorkshops.jsx'
+import { AdminNewsEditor, AdminNewsList } from './pages/AdminNews.jsx'
 import { Village } from './pages/Village.jsx'
 import { Trace, Workshop } from './pages/PublicPages.jsx'
 import { Catalog, ProductDetail } from './pages/ProductPublic.jsx'
@@ -100,7 +100,9 @@ createRoot(document.getElementById('root')).render(
               <Route path={adminRfqPath + '/:id'} element={<AdminRfqDetail />} />
               <Route path={adminOrderPath} element={<AdminOrderList />} />
               <Route path={adminOrderPath + '/:id'} element={<AdminOrderDetail />} />
-              <Route path={adminNewsPath} element={<AdminPending title="Tin cộng đồng" />} />
+              <Route path={adminNewsPath} element={<AdminNewsList />} />
+              <Route path={adminNewsPath + '/tao'} element={<AdminNewsEditor />} />
+              <Route path={adminNewsPath + '/:id'} element={<AdminNewsEditor />} />
             </Route>
           </Route>
           <Route path="/buyer" element={<BuyerArea />}>

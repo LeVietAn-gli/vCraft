@@ -235,7 +235,9 @@ test('Admin quản lý tin cộng đồng qua HTTP và PostgreSQL', { skip: !url
     const full = await upload(Array(9).fill(photo))
     assert.equal(full.status, 409)
     assert.equal(full.error.code, 'ALBUM_FULL')
-    assert.equal((await call('GET', '/admin/news/' + id, admin)).data.images.length, 2)
+    const detail = (await call('GET', '/admin/news/' + id, admin)).data
+    assert.equal(detail.images.length, 2)
+    assert.equal(detail.maxUploadMb, 1)
     const [first] = (await call('GET', '/admin/news?type=POWER_OUTAGE&pageSize=50', admin)).data
     assert.equal(first.id, id)
     assert.equal(first.images.length, 1)

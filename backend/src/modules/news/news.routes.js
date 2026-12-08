@@ -21,7 +21,9 @@ export function newsRoutes(db, media) {
     res.status(201).json({ data: await repo.create(req.user.id, req.validated.body) }),
   )
   router.get('/admin/news/:id', id, async (req, res) =>
-    res.json({ data: await repo.get(req.validated.params.id) }),
+    res.json({
+      data: { ...(await repo.get(req.validated.params.id)), maxUploadMb: media.maxUploadMb },
+    }),
   )
   router.patch('/admin/news/:id', id, validate(newsPatch), async (req, res) =>
     res.json({ data: await repo.update(req.validated.params.id, req.validated.body) }),
