@@ -17,6 +17,7 @@ const fields = {
   images,
 }
 const notFound = () => new AppError(404, 'NEWS_NOT_FOUND', 'Không tìm thấy bài viết.')
+const maxImages = 10
 
 export function newsRepository(db) {
   async function get(id) {
@@ -60,6 +61,43 @@ export function newsRepository(db) {
     },
     publish: (id) => toggle(id, true),
     hide: (id) => toggle(id, false),
+    // Locking the post serialises concurrent uploads so the image cap and sortOrder hold.
+    addImages(id, entries) {
+      return db.$transaction(async (tx) => {
+        const [post] =
+          await tx.$queryRaw`SELECT title FROM "News" WHERE id = ${id}::uuid FOR UPDATE`
+        if (!post) throw notFound()
+        const current = await tx.newsImage.findMany({ where: { newsId: id }, ...images })
+        if (current.length + entries.length > maxImages)
+          throw new AppError(409, 'ALBUM_FULL', `Tối đa ${maxImages} ảnh mỗi bài.`)
+        const start = (current.at(-1)?.sortOrder ?? -1) + 1
+        const added = await tx.newsImage.createManyAndReturn({
+          data: entries.map(({ altText, ...entry }, index) => ({
+            ...entry,
+            altText: altText ?? post.title,
+            newsId: id,
+            sortOrder: start + index,
+          })),
+          select: images.select,
+        })
+        await tx.news.update({ where: { id }, data: { updatedAt: new Date() } })
+        return added.sort((a, b) => a.sortOrder - b.sortOrder)
+      })
+    },
+    removeImage(id, imageId) {
+      return db.$transaction(async (tx) => {
+        const where = { id: imageId, newsId: id }
+        const image = await tx.newsImage.findFirst({
+          where,
+          select: { imageUrl: true, thumbUrl: true },
+        })
+        const { count } = await tx.newsImage.deleteMany({ where })
+        if (!image || !count)
+          throw new AppError(404, 'IMAGE_NOT_FOUND', 'Không tìm thấy ảnh của bài viết.')
+        await tx.news.update({ where: { id }, data: { updatedAt: new Date() } })
+        return [image.imageUrl, image.thumbUrl]
+      })
+    },
     // Returns the deleted post's image files so the caller can remove them from disk.
     async remove(id) {
       return db.$transaction(async (tx) => {

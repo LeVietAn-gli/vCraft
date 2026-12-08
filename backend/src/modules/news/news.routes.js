@@ -2,6 +2,8 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { validate } from '../../errors.js'
 import { requireAdmin } from '../auth/auth.js'
+import { uploadGallery } from '../media/gallery.js'
+import { productImageId } from '../products/products.schema.js'
 import { byId } from '../workshops/workshops.schema.js'
 import { newsRepository } from './news.repository.js'
 import { adminNewsQuery, newsInput, newsPatch } from './news.schema.js'
@@ -34,5 +36,28 @@ export function newsRoutes(db, media) {
     await media.clean(await repo.remove(req.validated.params.id))
     res.sendStatus(204)
   })
+  router.post(
+    '/admin/news/:id/images',
+    id,
+    async (req, _res, next) => {
+      await repo.get(req.validated.params.id)
+      next()
+    },
+    media.receive(false, async (req, res) => {
+      const data = await uploadGallery(media, req.files ?? [], req.body, (entries) =>
+        repo.addImages(req.validated.params.id, entries),
+      )
+      res.status(201).json({ data })
+    }),
+  )
+  router.delete(
+    '/admin/news/:id/images/:imageId',
+    validate(productImageId, 'params'),
+    async (req, res) => {
+      const { id, imageId } = req.validated.params
+      await media.clean(await repo.removeImage(id, imageId))
+      res.sendStatus(204)
+    },
+  )
   return router
 }
