@@ -19,12 +19,12 @@ const quote = z.strictObject({
 })
 const intake = z.strictObject({ accepting: z.boolean(), maxQuantity: quantity.nullable() })
 const distinct = (values) => new Set(values).size === values.length
+// Duplicate bids are reported per row by the save handler (DUPLICATE_BID).
 const allocations = z.strictObject({
   allocations: z
     .array(z.strictObject({ bidId: z.uuid(), quantity }))
     .min(1)
-    .max(100)
-    .refine((rows) => distinct(rows.map((row) => row.bidId))),
+    .max(100),
 })
 const workshopIds = z.strictObject({
   workshopIds: z.array(z.uuid()).min(1).max(100).refine(distinct),
@@ -54,6 +54,66 @@ function bidWindow(rfq) {
     rfq.bidDeadline <= new Date()
   )
     throw transition()
+}
+
+const row = (index, name) => 'allocations.' + index + '.' + name
+
+// Checks every allocation row so the admin UI can show each problem next to its row.
+// Order follows 04-quotation_flow.md §5.1: duplicates, bid validity, commitment, then total.
+function checkAllocations(rows, bids, rfq, now) {
+  const seen = new Set()
+  const duplicates = []
+  rows.forEach(({ bidId }, index) => {
+    if (seen.has(bidId))
+      duplicates.push({ field: row(index, 'bidId'), message: 'Báo giá này đã có ở dòng khác.' })
+    seen.add(bidId)
+  })
+  if (duplicates.length)
+    throw new AppError(400, 'DUPLICATE_BID', 'Mỗi báo giá chỉ được phân bổ một lần.', duplicates)
+
+  const invalid = []
+  const exceeded = []
+  rows.forEach(({ bidId, quantity }, index) => {
+    const bid = bids.get(bidId)
+    if (!bid)
+      invalid.push({
+        field: row(index, 'bidId'),
+        message: 'Báo giá không thuộc yêu cầu này hoặc không còn hiệu lực.',
+      })
+    else if (!validFinish(bid.completionAt, rfq, now))
+      invalid.push({
+        field: row(index, 'bidId'),
+        message: 'Hạn hoàn thành của báo giá không còn hợp lệ.',
+      })
+    else if (quantity > bid.quantityOffered)
+      exceeded.push({
+        field: row(index, 'quantity'),
+        message: 'Vượt số lượng xưởng nhận làm (' + bid.quantityOffered + ').',
+      })
+  })
+  if (invalid.length)
+    throw new AppError(
+      409,
+      'BID_NOT_VALID_FOR_RFQ',
+      'Có báo giá không dùng được cho phương án.',
+      invalid,
+    )
+  if (exceeded.length)
+    throw new AppError(
+      400,
+      'EXCEEDS_COMMITMENT',
+      'Có xưởng được phân bổ vượt số lượng nhận làm.',
+      exceeded,
+    )
+
+  const gap = rfq.quantity - rows.reduce((sum, { quantity }) => sum + quantity, 0)
+  if (gap) {
+    const message =
+      (gap > 0 ? 'Còn thiếu ' + gap : 'Vượt ' + -gap) + ' ' + rfq.unit + ' so với số lượng RFQ.'
+    throw new AppError(400, gap > 0 ? 'QUANTITY_SHORT' : 'QUANTITY_OVER', message, [
+      { field: 'allocations', message },
+    ])
+  }
 }
 
 function validFinish(date, rfq, now) {
@@ -204,8 +264,6 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
       const saved = await atomic(req.params.id, async (tx, rfq) => {
         await openPlan(tx, rfq)
         const rows = req.validated.body.allocations
-        if (rows.reduce((sum, row) => sum + row.quantity, 0) !== rfq.quantity)
-          throw bad('Tổng phân bổ phải đúng số lượng RFQ.')
         const bids = await tx.bid.findMany({
           where: {
             rfqId: rfq.id,
@@ -216,11 +274,10 @@ export function rfqWorkflowRoutes(db, requireArtisan) {
         })
         const byId = new Map(bids.map((bid) => [bid.id, bid]))
         const now = new Date()
+        checkAllocations(rows, byId, rfq, now)
         let totalAmount = new Prisma.Decimal(0)
         const items = rows.map(({ bidId, quantity }) => {
           const bid = byId.get(bidId)
-          if (!bid || quantity > bid.quantityOffered || !validFinish(bid.completionAt, rfq, now))
-            throw bad('Kiểm tra báo giá, số lượng và hạn hoàn thành.')
           const lineTotal = bid.unitPrice.mul(quantity)
           totalAmount = totalAmount.add(lineTotal)
           return {
