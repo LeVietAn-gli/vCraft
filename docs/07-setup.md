@@ -185,6 +185,8 @@ Mật khẩu chung của tài khoản mẫu được ghi trong README, không gh
 
 Mỗi lần chạy `npm run seed`, trạng thái duyệt của các xưởng mẫu (trạng thái, lý do từ chối, người duyệt, thời điểm duyệt) được đặt lại như bảng trên. Nhờ vậy có thể demo lại thao tác duyệt / từ chối của Admin. Các dữ liệu khác (hồ sơ, sản phẩm, RFQ, đơn hàng) vẫn giữ như lúc demo.
 
+Seed nạp **7 tin cộng đồng** do `admin@vcraft.local` đăng (`prisma/news-seed.js`): 3 tin giá nguyên vật liệu, 2 tin lịch cúp điện, 2 tin chính sách hỗ trợ. Trong đó có bài kèm 1–2 ảnh, bài không ảnh, và bài "Giá củi và gas nung tháng tới" đang **ẩn** để demo thao tác đăng bài. Ngày đăng tính lùi 1–15 ngày từ lúc seed lần đầu. Bài đã có (cùng tiêu đề) thì bỏ qua, nên chạy lại seed không tạo trùng và không ghi đè bài đã sửa trên giao diện. Muốn đưa một bài về như ban đầu: xóa bài đó trên `/admin/tin-cong-dong` rồi chạy lại `npm run seed`.
+
 Số lượng dữ liệu của từng loại theo bảng ở `03-database.md`, mục 7.
 
 ### 5.4. Seed thử hiệu năng

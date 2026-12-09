@@ -39,6 +39,7 @@ erDiagram
     Product ||--o{ BatchProduct : thuộc
     ProductionBatch ||--o{ ProductionMilestone : "nhật ký"
     ProductionMilestone ||--o{ MilestoneImage : "ảnh minh chứng"
+    News ||--o{ NewsImage : "ảnh minh họa"
 
     Rfq ||--o{ RfqInvitation : gửi_tới
     Workshop ||--o{ RfqInvitation : được_mời
@@ -72,14 +73,13 @@ Bảng `session` do session store quản lý nên không vẽ vào sơ đồ.
 | `PlanStatus` | `DRAFT`, `PENDING_BUYER`, `ACCEPTED`, `REJECTED` | |
 | `OrderStatus` | `IN_PRODUCTION`, `READY`, `DELIVERED` | `READY` = mọi nhiệm vụ đã hoàn thành, đang chờ Buyer xác nhận |
 | `TaskStatus` | `ASSIGNED`, `IN_PROGRESS`, `COMPLETED` | `COMPLETED` = xưởng đã hoàn thành và bàn giao |
-| `NewsCategory` | `MATERIAL_PRICE`, `POWER_OUTAGE`, `SUPPORT_POLICY` | Đúng 3 nhóm |
-| `NewsStatus` | `DRAFT`, `PUBLISHED` | |
+| `NewsType` | `MATERIAL_PRICE`, `POWER_OUTAGE`, `SUPPORT_POLICY` | Đúng 3 nhóm: giá nguyên vật liệu, lịch cúp điện, chính sách hỗ trợ |
 
 > Quy tắc đồng bộ trạng thái RFQ, phương án, đơn và nhiệm vụ được chốt ở `04-quotation-flow.md` (N3-T1-01, N2-T3-08).
 
 ## 3. Lưu ảnh
 
-Không dùng bảng media riêng. Ba bảng ảnh `WorkshopImage`, `ProductImage` và `MilestoneImage` tự lưu đường dẫn theo cùng một mẫu (`WorkshopCertificate` dùng một cột `fileUrl` riêng). **Chỉ nhận file ảnh** (kể cả chứng nhận), và mọi ảnh đều đi qua cùng một pipeline Sharp:
+Không dùng bảng media riêng. Bốn bảng ảnh `WorkshopImage`, `ProductImage`, `MilestoneImage` và `NewsImage` tự lưu đường dẫn theo cùng một mẫu (`WorkshopCertificate` dùng một cột `fileUrl` riêng). **Chỉ nhận file ảnh** (kể cả chứng nhận), và mọi ảnh đều đi qua cùng một pipeline Sharp:
 
 | Cột | Ý nghĩa |
 |-----|---------|
@@ -330,6 +330,8 @@ ALTER TABLE "ProductionMilestone"
 | `BatchProduct.productId → Product` | restrict | Không xóa sản phẩm đã nằm trong lô (QR đã in) |
 | `ProductionMilestone → ProductionBatch` | cascade | |
 | `MilestoneImage → ProductionMilestone` | cascade | |
+| `News.authorId → User` | restrict | Không xóa tài khoản Admin còn bài viết |
+| `NewsImage → News` | cascade | API xóa bài dọn luôn file ảnh trên đĩa |
 
 ### 4.6. RFQ (N1)
 
@@ -473,22 +475,34 @@ UNIQUE `(orderId, workshopId)`. Index `(workshopId, status)`.
 
 **`News`**
 
-| Cột | Kiểu | Ghi chú |
-|-----|------|---------|
+| Cột | Kiểu | Ràng buộc / Ghi chú |
+|-----|------|---------------------|
 | id | uuid | PK |
-| authorId | uuid | FK → User (ADMIN) |
-| category | NewsCategory | NOT NULL |
-| title | varchar(250) | |
-| slug | varchar(270) | UNIQUE |
-| summary | varchar(400) | |
-| content | text | |
-| coverImageUrl | text | NULL |
-| isFeatured | boolean | DEFAULT false: hiện ở trang chủ |
-| status | NewsStatus | DEFAULT `DRAFT` |
-| publishedAt | timestamp | |
-| createdAt, updatedAt | timestamp | |
+| authorId | uuid | FK → User (ADMIN), **restrict**, NOT NULL |
+| type | NewsType | NOT NULL |
+| title | text | NOT NULL; API giới hạn 3–250 ký tự |
+| body | text | NOT NULL; API giới hạn 20.000 ký tự, giữ xuống dòng |
+| published | boolean | NOT NULL, DEFAULT false: bài mới luôn ở trạng thái ẩn |
+| publishedAt | timestamp | NULL khi ẩn. Server đặt lúc đăng, xóa lúc ẩn; đăng lại bài đang đăng không đổi ngày |
+| createdAt, updatedAt | timestamp | NOT NULL |
 
-Index: `(status, category, publishedAt)`.
+Index: `(published, publishedAt)`. Trang công khai lọc `published = true` và xếp `publishedAt` giảm dần (`NULLS LAST`), nên bài tạo trước nhưng đăng sau vẫn đứng trên.
+
+**`NewsImage`** (tùy chọn, tối đa 10 ảnh mỗi bài, ảnh đầu tiên là ảnh đại diện)
+
+| Cột | Kiểu | Ràng buộc / Ghi chú |
+|-----|------|---------------------|
+| id | uuid | PK |
+| newsId | uuid | FK → News (**cascade**), NOT NULL |
+| imageUrl | text | NOT NULL |
+| thumbUrl | text | NOT NULL |
+| altText | text | NOT NULL; để trống khi upload thì server dùng tiêu đề bài |
+| sortOrder | int | NOT NULL |
+| createdAt | timestamp | NOT NULL |
+
+Index: `(newsId, sortOrder)`. Khi thêm ảnh, server khóa dòng `News` (`SELECT … FOR UPDATE`), để hai lần upload cùng lúc không vượt giới hạn 10 ảnh và không trùng `sortOrder`. Ảnh của bài đang ẩn chỉ Admin xem được qua `/uploads`.
+
+> Không có `slug`, `summary`, ảnh bìa riêng hay cờ "nổi bật": trang chi tiết dùng `/cong-dong/:id`, đoạn trích cắt từ `body` ở frontend, trang chủ lấy 3 bài đăng gần nhất.
 
 ## 5. Quy tắc toàn vẹn ở tầng service
 
@@ -538,6 +552,6 @@ Chốt ngày 04/11/2026, dựa trên DBML N2-T1-01 của trưởng nhóm. Bảng
 | Sản phẩm có ảnh | 25–40 (bộ demo); có thêm script seed ≥ 200 để thử hiệu năng | N2-T6-01, N2-T5-06 |
 | Lô sản xuất, mỗi lô nhiều sản phẩm và có QR quét được | ≥ 2 | N2-T6-02 |
 | RFQ đủ các trạng thái; có phương án chia cho 3 xưởng; có đơn đang sản xuất và đơn đã giao | — | N1-T6-01, N3-T6-01 |
-| Tin cộng đồng thuộc 3 nhóm | 5–8 | N3-T6-02 |
+| Tin cộng đồng thuộc 3 nhóm (có bài kèm ảnh và một bài đang ẩn) | 7 | N3-T6-02 |
 
 Seed phải chạy lại được theo quy trình reset (`prisma migrate reset` sẽ chạy lại seed).

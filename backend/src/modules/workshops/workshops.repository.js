@@ -249,7 +249,7 @@ export function workshopRepository(db) {
         db.newsImage.findFirst({
           where: {
             OR: [{ imageUrl: url }, { thumbUrl: url }],
-            news: { published: true },
+            ...(user?.role === 'ADMIN' ? {} : { news: { published: true } }),
           },
           select: { id: true },
         }),

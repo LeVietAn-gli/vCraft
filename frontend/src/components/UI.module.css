@@ -21,6 +21,12 @@
   background: var(--color-paper);
   color: var(--color-lam);
 }
+/* Nút lọc đang chọn (aria-current) giữ màu đậm như khi hover. */
+.button[aria-current='page'] {
+  background: var(--color-lam-dark);
+  border-color: var(--color-lam-dark);
+  color: var(--color-paper);
+}
 .field {
   display: grid;
   gap: var(--space-1);

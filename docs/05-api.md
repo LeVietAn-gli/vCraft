@@ -361,15 +361,36 @@ Buyer gửi `workshopId` hoặc `q` sẽ nhận `400 VALIDATION_ERROR`. Nhiệm 
 
 ## 8. Tin cộng đồng (N3)
 
+`type` ∈ `MATERIAL_PRICE` (giá nguyên vật liệu), `POWER_OUTAGE` (lịch cúp điện), `SUPPORT_POLICY` (chính sách hỗ trợ). Giá trị khác → 400.
+
 | Method | Path | Quyền | Mô tả |
 |--------|------|-------|-------|
-| GET | `/api/news?category=&featured=&page=` | Public | Chỉ bài `PUBLISHED`; `category` ∈ `MATERIAL_PRICE`, `POWER_OUTAGE`, `SUPPORT_POLICY` |
-| GET | `/api/news/:slug` | Public | |
-| GET | `/api/admin/news?status=&category=&page=` | AD | Gồm cả bài nháp |
-| POST | `/api/admin/news` | AD | Tạo bài (mặc định `DRAFT`) |
-| PATCH | `/api/admin/news/:id` | AD | Sửa; `status: "PUBLISHED"` để đăng (server đặt `publishedAt`) |
-| DELETE | `/api/admin/news/:id` | AD | |
-| POST | `/api/admin/news/:id/cover` | AD | Upload ảnh bìa (tùy chọn) |
+| GET | `/api/public/news?type=&page=&pageSize=` | Public | Chỉ bài đã đăng, mới đăng trước. Mỗi bài chỉ kèm **1 ảnh đại diện** |
+| GET | `/api/public/news/:id` | Public | Chi tiết kèm cả album. Bài đang ẩn hoặc không tồn tại → 404 `NEWS_NOT_FOUND` (kể cả khi Admin gọi) |
+| GET | `/api/public/home` | Public | Trường `news` gồm 3 bài đăng gần nhất |
+| GET | `/api/admin/news?status=&type=&page=&pageSize=` | AD | Gồm cả bài ẩn; `status` ∈ `PUBLISHED`, `HIDDEN`. Không trả `body`, kèm 1 ảnh và tên tác giả; sửa gần nhất trước |
+| GET | `/api/admin/news/:id` | AD | Chi tiết, kèm album và `maxUploadMb` |
+| POST | `/api/admin/news` | AD | Body `{ type, title, body }`. Bài mới luôn **ẩn** → 201 |
+| PATCH | `/api/admin/news/:id` | AD | Sửa một phần `{ type?, title?, body? }`; body rỗng hoặc có trường lạ (ví dụ `published`) → 400 |
+| POST | `/api/admin/news/:id/publish` | AD | Đăng: server đặt `publishedAt = now`. Gọi lại khi đã đăng thì giữ nguyên ngày |
+| POST | `/api/admin/news/:id/hide` | AD | Ẩn: `publishedAt = null`. Ảnh của bài cũng không xem được công khai nữa |
+| DELETE | `/api/admin/news/:id` | AD | Xóa bài và album, dọn file trên đĩa → 204 |
+| POST | `/api/admin/news/:id/images` | AD | Upload ảnh tùy chọn theo quy ước mục 10. Tối đa **10 ảnh mỗi bài**, vượt → 409 `ALBUM_FULL` |
+| DELETE | `/api/admin/news/:id/images/:imageId` | AD | Xóa một ảnh của đúng bài đó → 204 |
+
+```jsonc
+// POST /api/admin/news
+{ "type": "POWER_OUTAGE", "title": "Lịch cúp điện thôn 3 sáng thứ Bảy", "body": "Từ 7h00 đến 11h30…" }
+// 201 → { "data": { "id": "…", "type": "POWER_OUTAGE", "title": "…", "body": "…",
+//          "published": false, "publishedAt": null, "createdAt": "…", "updatedAt": "…",
+//          "author": { "fullName": "Ban quản lý demo" }, "images": [] } }
+
+// GET /api/public/news/:id → 200
+{ "data": { "id": "…", "type": "SUPPORT_POLICY", "title": "…", "body": "…",
+  "createdAt": "…", "publishedAt": "2026-12-04T09:00:00.000Z",
+  "images": [ { "id": "…", "imageUrl": "/uploads/….webp", "thumbUrl": "/uploads/…_thumb.webp",
+                "altText": "…", "sortOrder": 0 } ] } }
+```
 
 ## 9. Quản trị (N3)
 
