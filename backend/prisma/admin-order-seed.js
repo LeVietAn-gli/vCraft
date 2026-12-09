@@ -11,6 +11,7 @@ const orders = [
     code: 'RFQ-DEMO-07',
     buyer: 2,
     title: 'Bộ ấm chén quà Tết cho doanh nghiệp',
+    description: 'Chia đơn quà Tết thành hai lô, từng xưởng xác nhận tiến độ đóng hộp riêng.',
     status: 'IN_PRODUCTION',
     createdAt: -20,
     tasks: [
@@ -22,7 +23,8 @@ const orders = [
   {
     code: 'RFQ-DEMO-08',
     buyer: 3,
-    title: 'Lọ hoa men ngọc cho khách sạn',
+    title: 'Lọ hoa trang trí sảnh lưu trú',
+    description: 'Giao hai nhóm lọ phủ men ngọc và men rạn, đóng gói từng chiếc.',
     status: 'DELIVERED',
     createdAt: -40,
     tasks: [
@@ -34,7 +36,8 @@ const orders = [
   {
     code: 'RFQ-DEMO-09',
     buyer: 1,
-    title: 'Đĩa trang trí cho quán cà phê',
+    title: 'Đồ gốm trưng bày cho quán cà phê',
+    description: 'Đặt một bộ sưu tập nhỏ cho kệ trưng bày, duyệt mẫu trước khi sản xuất.',
     status: 'IN_PRODUCTION',
     createdAt: -1,
     tasks: [{ slug: 'goc-gom', quantity: 50, price: 38000, due: 20, done: 0 }],
@@ -83,7 +86,7 @@ export async function seedAdminOrders(db) {
           buyerId: buyer.id,
           categoryId: category.id,
           title: spec.title,
-          description: 'Đơn mẫu để theo dõi đơn toàn làng.',
+          description: spec.description,
           quantity,
           unit: 'chiếc',
           bidDeadline: at(spec.createdAt - 2),

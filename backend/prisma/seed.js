@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises'
+import { access, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readConfig } from '../src/config/env.js'
@@ -7,20 +7,19 @@ import { connectDatabase } from '../src/modules/workshops/workshops.repository.j
 import { batches, categories, studios } from './artisan-demo-data.js'
 import { seedBuyers } from './buyer-seed.js'
 import { seedAdminOrders } from './admin-order-seed.js'
-import { seedNews } from './news-seed.js'
+import { newsPhotos, seedNews } from './news-seed.js'
 
 const config = readConfig()
 if (config.NODE_ENV === 'production') throw new Error('Seed chỉ dành cho database demo.')
 const db = connectDatabase(config.DATABASE_URL)
 const directory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
 const media = createMedia(directory, config.MAX_UPLOAD_MB)
-const photos = ['ve-men-lam', 'gom-men-lam', 'tho-gom']
+function imagePath(name) {
+  return fileURLToPath(new URL('../../frontend/public/images/' + name + '.webp', import.meta.url))
+}
 
 function image(name, persist) {
-  const path = fileURLToPath(
-    new URL('../../frontend/public/images/' + name + '.webp', import.meta.url),
-  )
-  return media.upload([{ path }], {}, ([files]) => persist(files))
+  return media.upload([{ path: imagePath(name) }], {}, ([files]) => persist(files))
 }
 
 async function user(account, fullName, role) {
@@ -41,13 +40,17 @@ async function seedBatch(spec, workshopId, ownerId, products) {
     create: {
       batchCode: spec.code,
       name: spec.name,
+      description: spec.description,
       workshopId,
       status: 'COMPLETED',
       isPublic: true,
       startedAt: new Date(spec.start),
       completedAt: new Date(spec.end),
       products: {
-        create: products.map((productId, index) => ({ productId, quantity: index ? 4 : 10 })),
+        create: spec.productIndexes.map((index, offset) => ({
+          productId: products[index],
+          quantity: offset ? 8 : 12,
+        })),
       },
     },
   })
@@ -94,7 +97,7 @@ function reviewState(spec, adminId) {
   }
 }
 
-async function seedStudio(spec, categoryIds, adminId) {
+async function seedStudio(spec, studioIndex, categoryIds, adminId) {
   const owner = await user(spec.account, 'Nghệ nhân xưởng ' + spec.name, 'ARTISAN')
   const [latitude, longitude] = spec.position
   const review = reviewState(spec, adminId)
@@ -106,9 +109,9 @@ async function seedStudio(spec, categoryIds, adminId) {
       slug: spec.slug,
       name: 'Xưởng gốm ' + spec.name,
       ...review,
-      address: 'Bát Tràng, Hà Nội (vị trí minh họa)',
-      description: 'Hồ sơ mẫu giới thiệu sản phẩm và công đoạn làm gốm.',
-      history: 'Gia đình truyền nghề vuốt dáng, trang trí men và nung gốm qua các thế hệ.',
+      address: 'Bát Tràng, Hà Nội (tọa độ minh họa)',
+      description: spec.description,
+      history: spec.history,
       latitude,
       longitude,
       isOpenForVisit: spec.visits,
@@ -120,28 +123,9 @@ async function seedStudio(spec, categoryIds, adminId) {
   if (workshop.slug !== spec.slug)
     throw new Error('Tài khoản demo gắn với xưởng khác: ' + spec.account)
   if (!(await db.workshopImage.count({ where: { workshopId: workshop.id } }))) {
-    await image('tho-gom', (files) =>
+    await image(spec.photo, (files) =>
       db.workshopImage.create({
-        data: { ...files, workshopId: workshop.id, altText: 'Ảnh minh họa người thợ vuốt gốm' },
-      }),
-    )
-  }
-  if (
-    spec.certificate &&
-    !(await db.workshopCertificate.count({ where: { workshopId: workshop.id } }))
-  ) {
-    const { photo, issuedAt, ...certificate } = spec.certificate
-    const path = fileURLToPath(
-      new URL('../../frontend/public/images/' + photo + '.webp', import.meta.url),
-    )
-    await media.upload([{ path }], { certificate: true }, ([{ imageUrl }]) =>
-      db.workshopCertificate.create({
-        data: {
-          ...certificate,
-          issuedAt: new Date(issuedAt),
-          fileUrl: imageUrl,
-          workshopId: workshop.id,
-        },
+        data: { ...files, workshopId: workshop.id, altText: spec.photoAlt },
       }),
     )
   }
@@ -152,46 +136,63 @@ async function seedStudio(spec, categoryIds, adminId) {
   })
   const linked = new Set(links.map(({ categoryId }) => categoryId))
   const products = []
-  for (const [index, name] of spec.products.entries()) {
-    const legacy =
-      spec.slug === 'men-lam' ? ['bat-ve-men-lam', 'bo-chen-men-lam'][index] : undefined
-    const slug = legacy ?? spec.slug + '-mau-' + (index + 1)
-    const categoryId = categoryIds[spec.categories[legacy ? 0 : index % spec.categories.length]]
+  for (const [index, item] of spec.products.entries()) {
+    const { slug, name, category, price, description, specifications } = item
+    const categoryId = categoryIds[category]
     let product = await db.product.findUnique({ where: { slug } })
     if (!product) {
-      const assigned = linked.has(categoryId) ? categoryId : links[0]?.categoryId
-      if (!assigned) throw new Error('Xưởng demo cần ít nhất một danh mục: ' + spec.slug)
-      await image(photos[index % photos.length], async (files) => {
+      if (!linked.has(categoryId)) throw new Error('Xưởng chưa đăng ký danh mục của: ' + slug)
+      await image(slug, async (files) => {
         product = await db.product.create({
           data: {
             slug,
             name,
             workshopId: workshop.id,
-            categoryId: assigned,
-            price: legacy ? [120000, 420000][index] : 95000 + index * 35000,
+            categoryId,
+            price,
+            description,
+            specifications,
             status: 'VISIBLE',
-            images: { create: { ...files, altText: 'Ảnh gốm minh họa', isPrimary: true } },
+            // Xen kẽ xưởng trong danh mục khi sắp theo mới nhất.
+            createdAt: new Date(
+              Date.UTC(2026, 11, 1) - (index * studios.length + studioIndex) * 60000,
+            ),
+            images: { create: { ...files, altText: name, isPrimary: true } },
           },
         })
       })
     }
-    if (product.workshopId !== workshop.id)
-      throw new Error('Slug sản phẩm demo đã được dùng: ' + slug)
+    if (product.workshopId !== workshop.id) throw new Error('Slug sản phẩm đã được dùng: ' + slug)
     if (!(await db.productImage.count({ where: { productId: product.id } }))) {
-      await image(photos[index % photos.length], (files) =>
+      await image(slug, (files) =>
         db.productImage.create({
-          data: { ...files, productId: product.id, altText: 'Ảnh gốm minh họa', isPrimary: true },
+          data: { ...files, productId: product.id, altText: name, isPrimary: true },
         }),
       )
     }
     products.push(product.id)
   }
-  if (spec.slug === 'men-lam') {
-    for (const batch of batches) await seedBatch(batch, workshop.id, owner.id, products.slice(0, 2))
-  }
+  for (const batch of batches.filter(({ workshop: slug }) => slug === spec.slug))
+    await seedBatch(batch, workshop.id, owner.id, products)
 }
 
 try {
+  const oldCatalog = await db.product.findFirst({
+    where: {
+      slug: { in: ['bat-ve-men-lam', 'bo-chen-men-lam'] },
+      workshop: { slug: 'men-lam', owner: { email: 'xuong1@vcraft.local' } },
+    },
+    select: { id: true },
+  })
+  if (oldCatalog) throw new Error('Database còn bộ seed cũ. Xem docs/THAY_DU_LIEU_VCRAFT.md.')
+
+  const photos = [
+    ...studios.flatMap(({ photo, products }) => [photo, ...products.map(({ slug }) => slug)]),
+    ...batches.flatMap(({ milestones }) => milestones.map(([, , , photo]) => photo)),
+    ...newsPhotos,
+  ]
+  if (new Set(photos).size !== photos.length) throw new Error('Bộ seed có ảnh bị dùng lại.')
+  await Promise.all(photos.map((photo) => access(imagePath(photo))))
   await mkdir(directory, { recursive: true })
   const admin = await user('admin', 'Ban quản lý demo', 'ADMIN')
   await user('buyer1', 'Người mua demo', 'BUYER')
@@ -200,12 +201,20 @@ try {
     const row = await db.category.upsert({ where: { slug }, update: {}, create: { slug, name } })
     categoryIds.push(row.id)
   }
-  for (const studio of studios) await seedStudio(studio, categoryIds, admin.id)
+  for (const [index, studio] of studios.entries())
+    await seedStudio(studio, index, categoryIds, admin.id)
   await seedBuyers(db, config.VCRAFT_DEMO_PASSWORD)
   await seedAdminOrders(db)
   const news = await seedNews(db, image, admin.id)
   console.info(
-    'Đã nạp ' + studios.length + ' hồ sơ xưởng, 30 sản phẩm, ba lô, đơn mẫu, ' + news,
+    'Đã nạp hoặc kiểm tra ' +
+      studios.length +
+      ' hồ sơ xưởng, ' +
+      studios.reduce((sum, studio) => sum + studio.products.length, 0) +
+      ' sản phẩm, ' +
+      batches.length +
+      ' lô công khai, đơn và lô nội bộ, ' +
+      news,
     'tin cộng đồng và tài khoản demo.',
     'Trạng thái duyệt của các xưởng mẫu đã được đặt lại.',
   )
