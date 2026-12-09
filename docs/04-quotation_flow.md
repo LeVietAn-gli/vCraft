@@ -370,7 +370,7 @@ Giao diện phải hiển thị tiến độ **từng xưởng** và **toàn đ�
 | GET | `/api/invitations/:id` | Artisan | `INVITED → VIEWED` |
 | PUT | `/api/rfqs/:id/bids/mine` | Artisan | Tạo/sửa bid, R4 |
 | GET | `/api/rfqs/:id/bids` | Buyer chủ RFQ, Admin | Bảng so sánh |
-| GET | `/api/admin/rfqs?status=&page=` | Admin | Danh sách điều phối |
+| GET | `/api/admin/rfqs?status=&page=` | Admin | Danh sách điều phối; `status=ACTIVE` gộp `SENT` và `BIDDING` |
 | GET | `/api/admin/rfqs/:id` | Admin | Báo giá, lời mời, phương án gần nhất |
 | PUT | `/api/admin/rfqs/:id/plan` | Admin | P1, P2 |
 | POST | `/api/admin/rfqs/:id/offer` | Admin | P3 |

@@ -247,7 +247,7 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
 | GET | `/api/invitations/:id` | A Chủ | N3 |
 | PUT | `/api/rfqs/:id/bids/mine` | A có lời mời | N3 |
 | GET | `/api/rfqs/:id/bids` | B Chủ, AD | N3 |
-| GET | `/api/admin/rfqs?status=&page=` | AD | N1 + N3 |
+| GET | `/api/admin/rfqs?status=&page=` *(`status=ACTIVE` = `SENT` + `BIDDING`)* | AD | N1 + N3 |
 | GET | `/api/admin/rfqs/:id` | AD | N1 + N3 |
 | PUT | `/api/admin/rfqs/:id/plan` | AD | N1 + N3 |
 | POST | `/api/admin/rfqs/:id/offer` | AD | N1 + N3 |
@@ -396,12 +396,23 @@ Buyer gửi `workshopId` hoặc `q` sẽ nhận `400 VALIDATION_ERROR`. Nhiệm 
 
 | Method | Path | Quyền | Mô tả |
 |--------|------|-------|-------|
-| GET | `/api/admin/dashboard` | AD | `{ pendingWorkshops, activeRfqs, ordersInProduction }` |
+| GET | `/api/admin/dashboard` | AD | Số liệu tổng quan (ADM-07), xem ví dụ bên dưới |
 | GET | `/api/admin/workshops?status=PENDING&page=` | AD | Hồ sơ chờ duyệt, kèm chứng nhận |
 | GET | `/api/admin/workshops/:id` | AD | Chi tiết hồ sơ |
 | POST | `/api/admin/workshops/:id/approve` | AD | `PENDING → APPROVED`; ghi `reviewedById`, `reviewedAt` |
 | POST | `/api/admin/workshops/:id/reject` | AD | Body `{ "reason": "…" }` (bắt buộc) |
 | POST | `/api/admin/rfqs/:id/invitations` | AD | Mời thêm xưởng thủ công *(C)*: `{ "workshopIds": [...] }` |
+
+```jsonc
+// GET /api/admin/dashboard → 200 (Cache-Control: private, no-store)
+{ "data": { "pendingWorkshops": 2, "activeRfqs": 3, "ordersInProduction": 3 } }
+```
+
+| Chỉ số | Cách đếm | Danh sách khớp số |
+|--------|----------|-------------------|
+| `pendingWorkshops` | `Workshop.status = PENDING` | `GET /api/admin/workshops?status=PENDING` |
+| `activeRfqs` | `Rfq.status` thuộc `SENT`, `BIDDING`: chờ xưởng báo giá hoặc chờ lập/gửi phương án. Từ `ACCEPTED` trở đi đã có đơn | `GET /api/admin/rfqs?status=ACTIVE` |
+| `ordersInProduction` | `Order.status = IN_PRODUCTION`. Đơn `READY` đã xong sản xuất, chỉ chờ Buyer xác nhận nên không tính | `GET /api/orders?status=IN_PRODUCTION` |
 
 ## 10. Upload ảnh (N2, dùng chung)
 
