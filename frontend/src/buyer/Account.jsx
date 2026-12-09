@@ -3,6 +3,7 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Field, Resource } from '../components/UI.jsx'
+import { adminPath } from '../pages/AdminArea.jsx'
 
 const Account = createContext(null)
 export const useAccount = () => useContext(Account)
@@ -16,6 +17,24 @@ export function AccountProvider({ children }) {
     return () => window.removeEventListener('vcraft-session-expired', expired)
   }, [reload])
   return <Account.Provider value={{ user: state.data, state, reload }}>{children}</Account.Provider>
+}
+
+export function BuyerDashboard() {
+  const { user } = useAccount()
+  return (
+    <section className="stack">
+      <h1>Người mua</h1>
+      <p>
+        {user.fullName} · {user.email}
+      </p>
+      <div className="actions">
+        <Button to="/buyer/rfqs">Yêu cầu báo giá</Button>
+        <Button variant="secondary" to="/buyer/orders">
+          Đơn mua buôn
+        </Button>
+      </div>
+    </section>
+  )
 }
 
 export function BuyerArea() {
@@ -91,11 +110,11 @@ export function AccountMenu() {
           <Link to="/nghe-nhan/nhiem-vu">Nhiệm vụ</Link>
         </>
       )}
-      {user?.role === 'ADMIN' && <Link to="/admin/don-hang">Đơn toàn làng</Link>}
+      {user?.role === 'ADMIN' && <Link to={adminPath}>Khu vực quản trị</Link>}
       {user?.role === 'BUYER' && (
         <>
-          <Link to="/buyer/rfq">Yêu cầu báo giá</Link>
-          <Link to="/buyer/don-hang">Đơn hàng</Link>
+          <Link to="/buyer/rfqs">Yêu cầu báo giá</Link>
+          <Link to="/buyer/orders">Đơn hàng</Link>
         </>
       )}
       {user ? (
@@ -116,24 +135,43 @@ export function AccountMenu() {
 
 export function AccountForm({ register = false, demo = false }) {
   const [error, setError] = useState('')
+  const [fields, setFields] = useState({})
   const [busy, setBusy] = useState(false)
   const { reload } = useAccount()
   const navigate = useNavigate()
-  const { search } = useLocation()
+  const { search, state } = useLocation()
+  const [registeredEmail, setRegisteredEmail] = useState('')
+  const [registrationRole, setRegistrationRole] = useState('BUYER')
   const next = new URLSearchParams(search).get('next')
-  const destinations = {
-    BUYER: next?.startsWith('/buyer/') ? next : '/buyer/rfq',
-    ARTISAN: next?.startsWith('/nghe-nhan/') ? next : '/nghe-nhan',
-    ADMIN: next?.startsWith('/admin/') ? next : '/admin/don-hang',
+  const destinations = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: adminPath }
+  if (next?.startsWith('/')) {
+    try {
+      const url = new URL(next, window.location.origin)
+      if (url.origin === window.location.origin) {
+        const roots = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: adminPath }
+        for (const [role, root] of Object.entries(roots)) {
+          if (url.pathname === root || url.pathname.startsWith(root + '/'))
+            destinations[role] = url.pathname + url.search + url.hash
+        }
+      }
+    } catch {
+      // Keep the default landing page for each role.
+    }
   }
   async function submit(event) {
     event.preventDefault()
-    const body = Object.fromEntries(new FormData(event.currentTarget))
+    const form = event.currentTarget
+    const body = Object.fromEntries(new FormData(form))
+    if (!body.phone) delete body.phone
+    setFields({})
     setBusy(true)
     setError('')
     try {
-      if (register)
-        await apiFetch('/auth/register', { method: 'POST', body: { ...body, role: 'BUYER' } })
+      if (register) {
+        await apiFetch('/auth/register', { method: 'POST', body })
+        setRegisteredEmail(body.email)
+        return
+      }
       const { data } = await apiFetch(demo ? '/demo/session' : '/auth/login', {
         method: 'POST',
         body: { email: body.email, password: body.password },
@@ -141,25 +179,74 @@ export function AccountForm({ register = false, demo = false }) {
       reload()
       navigate(destinations[data.role] ?? '/', { replace: true })
     } catch (e) {
-      setError(e.message)
+      const messages = Object.fromEntries(
+        (e.details ?? []).map(({ field, message }) => [field, message]),
+      )
+      if (e.code === 'EMAIL_TAKEN') messages.email = e.message
+      setFields(messages)
+      const first = Array.from(form.elements).find((input) => messages[input.name])
+      first?.focus()
+      setError(first ? 'Kiểm tra lại trường được đánh dấu.' : e.message)
     } finally {
       setBusy(false)
     }
   }
+  if (register && registeredEmail) {
+    return (
+      <section className="container section stack">
+        <h1>Đăng ký thành công</h1>
+        <p role="status">
+          {registrationRole === 'ARTISAN'
+            ? 'Hồ sơ xưởng đang chờ Admin duyệt. Bạn có thể đăng nhập để bổ sung hồ sơ.'
+            : 'Tài khoản Người mua đã sẵn sàng.'}
+        </p>
+        <Link
+          to={
+            '/dang-nhap' + (registrationRole === 'ARTISAN' ? '?next=%2Fnghe-nhan%2Fho-so' : search)
+          }
+          state={{ registeredEmail }}
+        >
+          Đăng nhập
+        </Link>
+      </section>
+    )
+  }
   return (
     <div className="container narrow section stack">
-      <h1>
-        {register ? 'Tạo tài khoản người mua' : demo ? 'Đăng nhập tài khoản mẫu' : 'Đăng nhập'}
-      </h1>
+      <h1>{register ? 'Tạo tài khoản' : demo ? 'Đăng nhập tài khoản mẫu' : 'Đăng nhập'}</h1>
+      {!register && state?.registeredEmail && (
+        <p role="status">Tài khoản đã được tạo. Vui lòng đăng nhập để tiếp tục.</p>
+      )}
       <form onSubmit={submit} className="panel stack">
         {register && (
           <>
-            <Field label="Họ và tên">
+            <Field label="Loại tài khoản" error={fields.role}>
               {(props) => (
-                <input {...props} name="fullName" autoComplete="name" maxLength={150} required />
+                <select
+                  {...props}
+                  name="role"
+                  value={registrationRole}
+                  onChange={(event) => setRegistrationRole(event.target.value)}
+                  disabled={busy}
+                >
+                  <option value="BUYER">Người mua</option>
+                  <option value="ARTISAN">Nghệ nhân</option>
+                </select>
               )}
             </Field>
-            <Field label="Số điện thoại">
+            <Field label="Họ và tên" error={fields.fullName}>
+              {(props) => (
+                <input
+                  {...props}
+                  name="fullName"
+                  autoComplete="name"
+                  minLength={2}
+                  maxLength={120}
+                  required
+                />
+              )}
+            </Field>
+            <Field label="Số điện thoại" error={fields.phone}>
               {(props) => (
                 <input
                   {...props}
@@ -168,24 +255,40 @@ export function AccountForm({ register = false, demo = false }) {
                   autoComplete="tel"
                   minLength={8}
                   maxLength={20}
-                  required
                 />
               )}
             </Field>
+            {registrationRole === 'ARTISAN' && (
+              <>
+                <Field label="Tên xưởng" error={fields.workshopName}>
+                  {(props) => <input {...props} name="workshopName" maxLength={255} required />}
+                </Field>
+                <Field label="Địa chỉ xưởng" error={fields.workshopAddress}>
+                  {(props) => <input {...props} name="workshopAddress" maxLength={300} required />}
+                </Field>
+              </>
+            )}
           </>
         )}
-        <Field label="Email">
+        <Field label="Email" error={fields.email}>
           {(props) => (
-            <input {...props} name="email" type="email" autoComplete="username" required />
+            <input
+              {...props}
+              name="email"
+              type="email"
+              autoComplete="username"
+              defaultValue={state?.registeredEmail ?? ''}
+              required
+            />
           )}
         </Field>
-        <Field label="Mật khẩu">
+        <Field label="Mật khẩu" error={fields.password}>
           {(props) => (
             <input
               {...props}
               name="password"
               type="password"
-              minLength={register ? 8 : 1}
+              minLength={register ? 12 : 1}
               autoComplete={register ? 'new-password' : 'current-password'}
               required
             />
@@ -204,7 +307,7 @@ export function AccountForm({ register = false, demo = false }) {
       </form>
       <div className="actions">
         {(register || demo) && <Link to={'/dang-nhap' + search}>Đăng nhập</Link>}
-        {!register && <Link to={'/dang-ky' + search}>Tạo tài khoản người mua</Link>}
+        {!register && <Link to={'/dang-ky' + search}>Tạo tài khoản</Link>}
         {!demo && import.meta.env.DEV && (
           <Link to={'/dang-nhap/demo' + search}>Tài khoản demo của nhóm</Link>
         )}

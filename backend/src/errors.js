@@ -1,10 +1,11 @@
 import { ZodError } from 'zod'
 
 export class AppError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, details) {
     super(message)
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 
@@ -34,7 +35,8 @@ export function errorHandler(error, req, res, next) {
     console.error({ path: req.path, code: error.code ?? error.name })
     error = new AppError(500, 'INTERNAL_ERROR', 'Máy chủ gặp lỗi. Hãy thử lại.')
   }
-  res.status(error.status).json({ error: { code: error.code, message: error.message } })
+  const { code, message, details } = error
+  res.status(error.status).json({ error: { code, message, ...(details && { details }) } })
 }
 
 export function validate(schema, source = 'body') {

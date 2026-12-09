@@ -7,15 +7,38 @@ import './styles/tokens.css'
 import './styles/global.css'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { ArtisanIntake } from './pages/RfqWorkflow.jsx'
+import { CommunityNews, CommunityPost, communityPath } from './pages/CommunityNews.jsx'
+import { AdminRfqDetail } from './pages/AdminAllocation.jsx'
+import { AdminRfqList } from './pages/AdminRfqs.jsx'
+import { AdminOrderDetail, AdminOrderList } from './pages/AdminOrders.jsx'
 import Home from './pages/Home.jsx'
 import WorkshopEditor from './pages/WorkshopEditor.jsx'
-import { AccountForm, AccountMenu, AccountProvider, BuyerArea, RoleArea } from './buyer/Account.jsx'
+import {
+  AccountForm,
+  AccountMenu,
+  AccountProvider,
+  BuyerArea,
+  BuyerDashboard,
+  RoleArea,
+} from './buyer/Account.jsx'
 import { BuyerList } from './buyer/BuyerLists.jsx'
 import { RfqDetail, OrderDetail } from './buyer/BuyerDetails.jsx'
 import './buyer/Buyer.css'
 import { ArtisanHome, artisanPath, invitationPath, taskPath } from './pages/ArtisanArea.jsx'
 import { ArtisanInvitationDetail, ArtisanInvitationList } from './pages/ArtisanInvitations.jsx'
 import { ArtisanTaskDetail, ArtisanTaskList } from './pages/ArtisanTasks.jsx'
+import {
+  AdminHome,
+  AdminLayout,
+  adminNewsPath,
+  adminOrderPath,
+  adminPath,
+  adminRfqPath,
+  adminWorkshopPath,
+} from './pages/AdminArea.jsx'
+import { AdminWorkshopDetail, AdminWorkshopList } from './pages/AdminWorkshops.jsx'
+import { AdminNewsEditor, AdminNewsList } from './pages/AdminNews.jsx'
 import { Village } from './pages/Village.jsx'
 import { Trace, Workshop } from './pages/PublicPages.jsx'
 import { Catalog, ProductDetail } from './pages/ProductPublic.jsx'
@@ -41,6 +64,7 @@ createRoot(document.getElementById('root')).render(
           <div className="actions">
             <Link to="/kham-pha">Khám phá</Link>
             <Link to="/lang-nghe">Làng nghề</Link>
+            <Link to="/cong-dong">Cộng đồng</Link>
             <AccountMenu />
           </div>
         </nav>
@@ -48,6 +72,8 @@ createRoot(document.getElementById('root')).render(
       <main id="content" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path={communityPath} element={<CommunityNews />} />
+          <Route path={communityPath + '/:id'} element={<CommunityPost />} />
           <Route path="/kham-pha" element={<Catalog />} />
           <Route path="/san-pham/:slug" element={<ProductDetail />} />
           <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />
@@ -61,17 +87,36 @@ createRoot(document.getElementById('root')).render(
           <Route path="/nghe-nhan/anh-nhat-ky/:id" element={<MilestoneAlbum />} />
           <Route element={<RoleArea role="ARTISAN" title="Khu vực nghệ nhân" />}>
             <Route path={artisanPath} element={<ArtisanHome />} />
+            <Route path={artisanPath + '/nhan-rfq'} element={<ArtisanIntake />} />
             <Route path={invitationPath} element={<ArtisanInvitationList />} />
             <Route path={invitationPath + '/:id'} element={<ArtisanInvitationDetail />} />
             <Route path={taskPath} element={<ArtisanTaskList />} />
             <Route path={taskPath + '/:id'} element={<ArtisanTaskDetail />} />
           </Route>
-          <Route path="/admin/don-hang" element={<RoleArea role="ADMIN" title="Đơn toàn làng" />}>
-            <Route index element={<BuyerList orders admin />} />
-            <Route path=":id" element={<OrderDetail admin />} />
+          <Route path={adminPath} element={<RoleArea role="ADMIN" title="Khu vực quản trị" />}>
+            <Route element={<AdminLayout />}>
+              <Route index element={<AdminHome />} />
+              <Route path={adminWorkshopPath} element={<AdminWorkshopList />} />
+              <Route path={adminWorkshopPath + '/:id'} element={<AdminWorkshopDetail />} />
+              <Route path={adminRfqPath} element={<AdminRfqList />} />
+              <Route path={adminRfqPath + '/:id'} element={<AdminRfqDetail />} />
+              <Route path={adminOrderPath} element={<AdminOrderList />} />
+              <Route path={adminOrderPath + '/:id'} element={<AdminOrderDetail />} />
+              <Route path={adminNewsPath} element={<AdminNewsList />} />
+              <Route path={adminNewsPath + '/tao'} element={<AdminNewsEditor />} />
+              <Route path={adminNewsPath + '/:id'} element={<AdminNewsEditor />} />
+            </Route>
           </Route>
           <Route path="/buyer" element={<BuyerArea />}>
-            <Route index element={<BuyerList />} />
+            <Route index element={<BuyerDashboard />} />
+            <Route path="moi" element={<RfqHandoff />} />
+            <Route path="rfqs" element={<BuyerList />} />
+            <Route path="rfqs/:id" element={<RfqDetail />} />
+            <Route path="rfqs/:id/sua" element={<RfqHandoff />} />
+            <Route path="nhap" element={<BuyerList />} />
+            <Route path="nhap/:id" element={<RfqDetail />} />
+            <Route path="orders" element={<BuyerList orders />} />
+            <Route path="orders/:id" element={<OrderDetail />} />
             <Route path="rfq" element={<BuyerList />} />
             <Route path="rfq/tao" element={<RfqHandoff />} />
             <Route path="rfq/:id" element={<RfqDetail />} />

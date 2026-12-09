@@ -13,7 +13,7 @@ export function demoDataRoutes({ repository, origin, requireArtisan }) {
     size: z.coerce.number().int().min(128).max(1024).default(320),
   })
   const missingBatch = () => new AppError(404, 'BATCH_NOT_FOUND', 'Không tìm thấy lô công khai.')
-  router.get('/trace/:batchCode', async (req, res) => {
+  router.get(['/trace/:batchCode', '/public/batches/:batchCode'], async (req, res) => {
     const parsed = code.safeParse(req.params.batchCode)
     if (!parsed.success) throw missingBatch()
     const batchCode = parsed.data
@@ -22,7 +22,13 @@ export function demoDataRoutes({ repository, origin, requireArtisan }) {
       (await repository.trace(batchCode)) ??
       (batchCode !== uppercase ? await repository.trace(uppercase) : null)
     if (!value) throw missingBatch()
-    res.set('Cache-Control', 'no-store').json({ data: value })
+    const data = req.path.startsWith('/public/batches/')
+      ? {
+          ...value,
+          products: value.products.map(({ quantity, ...product }) => ({ quantity, product })),
+        }
+      : value
+    res.set('Cache-Control', 'no-store').json({ data })
   })
   router.get(
     '/me/batches/:id/qr',

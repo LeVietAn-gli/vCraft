@@ -1,5 +1,5 @@
 import { phone } from './phone.js'
-import { timingSafeEqual } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import session from 'express-session'
 import connectPgSimple from 'connect-pg-simple'
@@ -9,16 +9,30 @@ import { AppError, validate } from '../../errors.js'
 
 const email = z.string().trim().toLowerCase().max(255).pipe(z.email())
 const credentials = z.strictObject({ email, password: z.string().min(1).max(128) })
-const registration = credentials.extend({
-  password: z
-    .string()
-    .min(8)
-    .max(72)
-    .refine((value) => Buffer.byteLength(value) <= 72, 'Mật khẩu tối đa 72 byte.'),
-  fullName: z.string().trim().min(1).max(150),
-  phone,
-  role: z.literal('BUYER').default('BUYER'),
-})
+const registration = credentials
+  .extend({
+    password: z
+      .string()
+      .min(12)
+      .max(72)
+      .refine((value) => Buffer.byteLength(value) <= 72, 'Mật khẩu tối đa 72 byte.'),
+    fullName: z.string().trim().min(2).max(120),
+    phone: phone.optional(),
+    role: z.enum(['BUYER', 'ARTISAN']).default('BUYER'),
+    workshopName: z.string().trim().min(1).max(255).optional(),
+    workshopAddress: z.string().trim().min(1).max(300).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.role !== 'ARTISAN') return
+    if (!value.workshopName)
+      context.addIssue({ code: 'custom', path: ['workshopName'], message: 'Nhập tên xưởng.' })
+    if (!value.workshopAddress)
+      context.addIssue({
+        code: 'custom',
+        path: ['workshopAddress'],
+        message: 'Nhập địa chỉ xưởng.',
+      })
+  })
 const profile = { id: true, email: true, fullName: true, phone: true, role: true }
 const loginRequired = () => new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập để tiếp tục.')
 const dummyHash = bcrypt.hashSync('vcraft-invalid-account', 10)
@@ -29,6 +43,14 @@ export function requireBuyer(req, res, next) {
   if (!req.user) throw loginRequired()
   if (req.user.role !== 'BUYER')
     throw new AppError(403, 'FORBIDDEN', 'Chức năng dành cho người mua.')
+  next()
+}
+
+export function requireAdmin(req, res, next) {
+  res.set('Cache-Control', 'private, no-store')
+  if (!req.user) throw loginRequired()
+  if (req.user.role !== 'ADMIN')
+    throw new AppError(403, 'FORBIDDEN', 'Chức năng dành cho Ban quản lý làng nghề.')
   next()
 }
 
@@ -67,12 +89,25 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
     res.json({ data: req.user })
   })
   app.post('/api/auth/register', validate(registration), async (req, res) => {
-    const { password, ...account } = req.validated.body
+    const { password, workshopName, workshopAddress, ...account } = req.validated.body
     if (account.email.endsWith('@vcraft.local'))
       throw new AppError(400, 'VALIDATION_ERROR', 'Tên miền này dành cho tài khoản demo.')
     try {
       const user = await db.user.create({
-        data: { ...account, passwordHash: await bcrypt.hash(password, 12) },
+        data: {
+          ...account,
+          passwordHash: await bcrypt.hash(password, 12),
+          ...(account.role === 'ARTISAN' && {
+            workshop: {
+              create: {
+                name: workshopName,
+                address: workshopAddress,
+                slug: 'xuong-' + randomUUID(),
+                status: 'PENDING',
+              },
+            },
+          }),
+        },
         select: profile,
       })
       res.status(201).json({ data: user })

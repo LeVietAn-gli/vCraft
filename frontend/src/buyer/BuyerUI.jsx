@@ -1,19 +1,29 @@
 import { Field } from '../components/UI.jsx'
-export const rfqPath = '/buyer/rfq'
-export const orderPath = '/buyer/don-hang'
-export const rfqStates = ['DRAFT', 'SENT', 'BIDDING', 'ACCEPTED', 'IN_PRODUCTION', 'DELIVERED']
+export const rfqPath = '/buyer/rfqs'
+export const orderPath = '/buyer/orders'
+export const rfqStates = [
+  'DRAFT',
+  'SENT',
+  'BIDDING',
+  'BUYER_ACCEPTED',
+  'IN_PRODUCTION',
+  'DELIVERED',
+]
 export const orderStates = ['IN_PRODUCTION', 'READY', 'DELIVERED']
 export const labels = {
   DRAFT: 'Bản nháp',
   SENT: 'Đã gửi',
   BIDDING: 'Đang báo giá',
+  BUYER_ACCEPTED: 'Đã chấp nhận',
   ACCEPTED: 'Đã chấp nhận',
   IN_PRODUCTION: 'Đang sản xuất',
   DELIVERED: 'Đã nhận hàng',
   READY: 'Chờ nhận hàng',
   ASSIGNED: 'Đã giao việc',
   IN_PROGRESS: 'Đang thực hiện',
-  COMPLETED: 'Đã bàn giao',
+  COMPLETED: 'Đã hoàn thành',
+  HANDED_OVER: 'Đã bàn giao',
+  OFFERED: 'Chờ bạn duyệt',
   PENDING_BUYER: 'Chờ bạn duyệt',
   REJECTED: 'Đã từ chối',
   INVITED: 'Đã mời',
