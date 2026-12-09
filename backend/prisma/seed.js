@@ -6,6 +6,8 @@ import { createMedia } from '../src/modules/media/media.service.js'
 import { connectDatabase } from '../src/modules/workshops/workshops.repository.js'
 import { batches, categories, studios } from './artisan-demo-data.js'
 import { seedBuyers } from './buyer-seed.js'
+import { seedAdminOrders } from './admin-order-seed.js'
+import { seedNews } from './news-seed.js'
 
 const config = readConfig()
 if (config.NODE_ENV === 'production') throw new Error('Seed chỉ dành cho database demo.')
@@ -200,8 +202,11 @@ try {
   }
   for (const studio of studios) await seedStudio(studio, categoryIds, admin.id)
   await seedBuyers(db, config.VCRAFT_DEMO_PASSWORD)
+  await seedAdminOrders(db)
+  const news = await seedNews(db, image, admin.id)
   console.info(
-    'Đã nạp ' + studios.length + ' hồ sơ xưởng, 30 sản phẩm, hai lô và tài khoản demo.',
+    'Đã nạp ' + studios.length + ' hồ sơ xưởng, 30 sản phẩm, ba lô, đơn mẫu, ' + news,
+    'tin cộng đồng và tài khoản demo.',
     'Trạng thái duyệt của các xưởng mẫu đã được đặt lại.',
   )
 } finally {

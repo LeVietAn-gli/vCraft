@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { AppError, validate } from '../../errors.js'
 import { workshopRepository } from '../workshops/workshops.repository.js'
 import { productRepository } from '../products/products.repository.js'
+import { newsTypes } from '../news/news.schema.js'
+import { byId } from '../workshops/workshops.schema.js'
 
 const slug = z
   .string()
@@ -24,7 +26,18 @@ const sorts = {
   'name-asc': 'name',
 }
 const bySlug = validate(z.object({ slug }), 'params')
-const newsTypes = z.enum(['MATERIAL_PRICE', 'POWER_OUTAGE', 'SUPPORT_POLICY'])
+const newsFields = {
+  id: true,
+  title: true,
+  body: true,
+  type: true,
+  createdAt: true,
+  publishedAt: true,
+  images: {
+    select: { id: true, imageUrl: true, thumbUrl: true, altText: true, sortOrder: true },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  },
+}
 
 export function buyerPublicRoutes(db) {
   const router = Router()
@@ -134,24 +147,9 @@ export function buyerPublicRoutes(db) {
             where,
             skip: (page - 1) * pageSize,
             take: pageSize,
-            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-            select: {
-              id: true,
-              title: true,
-              body: true,
-              type: true,
-              createdAt: true,
-              images: {
-                select: {
-                  id: true,
-                  imageUrl: true,
-                  thumbUrl: true,
-                  altText: true,
-                  sortOrder: true,
-                },
-                orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-              },
-            },
+            orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
+            // Thẻ tin chỉ cần ảnh đại diện; trang chi tiết mới tải cả album.
+            select: { ...newsFields, images: { ...newsFields.images, take: 1 } },
           }),
           db.news.count({ where }),
         ],
@@ -160,5 +158,13 @@ export function buyerPublicRoutes(db) {
       res.json({ data, meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } })
     },
   )
+  router.get('/public/news/:id', validate(byId, 'params'), async (req, res) => {
+    const data = await db.news.findFirst({
+      where: { id: req.validated.params.id, published: true },
+      select: newsFields,
+    })
+    if (!data) throw new AppError(404, 'NEWS_NOT_FOUND', 'Không tìm thấy bài viết.')
+    res.json({ data })
+  })
   return router
 }

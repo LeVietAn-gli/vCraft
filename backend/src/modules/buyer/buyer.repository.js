@@ -2,6 +2,36 @@ import { AppError } from '../../errors.js'
 
 const workshop = { select: { name: true, slug: true } }
 const orderSummary = { rfq: { select: { id: true, title: true, code: true, unit: true } } }
+const adminOrderSummary = {
+  ...orderSummary,
+  buyer: { select: { fullName: true } },
+  tasks: {
+    select: {
+      id: true,
+      quantity: true,
+      completedQuantity: true,
+      status: true,
+      dueDate: true,
+      handedOverAt: true,
+      workshop: { select: { id: true, name: true, slug: true } },
+    },
+    orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+  },
+}
+const contains = (value) => ({ contains: value, mode: 'insensitive' })
+function adminOrderScope({ q, workshopId }) {
+  return {
+    ...(workshopId && { tasks: { some: { workshopId } } }),
+    ...(q && {
+      OR: [
+        { code: contains(q) },
+        { rfq: { code: contains(q) } },
+        { rfq: { title: contains(q) } },
+        { buyer: { fullName: contains(q) } },
+      ],
+    }),
+  }
+}
 const rfqMissing = () => new AppError(404, 'RFQ_NOT_FOUND', 'Không tìm thấy yêu cầu báo giá.')
 const orderMissing = () => new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.')
 const newestPlan = {
@@ -11,6 +41,34 @@ const newestPlan = {
 }
 const latestPlan = { ...newestPlan, where: { status: { not: 'DRAFT' } } }
 const buyerContact = { select: { fullName: true, email: true, phone: true } }
+const taskBatch = {
+  select: { batchCode: true, isPublic: true, workshop: { select: { status: true } } },
+}
+const orderDetails = {
+  ...orderSummary,
+  tasks: {
+    include: { workshop, batch: taskBatch },
+    orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+  },
+}
+const adminOrderDetails = {
+  rfq: {
+    select: {
+      ...orderSummary.rfq.select,
+      quantity: true,
+      deliveryAddress: true,
+      dueAt: true,
+      requiredBy: true,
+      contactName: true,
+      contactPhone: true,
+    },
+  },
+  buyer: buyerContact,
+  tasks: {
+    ...orderDetails.tasks,
+    include: { workshop: adminOrderSummary.tasks.select.workshop, batch: taskBatch },
+  },
+}
 const sent = { NOT: { status: 'DRAFT' } }
 const bidList = { include: { workshop }, orderBy: [{ unitPrice: 'asc' }, { id: 'asc' }] }
 const withTotals = (bids) =>
@@ -57,25 +115,7 @@ export function buyerRepository(db) {
     })
     return { ...row, bids: withTotals(row.bids) }
   }
-  async function findOrder(where, details) {
-    const include = details
-      ? {
-          ...orderSummary,
-          tasks: {
-            include: {
-              workshop,
-              batch: {
-                select: {
-                  batchCode: true,
-                  isPublic: true,
-                  workshop: { select: { status: true } },
-                },
-              },
-            },
-            orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
-          },
-        }
-      : undefined
+  async function findOrder(where, include) {
     const order = await db.order.findFirst({ where, include })
     if (!order) throw orderMissing()
     return order
@@ -226,9 +266,10 @@ export function buyerRepository(db) {
       }),
     updateBids: (rfqId, ids, data) => db.bid.updateMany({ where: { rfqId, id: ids }, data }),
     listOrders: (buyerId, query) => pageOf(db.order, { buyerId }, query, orderSummary),
-    ownedOrder: (buyerId, id, details = false) => findOrder({ id, buyerId }, details),
-    listAdminOrders: (query) => pageOf(db.order, {}, query, orderSummary),
-    adminOrder: (id) => findOrder({ id }, true),
+    ownedOrder: (buyerId, id, details = false) =>
+      findOrder({ id, buyerId }, details ? orderDetails : undefined),
+    listAdminOrders: (query) => pageOf(db.order, adminOrderScope(query), query, adminOrderSummary),
+    adminOrder: (id) => findOrder({ id }, adminOrderDetails),
     receive: (id, buyerId) =>
       db.order.updateMany({
         where: {

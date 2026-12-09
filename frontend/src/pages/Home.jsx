@@ -1,6 +1,7 @@
 import { ArrowUpRight, MapPin } from 'lucide-react'
 import { useResource } from '../api/useResource.js'
 import { Button, CardGrid, Gallery, Resource } from '../components/UI.jsx'
+import { communityPath, NewsGrid } from './CommunityNews.jsx'
 import styles from './Home.module.css'
 
 const gallery = [
@@ -100,19 +101,11 @@ export default function Home() {
         <section className={styles.section}>
           <h2>Tin cộng đồng nổi bật</h2>
           <Resource state={highlights}>
-            {({ news }) =>
-              news.length ? (
-                news.map((n) => (
-                  <article key={n.id}>
-                    <h3>{n.title}</h3>
-                    <p>{n.body}</p>
-                  </article>
-                ))
-              ) : (
-                <p>Chưa có tin nổi bật.</p>
-              )
-            }
+            {({ news }) => (news.length ? <NewsGrid posts={news} /> : <p>Chưa có tin nổi bật.</p>)}
           </Resource>
+          <Button to={communityPath} variant="secondary">
+            Xem tất cả tin cộng đồng
+          </Button>
         </section>
       }
       featured={

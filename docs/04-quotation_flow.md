@@ -161,28 +161,28 @@ stateDiagram-v2
 
 | # | Từ → Đến | API | Ai | Điều kiện | Hệ quả |
 |---|----------|-----|----|-----------|--------|
-| P1 | — → `DRAFT` | `POST /api/rfqs/:id/plans` | Admin | `Rfq.status = BIDDING`; chưa có phương án `DRAFT`, `PENDING_BUYER` hoặc `ACCEPTED` (đã có partial unique index chặn) | Tạo phương án rỗng |
-| P2 | `DRAFT` → `DRAFT` | `PUT /api/plans/:id/items` | Admin | `status = DRAFT` | Thay toàn bộ danh sách item; server tính lại `lineTotal`, `totalQuantity`, `totalAmount` |
-| P3 | `DRAFT` → `PENDING_BUYER` | `POST /api/plans/:id/send` | Admin | Kiểm tra lại toàn bộ (mục 5.1) **sau khi đã khóa bid** | Đặt `lockedAt` cho các bid trong phương án, đặt `sentAt` |
+| P1 | — → `DRAFT` | `PUT /api/admin/rfqs/:id/plan` | Admin | `Rfq.status = BIDDING`; không có phương án `PENDING_BUYER`; danh sách phân bổ qua được mục 5.1 | Chưa có bản nháp thì tạo phương án mới kèm item (partial unique index chặn hai phương án hiệu lực) |
+| P2 | `DRAFT` → `DRAFT` | `PUT /api/admin/rfqs/:id/plan` (cùng API với P1) | Admin | Như P1 | Thay toàn bộ item của bản nháp; server tính lại `lineTotal`, `totalQuantity`, `totalAmount`. Lỗi thì bản nháp cũ giữ nguyên |
+| P3 | `DRAFT` → `PENDING_BUYER` | `POST /api/admin/rfqs/:id/offer` với `{ "planId" }` | Admin | Kiểm tra lại từng item với bid hiện tại (mục 5.1) | Đặt `lockedAt` cho các bid trong phương án, đặt `sentAt`. Gọi lặp khi đã `PENDING_BUYER` thì trả lại phương án |
 | P4 | `PENDING_BUYER` → `ACCEPTED` | `POST /api/plans/:id/accept` | Buyer chủ RFQ | Xem mục 6 | Tạo đơn |
 | P5 | `PENDING_BUYER` → `REJECTED` | `POST /api/plans/:id/reject` | Buyer chủ RFQ | `status = PENDING_BUYER` | Lưu `rejectReason` (tùy chọn), `decidedAt`; **mở khóa** các bid của phương án (`lockedAt = null`) |
 
-Phương án `PENDING_BUYER`, `ACCEPTED` và `REJECTED` là **bất biến**: mọi API sửa item đều trả 409 `PLAN_LOCKED`. Không có hệ thống version. Sau khi phương án bị từ chối, Admin tạo một phương án mới (P1).
+Phương án `PENDING_BUYER`, `ACCEPTED` và `REJECTED` là **bất biến**. Khi RFQ có phương án `PENDING_BUYER` hoặc đã rời `BIDDING`, lưu phương án trả 409 `INVALID_TRANSITION`. Không có hệ thống version. Sau khi phương án bị từ chối, Admin gọi lại P1: server tạo một phương án mới, phương án `REJECTED` giữ nguyên làm lịch sử.
 
 Sau khi bị từ chối, bid được mở khóa. Xưởng có thể sửa lại bid nếu **chưa quá `bidDeadline`**. Nếu đã quá hạn, Admin lập phương án mới từ các bid hiện có.
 
 ### 5.1. Kiểm tra phương án ở server (N3-T3-03..05)
 
-Chạy khi lưu item (P2) và **chạy lại** khi gửi (P3), vì bid có thể đã bị sửa trong lúc phương án còn là nháp:
+Chạy khi lưu (P1/P2) và **chạy lại** khi gửi (P3), vì bid có thể đã bị sửa trong lúc phương án còn là nháp. Khi lưu, server kiểm tra **mọi dòng** theo thứ tự trong bảng và trả `details: [{ field, message }]` để giao diện hiện lỗi cạnh đúng dòng:
 
-| Kiểm tra | Lỗi |
-|----------|-----|
-| Mỗi `bidId` thuộc **đúng RFQ** của phương án, `status = SUBMITTED` | 409 `BID_NOT_VALID_FOR_RFQ` |
-| Không có hai item cùng `bidId` | 400 `DUPLICATE_BID` |
-| `quantity` là số nguyên dương (không âm, không lẻ, không bằng 0) | 400 `VALIDATION_ERROR` |
-| `quantity ≤ bid.quantityOffered` | 400 `EXCEEDS_COMMITMENT` |
-| `Σ quantity = Rfq.quantity` | 400 `QUANTITY_SHORT` / `QUANTITY_OVER` |
-| Khi gửi: `item.unitPrice` vẫn bằng `bid.unitPrice` hiện tại | 409 `PLAN_STALE`, Admin phải lưu lại phương án |
+| Kiểm tra | Lỗi | `details.field` |
+|----------|-----|-----------------|
+| `quantity` là số nguyên dương (không âm, không lẻ, không bằng 0) | 400 `VALIDATION_ERROR` | `allocations.<i>.quantity` |
+| Không có hai dòng cùng `bidId` | 400 `DUPLICATE_BID` | `allocations.<i>.bidId` |
+| Mỗi `bidId` thuộc **đúng RFQ**, `status = SUBMITTED`, xưởng còn hoạt động; `completionAt` ở tương lai và không quá hạn giao | 409 `BID_NOT_VALID_FOR_RFQ` | `allocations.<i>.bidId` |
+| `quantity ≤ bid.quantityOffered` | 400 `EXCEEDS_COMMITMENT` | `allocations.<i>.quantity` |
+| `Σ quantity = Rfq.quantity` | 400 `QUANTITY_SHORT` / `QUANTITY_OVER` | `allocations` |
+| Khi gửi: đơn giá, số lượng và `completionAt` của item vẫn khớp bid hiện tại; bid chưa bị khóa | 409 `PLAN_STALE`, Admin phải lưu lại phương án | — |
 
 `unitPrice` của item được **chép từ bid ở server**, không nhận từ client. `lineTotal = quantity × unitPrice` và `totalAmount = Σ lineTotal` được tính bằng `Prisma.Decimal` (`.mul()`, `.add()`), không dùng phép tính số thực của JavaScript.
 
@@ -290,8 +290,8 @@ Mức cô lập dùng mặc định của PostgreSQL (`READ COMMITTED`). Các k�
 |---|------------|-------|---------|
 | C1 | Buyer bấm "Chấp nhận" hai lần hoặc mở hai tab | Compare-and-set `PENDING_BUYER → ACCEPTED` + UNIQUE `Order.rfqId` | Chỉ tạo 1 đơn; request sau nhận 200 `alreadyProcessed` |
 | C2 | Buyer gửi RFQ hai lần | Compare-and-set `DRAFT → SENT` + UNIQUE lời mời | Lời mời không bị tạo trùng |
-| C3 | Hai Admin cùng tạo phương án cho một RFQ | Partial unique index `AllocationPlan_active_per_rfq` | Người sau nhận 409 `PLAN_EXISTS` |
-| C4 | Admin gửi phương án **đúng lúc** Artisan đang sửa bid | Transaction gửi phương án: **khóa bid trước** (`updateMany({ where: { id: { in }, lockedAt: null }, data: { lockedAt } })`), sau đó mới đọc lại bid để kiểm tra. Sửa bid dùng `updateMany({ where: { id, lockedAt: null } })` | Nếu Artisan commit trước, bước kiểm tra của Admin thấy giá mới và trả `PLAN_STALE`. Nếu Admin khóa trước, lệnh sửa của Artisan phải chờ, sau đó `count = 0` và nhận `BID_LOCKED` |
+| C3 | Hai Admin cùng lưu phương án cho một RFQ | Lưu và gửi phương án đều khóa dòng `Rfq` (`SELECT … FOR UPDATE`) trước; partial unique index `AllocationPlan_active_per_rfq` là lớp chặn cuối | Hai request chạy lần lượt; request sau cập nhật cùng bản nháp thay vì tạo phương án thứ hai |
+| C4 | Admin gửi phương án **đúng lúc** Artisan đang sửa bid | Gửi phương án và sửa bid đều khóa cùng dòng `Rfq` trước khi đọc bid. Sửa bid còn từ chối khi bid có `lockedAt` hoặc RFQ đang có phương án `PENDING_BUYER` | Nếu Artisan commit trước, bước kiểm tra của Admin thấy giá mới và trả `PLAN_STALE`. Nếu Admin gửi trước, Artisan nhận `BID_LOCKED` |
 | C5 | Buyer chấp nhận đúng lúc Buyer từ chối (hai tab) | Cả hai đều compare-and-set trên `status = PENDING_BUYER` | Chỉ một request thắng; request kia nhận 409 |
 | C6 | Hai xưởng hoàn thành nhiệm vụ **cuối cùng** cùng lúc | Xem mục 7.3 | Đơn chắc chắn chuyển sang `READY` đúng một lần |
 | C7 | Artisan sửa nhiệm vụ của xưởng khác bằng cách đổi ID | Service lọc theo `workshopId` của người đang đăng nhập | 404 |
@@ -370,9 +370,10 @@ Giao diện phải hiển thị tiến độ **từng xưởng** và **toàn đ�
 | GET | `/api/invitations/:id` | Artisan | `INVITED → VIEWED` |
 | PUT | `/api/rfqs/:id/bids/mine` | Artisan | Tạo/sửa bid, R4 |
 | GET | `/api/rfqs/:id/bids` | Buyer chủ RFQ, Admin | Bảng so sánh |
-| POST | `/api/rfqs/:id/plans` | Admin | P1 |
-| PUT | `/api/plans/:id/items` | Admin | P2 |
-| POST | `/api/plans/:id/send` | Admin | P3 |
+| GET | `/api/admin/rfqs?status=&page=` | Admin | Danh sách điều phối |
+| GET | `/api/admin/rfqs/:id` | Admin | Báo giá, lời mời, phương án gần nhất |
+| PUT | `/api/admin/rfqs/:id/plan` | Admin | P1, P2 |
+| POST | `/api/admin/rfqs/:id/offer` | Admin | P3 |
 | GET | `/api/rfqs/:id/plans/current` | Buyer chủ RFQ, Admin | — |
 | POST | `/api/plans/:id/accept` | Buyer | P4 + R5 |
 | POST | `/api/plans/:id/reject` | Buyer | P5 |

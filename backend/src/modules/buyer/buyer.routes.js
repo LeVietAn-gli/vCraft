@@ -13,6 +13,8 @@ import {
   reason,
   rfqQuery,
   orderQuery,
+  buyerOrderQuery,
+  adminOrderQuery,
 } from './buyer.schema.js'
 import { rfqService } from './rfq.service.js'
 import { ordersService } from './orders.service.js'
@@ -36,13 +38,14 @@ export function buyerRoutes(db) {
       db.news.findMany({
         where: { published: true },
         take: 3,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
         select: {
           id: true,
           title: true,
           type: true,
           body: true,
           createdAt: true,
+          publishedAt: true,
           images: {
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
             select: { id: true, imageUrl: true, thumbUrl: true, altText: true, sortOrder: true },
@@ -83,7 +86,12 @@ export function buyerRoutes(db) {
   router.get(
     '/orders',
     buyerOrAdmin,
-    validate(orderQuery, 'query'),
+    (req, res, next) =>
+      validate(req.user.role === 'ADMIN' ? adminOrderQuery : buyerOrderQuery, 'query')(
+        req,
+        res,
+        next,
+      ),
     byRole(controller.listAdminOrders, controller.listOrders),
   )
   router.get('/orders/:id', buyerOrAdmin, id, byRole(controller.adminOrder, controller.order))

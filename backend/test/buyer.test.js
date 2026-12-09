@@ -239,7 +239,9 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
   })
   await t.test('Trang chủ chỉ đọc tin đã công bố', async () => {
     const data = { authorId: admin.id, title: tag, type: 'SUPPORT_POLICY', body: 'Thông báo' }
-    const posted = await db.news.create({ data: { ...data, published: true } })
+    const posted = await db.news.create({
+      data: { ...data, published: true, publishedAt: new Date() },
+    })
     try {
       await db.news.create({ data })
       const home = await call('GET', '/public/home')
@@ -732,7 +734,9 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     assert.equal(hints.status, 200)
     assert.equal(hints.data.selectedCategory.id, category)
     const input = { authorId: admin.id, title: tag, type: 'SUPPORT_POLICY', body: 'Thông báo' }
-    const published = await db.news.create({ data: { ...input, published: true } })
+    const published = await db.news.create({
+      data: { ...input, published: true, publishedAt: new Date() },
+    })
     try {
       await db.news.create({ data: input })
       const list = await call('GET', '/public/news?type=SUPPORT_POLICY&pageSize=1')

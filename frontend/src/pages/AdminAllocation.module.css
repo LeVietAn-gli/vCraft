@@ -1,0 +1,41 @@
+.columns {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .columns {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+.row {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+.row input {
+  max-width: 10rem;
+}
+.bar {
+  height: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  background: var(--color-terra);
+}
+.over .fill {
+  background: var(--color-danger);
+}
+.match .fill {
+  background: var(--color-success);
+}
+.over > p {
+  color: var(--color-danger);
+}
+.match > p {
+  color: var(--color-success);
+}

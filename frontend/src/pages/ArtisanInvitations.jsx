@@ -84,19 +84,22 @@ const outcome = {
   REJECTED: 'Báo giá không được chọn trong phương án đã duyệt.',
 }
 
+// Giá trị cho ô datetime-local theo giờ của máy người dùng (YYYY-MM-DDTHH:mm).
+function localInput(value) {
+  const time = new Date(value)
+  return new Date(time - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
 function BidForm({ rfq, bid, onSaved }) {
   const [values, setValues] = useState({
     quantityOffered: bid?.quantityOffered ?? '',
     unitPrice: bid?.unitPrice ?? '',
-    completionAt: bid?.completionAt
-      ? new Date(
-          Date.parse(bid.completionAt) - new Date(bid.completionAt).getTimezoneOffset() * 60000,
-        )
-          .toISOString()
-          .slice(0, 16)
-      : '',
+    completionAt: bid?.completionAt ? localInput(bid.completionAt) : '',
     note: bid?.note ?? '',
   })
+  // Server chỉ nhận hạn hoàn thành ở tương lai và không muộn hơn hạn giao của RFQ.
+  const due = rfq.dueAt ?? rfq.requiredBy
+  const [earliest] = useState(() => localInput(Date.now()))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fields, setFields] = useState({})
@@ -196,12 +199,17 @@ function BidForm({ rfq, bid, onSaved }) {
               />
             )}
           </Field>
-          <Field label="Hạn hoàn thành cam kết" error={fields.completionAt}>
+          <Field
+            label={'Hạn hoàn thành cam kết' + (due ? ' (không muộn hơn ' + instant(due) + ')' : '')}
+            error={fields.completionAt}
+          >
             {(props) => (
               <input
                 {...props}
                 name="completionAt"
                 type="datetime-local"
+                min={earliest}
+                max={due ? localInput(due) : undefined}
                 required
                 value={values.completionAt}
                 onChange={change('completionAt')}

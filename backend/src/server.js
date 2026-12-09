@@ -5,6 +5,7 @@ import { rfqWorkflowRoutes } from './modules/buyer/rfq-workflow.routes.js'
 import { buyerRoutes } from './modules/buyer/buyer.routes.js'
 import { adminRoutes } from './modules/admin/admin.routes.js'
 import { bidRoutes } from './modules/bids/bids.routes.js'
+import { newsRoutes } from './modules/news/news.routes.js'
 import { batchRepository } from './modules/production/batches.repository.js'
 import { milestoneRepository } from './modules/production/milestones.repository.js'
 import { productRepository } from './modules/products/products.repository.js'
@@ -41,6 +42,7 @@ const app = createApp({
   supplementalRoutes: [
     buyerRoutes(database),
     adminRoutes(database),
+    newsRoutes(database, media),
     rfqWorkflowRoutes(database, requireArtisan),
     taskRoutes(database, requireArtisan),
     invitationRoutes(database, requireArtisan),

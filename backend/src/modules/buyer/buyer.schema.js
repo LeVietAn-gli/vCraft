@@ -49,14 +49,14 @@ export function checkDates(value) {
       { code: 'custom', path: ['requiredBy'], message: 'Ngày cần hàng phải sau hạn báo giá.' },
     ])
 }
-export const listQuery = (statuses) =>
-  catalogQuery
-    .pick({ page: true, limit: true })
-    .extend({
-      status: z.enum(statuses).optional(),
-      pageSize: z.coerce.number().int().min(1).max(50).optional(),
-    })
-    .transform(({ pageSize, ...query }) => ({ ...query, limit: pageSize ?? query.limit }))
+const listFields = (statuses) =>
+  catalogQuery.pick({ page: true, limit: true }).extend({
+    status: z.enum(statuses).optional(),
+    pageSize: z.coerce.number().int().min(1).max(50).optional(),
+  })
+const paged = (fields) =>
+  fields.transform(({ pageSize, ...query }) => ({ ...query, limit: pageSize ?? query.limit }))
+export const listQuery = (statuses) => paged(listFields(statuses))
 export const rfqQuery = listQuery([
   'DRAFT',
   'SENT',
@@ -66,5 +66,11 @@ export const rfqQuery = listQuery([
   'IN_PRODUCTION',
   'DELIVERED',
 ]).transform((q) => ({ ...q, status: q.status === 'BUYER_ACCEPTED' ? 'ACCEPTED' : q.status }))
-export const orderQuery = listQuery(['IN_PRODUCTION', 'READY', 'DELIVERED'])
+const orderFields = listFields(['IN_PRODUCTION', 'READY', 'DELIVERED'])
+export const orderQuery = paged(orderFields)
+// GET /orders dùng chung cho hai vai trò: Buyer gửi bộ lọc của Admin (workshopId, q) sẽ nhận 400.
+export const buyerOrderQuery = paged(orderFields.strict())
+export const adminOrderQuery = paged(
+  orderFields.extend({ q: catalogQuery.shape.q, workshopId: z.uuid().optional() }),
+)
 export const reason = z.strictObject({ reason: z.string().trim().max(2000).optional() })
