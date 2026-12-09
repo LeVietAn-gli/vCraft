@@ -8,7 +8,7 @@ import { approvedWorkshop } from '../workshops/approved-workshop.js'
 import { byId } from '../workshops/workshops.schema.js'
 import { buyerRepository } from './buyer.repository.js'
 import { listQuery } from './buyer.schema.js'
-import { matchWorkshops, transition } from './rfq.service.js'
+import { activeRfqStatuses, matchWorkshops, transition } from './rfq.service.js'
 
 const quantity = z.number().int().min(1).max(1000000)
 const quote = z.strictObject({
@@ -30,7 +30,18 @@ const workshopIds = z.strictObject({
   workshopIds: z.array(z.uuid()).min(1).max(100).refine(distinct),
 })
 const offer = z.strictObject({ planId: z.uuid() })
-const query = listQuery(['SENT', 'BIDDING', 'ACCEPTED', 'IN_PRODUCTION', 'DELIVERED'])
+// ACTIVE gộp các trạng thái đang xử lý, khớp với số RFQ trên dashboard Admin.
+const query = listQuery([
+  'ACTIVE',
+  'SENT',
+  'BIDDING',
+  'ACCEPTED',
+  'IN_PRODUCTION',
+  'DELIVERED',
+]).transform((q) => ({
+  ...q,
+  status: q.status === 'ACTIVE' ? { in: activeRfqStatuses } : q.status,
+}))
 const missing = () => new AppError(404, 'RFQ_NOT_FOUND', 'Không tìm thấy yêu cầu báo giá.')
 const bad = (message) => new AppError(400, 'VALIDATION_ERROR', message)
 const stale = () => new AppError(409, 'PLAN_STALE', 'Báo giá đã thay đổi hoặc hết hạn hoàn thành.')
