@@ -1,69 +1,103 @@
 # vCraft
 
-Triển lãm số gốm Bát Tràng. Nhánh Buyer kết nối triển lãm, sản phẩm và truy xuất của nhóm với quy trình mua sỉ, từ yêu cầu báo giá đến xác nhận nhận hàng.
+vCraft là nền tảng triển lãm số và kết nối mua sỉ cho làng gốm Bát Tràng. Khách có thể khám phá sản phẩm, tìm xưởng trên bản đồ và quét QR để xem nhật ký sản xuất. Người mua có thể gửi yêu cầu báo giá, duyệt phương án đặt hàng và theo dõi tiến độ đến khi nhận hàng.
 
-- [Tài liệu chung của nhóm](docs/README.md)
-- [Bàn giao N2 tuần 1, bài thực hành và điểm ghép](docs/N2-Tuan-1.md)
+## Chức năng
 
-## Chạy demo local
+| Vai trò | Chức năng |
+| --- | --- |
+| **Khách** | Khám phá và lọc sản phẩm, xem hồ sơ xưởng, tìm xưởng đón khách trên bản đồ, đọc tin cộng đồng và truy xuất lô sản xuất. |
+| **Buyer** | Tạo yêu cầu báo giá (RFQ), xem báo giá, chấp nhận hoặc từ chối phương án, theo dõi đơn và xác nhận nhận hàng. |
+| **Artisan** | Đăng ký xưởng để chờ duyệt, quản lý sản phẩm và ảnh, lập nhật ký sản xuất theo lô, tạo QR, gửi báo giá và bàn giao nhiệm vụ sản xuất. |
+| **Admin** | Duyệt hoặc từ chối hồ sơ xưởng, lập và gửi phương án chia đơn, theo dõi đơn toàn làng và quản lý tin cộng đồng. |
 
-Cần Node.js 24 LTS, npm và Docker Compose. Chạy ở thư mục chứa file này. Có thể dùng WSL trên Windows hoặc Bash trên macOS/Linux.
+### Quy trình đặt hàng
+
+1. Buyer tạo và gửi yêu cầu báo giá. Hệ thống mời các xưởng phù hợp.
+2. Artisan xem lời mời và gửi báo giá.
+3. Admin lập phương án phân bổ số lượng cho một hoặc nhiều xưởng rồi gửi cho Buyer.
+4. Khi Buyer chấp nhận, hệ thống tạo đơn hàng và giao nhiệm vụ cho từng xưởng. Nếu Buyer từ chối, Admin có thể lập phương án mới.
+5. Các xưởng cập nhật tiến độ và bàn giao. Buyer xác nhận đã nhận hàng để hoàn tất đơn.
+
+## Công nghệ
+
+- **Frontend** · React, Vite, Leaflet, OpenStreetMap
+- **Backend** · Node.js, Express, Prisma
+- **Cơ sở dữ liệu** · PostgreSQL
+- **Xác thực** · Phiên lưu trong PostgreSQL, cookie HttpOnly và mật khẩu băm bằng bcrypt
+
+## Chạy trên máy cá nhân
+
+Cần **Node.js 24 LTS**, npm và Docker Compose. Chạy các lệnh từ thư mục gốc của dự án. Trên Windows, có thể dùng WSL.
 
 ```bash
 npm ci
 cp backend/.env.example backend/.env
+```
+
+Trong `backend/.env`, cấu hình `SESSION_SECRET` để sử dụng đăng ký và đăng nhập. Secret cần dài ít nhất 32 ký tự. Có thể tạo bằng lệnh sau:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Nếu muốn nạp dữ liệu trình diễn, đặt thêm `VCRAFT_DEMO_PASSWORD` với mật khẩu dài từ 12 đến 128 ký tự. Với cấu hình mặc định, ứng dụng dùng PostgreSQL trên cổng `5432`. Nếu cổng đã được sử dụng, đổi cổng host trong Docker Compose và cập nhật `DATABASE_URL`.
+
+```bash
 docker compose up -d --wait db
 npm run db:generate
 npm run db:migrate
-npm run seed
+```
+
+Để có sẵn sản phẩm, xưởng, lô sản xuất và tài khoản mẫu, chạy `npm run seed` trên database dùng cho trình diễn. Sau đó khởi động ứng dụng:
+
+```bash
 npm run dev
 ```
 
-Trước khi chạy `npm run seed` và `npm run dev`, mở `backend/.env` và điền `VCRAFT_DEMO_PASSWORD` với mật khẩu demo do bạn đặt (12–128 ký tự) và `SESSION_SECRET` với chuỗi ngẫu nhiên dài ít nhất 32 ký tự. Có thể tạo secret bằng `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Dùng một database riêng để demo. Nếu cổng 5432 bị chiếm, đổi cổng host trong Compose và cập nhật `DATABASE_URL`.
+Mở [http://localhost:5173](http://localhost:5173). Dùng **Đăng ký** để tạo tài khoản Buyer hoặc Artisan. Hồ sơ của Artisan mới đăng ký cần được Admin duyệt trước khi xuất hiện công khai.
 
-Mở [http://localhost:5173](http://localhost:5173). Chọn **Hồ sơ xưởng → Đăng nhập**, rồi dùng `xuong1@vcraft.local` (đã duyệt) hoặc `cho-duyet1@vcraft.local` (chờ duyệt) cùng mật khẩu đã đặt. Đổi tài khoản bằng cửa sổ riêng tư mới. Trình đăng nhập local chỉ áp dụng cho tài khoản seed được đánh dấu demo. Phiên người dùng được lưu trong PostgreSQL.
+## Trình diễn với dữ liệu mẫu
 
-- Hồ sơ công khai `/xuong/men-lam`
-- Hồ sơ đang chờ duyệt `/xuong/lua-am` (API công khai trả 404)
-- Truy xuất hai lô mẫu tại `/truy-xuat/BT-DEMO-01` và `/truy-xuat/BT-DEMO-02`
+Các tài khoản dưới đây dùng mật khẩu đã đặt trong `VCRAFT_DEMO_PASSWORD` khi nạp dữ liệu vào database mới.
 
-## Chạy phần Buyer
+| Vai trò | Tài khoản |
+| --- | --- |
+| Buyer | `buyer1@vcraft.local`, `buyer2@vcraft.local`, `buyer3@vcraft.local` |
+| Artisan đã duyệt | `xuong1@vcraft.local` |
+| Artisan chờ duyệt | `cho-duyet1@vcraft.local` |
+| Admin | `admin@vcraft.local` |
 
-Nếu máy đã chạy bản xưởng của nhóm, giữ file `backend/.env` hiện có. Dừng tiến trình dev trước khi cập nhật Prisma Client. Từ thư mục gốc chạy:
+Dùng các cửa sổ trình duyệt riêng để thao tác đồng thời với nhiều vai trò.
 
-```powershell
-npm ci
-npm run db:generate
-npm run db:migrate
-npm run seed
-npm run dev
+| Tình huống | Cách mở |
+| --- | --- |
+| Xem xưởng công khai | Vào `/xuong/men-lam`. |
+| Kiểm tra trạng thái chờ duyệt | Đăng nhập bằng `cho-duyet1@vcraft.local`, sau đó dùng tài khoản Admin để xem hồ sơ chờ duyệt. |
+| Trình diễn phương án chia cho hai xưởng | Buyer 1 mở `RFQ-DEMO-06` trong `/buyer/rfq`. Men Lam nhận 60 chiếc và Men Ngọc nhận 40 chiếc. |
+| Trình diễn xác nhận nhận hàng | Buyer 1 mở đơn của `RFQ-DEMO-03` trong `/buyer/don-hang`. |
+| Theo dõi đơn toàn làng | Admin mở `/admin/don-hang` và tìm `RFQ-DEMO-07` để xem đơn có nhiệm vụ trễ hạn. |
+| Truy xuất lô sản xuất | Mở `/truy-xuat/BT-DEMO-01` hoặc `/truy-xuat/BT-DEMO-02`. |
+
+Các thao tác duyệt phương án và xác nhận nhận hàng lưu kết quả vào database. Nếu cần diễn lại đầy đủ từ đầu, dùng một database trình diễn mới rồi nạp dữ liệu mẫu.
+
+### Quét QR bằng điện thoại
+
+Để điện thoại mở được trang truy xuất, kết nối điện thoại và máy chạy vCraft vào cùng mạng Wi-Fi. Trong `backend/.env`, đặt:
+
+```dotenv
+HOST=0.0.0.0
+APP_PUBLIC_URL=http://192.168.1.10:3000
 ```
 
-Mở `/dang-ky` để tạo tài khoản người mua, hoặc vào `/dang-nhap` bằng `buyer1@vcraft.local`, `buyer2@vcraft.local`, `buyer3@vcraft.local` với mật khẩu demo đã cấu hình trước lần seed đầu tiên. Để chạy tài khoản Buyer tự đăng ký, cấu hình `SESSION_SECRET`. Phiên dùng cookie HttpOnly, bcrypt dùng cho mật khẩu của tài khoản tự đăng ký.
+Thay `192.168.1.10` bằng IP LAN của máy chạy ứng dụng. Sau đó chạy:
 
-| Thử với Buyer | Kết quả |
-|---|---|
-| Tạo từ `/buyer/rfq/tao` hoặc từ trang sản phẩm | Liên hệ tự điền. Có thể lưu nháp rồi sửa, hoặc gửi đến các xưởng phù hợp. |
-| Buyer 1 mở `RFQ-DEMO-02` từ `/buyer/rfq` | So sánh báo giá và xem phương án. Chấp nhận để tạo đơn, hoặc từ chối kèm lý do. |
-| Buyer 1 chọn `RFQ-DEMO-06` | Phương án mẫu giao 60 chiếc cho Men Lam và 40 chiếc cho Men Ngọc. Chấp nhận để tạo hai nhiệm vụ. |
-| Buyer 1 mở đơn chờ nhận từ `/buyer/don-hang` | Xem tiến độ và xác nhận đã nhận hàng. |
-| Buyer 2 mở đơn đang sản xuất | Xem 40/100 chiếc đã hoàn thành. Buyer 3 có một RFQ đã gửi. |
-| Chạy seed lần nữa | Quyết định đã thực hiện và tiến độ đã lưu được giữ nguyên. |
+```bash
+npm run build
+npm start
+```
 
-| Thử với Admin (`admin@vcraft.local`) tại `/admin/don-hang` | Kết quả |
-|---|---|
-| Mở `RFQ-DEMO-07 · Bộ ấm chén quà Tết` (Buyer 2) | Đơn hai xưởng, badge **Trễ hạn**: Men Lam quá hạn chưa bàn giao, gắn lô `BT-DEMO-NOIBO` chưa công khai (Buyer không thấy mã lô); Men Ngọc đã bàn giao. |
-| Tab **Đã nhận hàng**, mở `RFQ-DEMO-08` (Buyer 3) | Đơn hai xưởng Men Ngọc và Men Rạn đã giao xong, không tính trễ dù bàn giao sau hạn. |
-| Lọc xưởng **Góc Gốm** | Chỉ còn `RFQ-DEMO-09`, nhiệm vụ mới giao, chưa làm. |
-| Lọc xưởng **Men Ngọc**, hoặc tìm `quà tết`, `Người mua mẫu 3` | Đơn có xưởng hoặc khớp tên yêu cầu, tên Buyer. |
-
-Ba đơn mẫu cho Admin lấy hạn theo ngày seed lần đầu. Seed lại không tạo thêm hay sửa các đơn này.
-
-Ở bản hiện tại, Artisan quản lý lô, QR, lời mời và tiến độ nhiệm vụ. Admin xem tiến độ đơn toàn làng. RFQ mới gửi sẽ chờ khâu báo giá và lập phương án của module N3. Xem [biên bản bàn giao Artisan Tuần 6](docs/N2-Tuan-6.md) để đối chiếu ca nghiệm thu và phạm vi tích hợp.
-
-## Nguồn ảnh và bản đồ
-
-Các tệp WebP trong `frontend/public/images/` là ảnh minh họa nghề gốm tạo bằng OpenAI ImageGen, kế thừa từ bản vCraft của nhóm. Seed tái sử dụng ảnh này cho xưởng, sản phẩm và nhật ký. Tên xưởng và tọa độ seed là dữ liệu minh họa. Bản đồ dùng Leaflet và ghi nguồn OpenStreetMap ngay trên bản đồ. Logo và favicon lấy từ mã nguồn của nhóm.
+Mở địa chỉ `APP_PUBLIC_URL` trên điện thoại để kiểm tra kết nối. Sau khi đổi địa chỉ, mở lại trang QR của lô và tải mã mới để quét.
 
 ### Demo và vấn đáp Buyer (N1-T6-07)
 
@@ -81,15 +115,29 @@ Chuẩn bị tài khoản `buyer1@vcraft.local` và một bộ seed mà `RFQ-DEM
 
 ## Kiểm thử
 
+Chạy từ thư mục gốc:
+
 ```bash
 npm run lint
-npm run format:check
+npm exec -- prettier --check backend frontend package.json docker-compose.yml
 npm run build
+```
 
+Bộ kiểm thử tích hợp dùng PostgreSQL và cần database riêng đã áp dụng migration. Tạo `vcraft_test` một lần nếu database này chưa tồn tại:
+
+```bash
 docker compose exec -T db createdb -U vcraft vcraft_test
 export VCRAFT_TEST_DATABASE_URL=postgresql://vcraft:vcraft@127.0.0.1:5432/vcraft_test
 DATABASE_URL="$VCRAFT_TEST_DATABASE_URL" npm run db:migrate
 npm test
 ```
 
-`npm test` cần database test riêng đã áp migration để chạy bộ kiểm thử tích hợp. Để xem bản build do Express phục vụ, đặt `APP_PUBLIC_URL=http://localhost:3000` trong `backend/.env`, rồi chạy `npm run build` và `npm start`. Dữ liệu PostgreSQL và thư mục ảnh từ `UPLOAD_DIR` cần được sao lưu cùng nhau nếu muốn chuyển demo sang máy khác.
+Nếu đã đổi cổng PostgreSQL, cập nhật URL kiểm thử tương ứng.
+
+## Tài liệu và nguồn dữ liệu
+
+- [Tài liệu kỹ thuật của nhóm](docs/README.md)
+- [Đặc tả yêu cầu](docs/01-requirements.md)
+- [Luồng báo giá và điều phối đơn](docs/04-quotation_flow.md)
+
+Tên xưởng, tọa độ và đơn hàng trong bộ seed là dữ liệu minh họa. Ảnh nghề gốm trong `frontend/public/images/` được tạo bằng OpenAI ImageGen. Bản đồ sử dụng dữ liệu OpenStreetMap và hiển thị nguồn ngay trên giao diện.
