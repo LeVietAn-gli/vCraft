@@ -11,6 +11,7 @@ export function adminRoutes(db) {
   const repo = adminRepository(db)
   const id = validate(byId, 'params')
   router.use('/admin', requireAdmin)
+  router.get('/admin/dashboard', async (req, res) => res.json({ data: await repo.dashboard() }))
   router.get('/admin/workshops', validate(workshopQuery, 'query'), async (req, res) =>
     res.json(await repo.listWorkshops(req.validated.query)),
   )
