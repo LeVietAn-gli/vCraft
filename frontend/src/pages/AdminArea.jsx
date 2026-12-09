@@ -44,12 +44,3 @@ export function AdminHome() {
     </>
   )
 }
-
-export function AdminPending({ title }) {
-  return (
-    <section className="stack">
-      <h1>{title}</h1>
-      <p className="muted">Chức năng này đang được xây dựng.</p>
-    </section>
-  )
-}

@@ -75,19 +75,46 @@ export async function acceptInTransaction(tx, buyerId, id, rfqId) {
   await tx.updateBids(plan.rfqId, { notIn: chosen }, { status: 'REJECTED', lockedAt })
   return { order, alreadyProcessed: false }
 }
-function orderProgress(order) {
-  const tasks = order.tasks.map(({ batch, ...task }) => ({
-    ...task,
-    batchCode: batch?.isPublic && batch.workshop.status === 'APPROVED' ? batch.batchCode : null,
-  }))
-  const progress = tasks.reduce(
+const progressOf = (tasks) =>
+  tasks.reduce(
     (sum, t) => ({
       quantity: sum.quantity + t.quantity,
       completedQuantity: sum.completedQuantity + t.completedQuantity,
     }),
     { quantity: 0, completedQuantity: 0 },
   )
-  return { ...order, tasks, progress }
+function orderProgress(order) {
+  const tasks = order.tasks.map(({ batch, ...task }) => ({
+    ...task,
+    batchCode: batch?.isPublic && batch.workshop.status === 'APPROVED' ? batch.batchCode : null,
+  }))
+  return { ...order, tasks, progress: progressOf(tasks) }
+}
+// dueDate là cột DATE nên so theo ngày; xưởng đã bàn giao thì không còn trễ.
+const isOverdue = (task, today = new Date().toISOString().slice(0, 10)) =>
+  !task.handedOverAt && task.dueDate.toISOString().slice(0, 10) < today
+function adminSummary(order) {
+  return {
+    ...order,
+    progress: progressOf(order.tasks),
+    overdue: order.tasks.some((t) => isOverdue(t)),
+  }
+}
+// Admin thấy mã lô kể cả khi lô chưa công khai; batchPublic quyết định có link truy xuất không.
+function adminDetail(order) {
+  const tasks = order.tasks.map(({ batch, ...task }) => ({
+    ...task,
+    lineTotal: task.unitPrice.mul(task.quantity),
+    overdue: isOverdue(task),
+    batchCode: batch?.batchCode ?? null,
+    batchPublic: Boolean(batch?.isPublic && batch.workshop.status === 'APPROVED'),
+  }))
+  return {
+    ...order,
+    tasks,
+    progress: progressOf(tasks),
+    overdue: tasks.some((t) => t.overdue),
+  }
 }
 export function ordersService(repo) {
   return {
@@ -96,9 +123,12 @@ export function ordersService(repo) {
       const order = await repo.ownedOrder(buyerId, id, true)
       return orderProgress(order)
     },
-    listAdmin: repo.listAdminOrders,
+    async listAdmin(query) {
+      const { data, meta } = await repo.listAdminOrders(query)
+      return { data: data.map(adminSummary), meta }
+    },
     async detailAdmin(id) {
-      return orderProgress(await repo.adminOrder(id))
+      return adminDetail(await repo.adminOrder(id))
     },
     async accept(buyerId, id, rfqId) {
       try {

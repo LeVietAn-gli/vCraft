@@ -7,9 +7,11 @@ import './styles/tokens.css'
 import './styles/global.css'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
-import { ArtisanIntake, Community } from './pages/RfqWorkflow.jsx'
+import { ArtisanIntake } from './pages/RfqWorkflow.jsx'
+import { CommunityNews, CommunityPost, communityPath } from './pages/CommunityNews.jsx'
 import { AdminRfqDetail } from './pages/AdminAllocation.jsx'
 import { AdminRfqList } from './pages/AdminRfqs.jsx'
+import { AdminOrderDetail, AdminOrderList } from './pages/AdminOrders.jsx'
 import Home from './pages/Home.jsx'
 import WorkshopEditor from './pages/WorkshopEditor.jsx'
 import {
@@ -29,7 +31,6 @@ import { ArtisanTaskDetail, ArtisanTaskList } from './pages/ArtisanTasks.jsx'
 import {
   AdminHome,
   AdminLayout,
-  AdminPending,
   adminNewsPath,
   adminOrderPath,
   adminPath,
@@ -37,6 +38,7 @@ import {
   adminWorkshopPath,
 } from './pages/AdminArea.jsx'
 import { AdminWorkshopDetail, AdminWorkshopList } from './pages/AdminWorkshops.jsx'
+import { AdminNewsEditor, AdminNewsList } from './pages/AdminNews.jsx'
 import { Village } from './pages/Village.jsx'
 import { Trace, Workshop } from './pages/PublicPages.jsx'
 import { Catalog, ProductDetail } from './pages/ProductPublic.jsx'
@@ -70,7 +72,8 @@ createRoot(document.getElementById('root')).render(
       <main id="content" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/cong-dong" element={<Community />} />
+          <Route path={communityPath} element={<CommunityNews />} />
+          <Route path={communityPath + '/:id'} element={<CommunityPost />} />
           <Route path="/kham-pha" element={<Catalog />} />
           <Route path="/san-pham/:slug" element={<ProductDetail />} />
           <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />
@@ -97,9 +100,11 @@ createRoot(document.getElementById('root')).render(
               <Route path={adminWorkshopPath + '/:id'} element={<AdminWorkshopDetail />} />
               <Route path={adminRfqPath} element={<AdminRfqList />} />
               <Route path={adminRfqPath + '/:id'} element={<AdminRfqDetail />} />
-              <Route path={adminOrderPath} element={<BuyerList orders admin />} />
-              <Route path={adminOrderPath + '/:id'} element={<OrderDetail admin />} />
-              <Route path={adminNewsPath} element={<AdminPending title="Tin cộng đồng" />} />
+              <Route path={adminOrderPath} element={<AdminOrderList />} />
+              <Route path={adminOrderPath + '/:id'} element={<AdminOrderDetail />} />
+              <Route path={adminNewsPath} element={<AdminNewsList />} />
+              <Route path={adminNewsPath + '/tao'} element={<AdminNewsEditor />} />
+              <Route path={adminNewsPath + '/:id'} element={<AdminNewsEditor />} />
             </Route>
           </Route>
           <Route path="/buyer" element={<BuyerArea />}>

@@ -254,7 +254,7 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
 | GET | `/api/rfqs/:id/plans/current` | B Chủ, AD | N3 |
 | POST | `/api/plans/:id/accept` | B Chủ | N1 |
 | POST | `/api/plans/:id/reject` | B Chủ | N1 + N3 |
-| GET | `/api/orders?status=&page=` | B (của mình), AD (tất cả) | N1, N3 |
+| GET | `/api/orders?status=&page=` | B (của mình), AD (tất cả; thêm `workshopId=&q=`) | N1, N3 |
 | GET | `/api/orders/:id` | B Chủ, AD | N1 |
 | POST | `/api/orders/:id/confirm-received` | B Chủ | N1 |
 | GET | `/api/tasks?status=&page=` | A | N2 |
@@ -321,17 +321,76 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
 } }
 ```
 
+**Đơn toàn làng (Admin, ADM-04).** `GET /api/orders` với Admin nhận thêm hai bộ lọc:
+- `workshopId` (uuid): chỉ lấy đơn có nhiệm vụ của xưởng đó.
+- `q` (≤ 100 ký tự): tìm theo mã đơn, mã hoặc tên RFQ, tên Buyer, không phân biệt hoa thường.
+
+Buyer gửi `workshopId` hoặc `q` sẽ nhận `400 VALIDATION_ERROR`. Nhiệm vụ đã bàn giao có `status: "HANDED_OVER"`. `overdue` bật khi có nhiệm vụ chưa bàn giao mà đã qua `dueDate`.
+
+```jsonc
+// GET /api/orders?status=IN_PRODUCTION&workshopId=…&q=coc&page=1 → 200 (Admin)
+{ "data": [ {
+    "id": "…", "code": "ORD-2026-0007", "status": "IN_PRODUCTION", "totalAmount": "212400000.00",
+    "rfq": { "id": "…", "code": "RFQ-2026-0012", "title": "…", "unit": "chiếc" },
+    "buyer": { "fullName": "…" },
+    "progress": { "completedQuantity": 1400, "quantity": 5000 }, "overdue": false,
+    "tasks": [ { "id": "…", "workshop": { "id": "…", "slug": "…", "name": "…" },
+                 "quantity": 2000, "completedQuantity": 800, "status": "IN_PROGRESS",
+                 "dueDate": "2026-12-10", "handedOverAt": null } ]
+  } ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 } }
+
+// GET /api/orders/:id → 200 (Admin): thêm Buyer, địa chỉ giao, hạn RFQ và tiền từng xưởng
+{ "data": {
+  "id": "…", "code": "ORD-2026-0007", "status": "IN_PRODUCTION", "totalAmount": "212400000.00",
+  "planId": "…", "receivedAt": null, "overdue": false,
+  "rfq": { "id": "…", "code": "RFQ-2026-0012", "title": "…", "unit": "chiếc", "quantity": 5000,
+           "deliveryAddress": "…", "dueAt": null, "requiredBy": "2026-12-15",
+           "contactName": "…", "contactPhone": "…" },
+  "buyer": { "fullName": "…", "email": "…", "phone": "…" },
+  "progress": { "completedQuantity": 1400, "quantity": 5000 },
+  "tasks": [
+    { "id": "…", "workshop": { "id": "…", "slug": "…", "name": "…" },
+      "quantity": 2000, "completedQuantity": 800, "unitPrice": "42000.00", "lineTotal": "84000000.00",
+      "status": "IN_PROGRESS", "dueDate": "2026-12-10", "progressNote": "…", "overdue": false,
+      "startedAt": "…", "completedAt": null, "handedOverAt": null,
+      "batchCode": "BT-2026-0003", "batchPublic": false }   // Admin thấy cả mã lô chưa công khai
+  ]
+} }
+```
+
 ## 8. Tin cộng đồng (N3)
+
+`type` ∈ `MATERIAL_PRICE` (giá nguyên vật liệu), `POWER_OUTAGE` (lịch cúp điện), `SUPPORT_POLICY` (chính sách hỗ trợ). Giá trị khác → 400.
 
 | Method | Path | Quyền | Mô tả |
 |--------|------|-------|-------|
-| GET | `/api/news?category=&featured=&page=` | Public | Chỉ bài `PUBLISHED`; `category` ∈ `MATERIAL_PRICE`, `POWER_OUTAGE`, `SUPPORT_POLICY` |
-| GET | `/api/news/:slug` | Public | |
-| GET | `/api/admin/news?status=&category=&page=` | AD | Gồm cả bài nháp |
-| POST | `/api/admin/news` | AD | Tạo bài (mặc định `DRAFT`) |
-| PATCH | `/api/admin/news/:id` | AD | Sửa; `status: "PUBLISHED"` để đăng (server đặt `publishedAt`) |
-| DELETE | `/api/admin/news/:id` | AD | |
-| POST | `/api/admin/news/:id/cover` | AD | Upload ảnh bìa (tùy chọn) |
+| GET | `/api/public/news?type=&page=&pageSize=` | Public | Chỉ bài đã đăng, mới đăng trước. Mỗi bài chỉ kèm **1 ảnh đại diện** |
+| GET | `/api/public/news/:id` | Public | Chi tiết kèm cả album. Bài đang ẩn hoặc không tồn tại → 404 `NEWS_NOT_FOUND` (kể cả khi Admin gọi) |
+| GET | `/api/public/home` | Public | Trường `news` gồm 3 bài đăng gần nhất |
+| GET | `/api/admin/news?status=&type=&page=&pageSize=` | AD | Gồm cả bài ẩn; `status` ∈ `PUBLISHED`, `HIDDEN`. Không trả `body`, kèm 1 ảnh và tên tác giả; sửa gần nhất trước |
+| GET | `/api/admin/news/:id` | AD | Chi tiết, kèm album và `maxUploadMb` |
+| POST | `/api/admin/news` | AD | Body `{ type, title, body }`. Bài mới luôn **ẩn** → 201 |
+| PATCH | `/api/admin/news/:id` | AD | Sửa một phần `{ type?, title?, body? }`; body rỗng hoặc có trường lạ (ví dụ `published`) → 400 |
+| POST | `/api/admin/news/:id/publish` | AD | Đăng: server đặt `publishedAt = now`. Gọi lại khi đã đăng thì giữ nguyên ngày |
+| POST | `/api/admin/news/:id/hide` | AD | Ẩn: `publishedAt = null`. Ảnh của bài cũng không xem được công khai nữa |
+| DELETE | `/api/admin/news/:id` | AD | Xóa bài và album, dọn file trên đĩa → 204 |
+| POST | `/api/admin/news/:id/images` | AD | Upload ảnh tùy chọn theo quy ước mục 10. Tối đa **10 ảnh mỗi bài**, vượt → 409 `ALBUM_FULL` |
+| DELETE | `/api/admin/news/:id/images/:imageId` | AD | Xóa một ảnh của đúng bài đó → 204 |
+
+```jsonc
+// POST /api/admin/news
+{ "type": "POWER_OUTAGE", "title": "Lịch cúp điện thôn 3 sáng thứ Bảy", "body": "Từ 7h00 đến 11h30…" }
+// 201 → { "data": { "id": "…", "type": "POWER_OUTAGE", "title": "…", "body": "…",
+//          "published": false, "publishedAt": null, "createdAt": "…", "updatedAt": "…",
+//          "author": { "fullName": "Ban quản lý demo" }, "images": [] } }
+
+// GET /api/public/news/:id → 200
+{ "data": { "id": "…", "type": "SUPPORT_POLICY", "title": "…", "body": "…",
+  "createdAt": "…", "publishedAt": "2026-12-04T09:00:00.000Z",
+  "images": [ { "id": "…", "imageUrl": "/uploads/….webp", "thumbUrl": "/uploads/…_thumb.webp",
+                "altText": "…", "sortOrder": 0 } ] } }
+```
 
 ## 9. Quản trị (N3)
 

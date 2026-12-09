@@ -1,9 +1,7 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Resource } from '../components/UI.jsx'
-import { Pagination } from '../components/Pagination.jsx'
 
 function WorkflowForm({ label, submit, children }) {
   const [busy, setBusy] = useState(false)
@@ -104,56 +102,5 @@ export function InviteWorkshops({ path, rfq, reload }) {
         )
       }}
     </Resource>
-  )
-}
-
-const newsLabels = {
-  MATERIAL_PRICE: 'Giá nguyên liệu',
-  POWER_OUTAGE: 'Lịch mất điện',
-  SUPPORT_POLICY: 'Chính sách hỗ trợ',
-}
-export function Community() {
-  const [params, setParams] = useSearchParams()
-  const type = params.get('type') ?? ''
-  const state = useResource('/public/news?' + params)
-  return (
-    <section className="container section stack">
-      <h1>Tin cộng đồng</h1>
-      <label>
-        Loại tin{' '}
-        <select
-          value={type}
-          onChange={(event) => setParams(event.target.value ? { type: event.target.value } : {})}
-        >
-          <option value="">Tất cả</option>
-          {Object.entries(newsLabels).map(([id, title]) => (
-            <option key={id} value={id}>
-              {title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Resource state={state}>
-        {(news) => (
-          <>
-            {!news.length && <p>Chưa có tin công khai.</p>}
-            {news.map((item) => (
-              <article className="panel stack" key={item.id}>
-                <small>{newsLabels[item.type]}</small>
-                <h2>{item.title}</h2>
-                <p>{item.body}</p>
-                {item.images?.map((img) => (
-                  <img key={img.id} src={img.thumbUrl} alt={img.altText ?? ''} loading="lazy" />
-                ))}
-              </article>
-            ))}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => '?' + new URLSearchParams(type ? { type, page } : { page })}
-            />
-          </>
-        )}
-      </Resource>
-    </section>
   )
 }

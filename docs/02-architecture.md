@@ -160,7 +160,7 @@ frontend/src/
 | `/xuong/:slug` | Hồ sơ xưởng / nghệ nhân | Public |
 | `/lang-nghe` | Bản đồ làng nghề | Public |
 | `/truy-xuat/:maLo` | Trang truy xuất nguồn gốc của lô | Public |
-| `/tin-tuc` | Tin cộng đồng *(đề xuất)* | Public |
+| `/cong-dong`, `/cong-dong/:id` | Tin cộng đồng (tab theo 3 nhóm) và chi tiết bài | Public |
 | `/dang-nhap`, `/dang-ky` | Xác thực | Khách |
 | `/buyer/...` | RFQ, báo giá, phương án, đơn hàng *(đề xuất)* | BUYER |
 | `/nghe-nhan/...` | Hồ sơ, sản phẩm, lô, lời mời, nhiệm vụ *(đề xuất)* | ARTISAN |
