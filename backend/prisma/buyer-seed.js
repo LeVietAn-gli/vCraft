@@ -26,13 +26,49 @@ export async function seedBuyers(db, password) {
   const secondStudio = await db.workshop.findUnique({ where: { slug: 'men-ngoc' } })
   const category = await db.category.findUniqueOrThrow({ where: { slug: 'gom-gia-dung' } })
   const admin = await db.user.findUniqueOrThrow({ where: { email: 'admin@vcraft.local' } })
-  for (const [suffix, account, stage, title] of [
-    ['01', 1, 'DRAFT', 'Đặt bát men lam cho nhà hàng'],
-    ['02', 1, 'PENDING_BUYER', 'Bộ chén làm quà tặng'],
-    ['03', 1, 'READY', 'Bát gốm cho cửa hàng'],
-    ['04', 2, 'IN_PRODUCTION', 'Cốc gốm in biểu trưng'],
-    ['05', 3, 'SENT', 'Bình hoa cho triển lãm'],
-    ['06', 1, 'PENDING_BUYER', 'Bộ bát nghiệm thu hai xưởng'],
+  for (const [suffix, account, stage, title, description] of [
+    [
+      '01',
+      1,
+      'DRAFT',
+      'Bát Sen Lam cho thực đơn mùa đông',
+      'Bát miệng tròn, cân nhắc viền xanh mảnh và đóng riêng theo chồng.',
+    ],
+    [
+      '02',
+      1,
+      'PENDING_BUYER',
+      'Chén trà Thủy Vân cho buổi gặp đối tác',
+      'Chén men trắng vẽ lam, giao theo hộp có vách ngăn.',
+    ],
+    [
+      '03',
+      1,
+      'READY',
+      'Bát cơm cho cửa hàng Bếp Mộc',
+      'Bát men sáng dùng hằng ngày, kiểm đếm theo từng thùng.',
+    ],
+    [
+      '04',
+      2,
+      'IN_PRODUCTION',
+      'Cốc quai cho hội thảo thiết kế',
+      'Ưu tiên quai tròn dễ cầm và chừa một mặt để đặt biểu trưng.',
+    ],
+    [
+      '05',
+      3,
+      'SENT',
+      'Bình sứ cho tuần lễ trang trí bàn tiệc',
+      'Thân gọn, đáy chắc, có thể cắm hoa nhỏ cho bàn tiệc.',
+    ],
+    [
+      '06',
+      1,
+      'PENDING_BUYER',
+      'Bát phối men cho quầy trưng bày',
+      'Cùng quy cách bát cơm, phối một nhóm men lam và một nhóm men ngọc.',
+    ],
   ]) {
     if (suffix === '06' && secondStudio?.status !== 'APPROVED') continue
     const allocation =
@@ -59,7 +95,7 @@ export async function seedBuyers(db, password) {
           buyerId: buyer.id,
           categoryId: category.id,
           title,
-          description: 'Gốm gia dụng men lam, đóng gói theo bộ.',
+          description,
           quantity: 100,
           unit: 'chiếc',
           budgetMax: '6000000',
