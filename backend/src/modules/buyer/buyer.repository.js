@@ -180,7 +180,7 @@ export function buyerRepository(db) {
     contact: (buyerId) =>
       db.user.findUniqueOrThrow({
         where: { id: buyerId },
-        select: { fullName: true, phone: true },
+        select: { fullName: true, phone: true, address: true },
       }),
     createRfq: async (data) => db.rfq.create({ data: { ...data, code: await code(db, 'RFQ') } }),
     updateRfq: (id, data) => db.rfq.update({ where: { id }, data }),

@@ -1,9 +1,11 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { Button, Field } from '../components/UI.jsx'
 
 export default function DemoLogin() {
+  useLanguage()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
@@ -25,14 +27,14 @@ export default function DemoLogin() {
   }
   return (
     <div className="container narrow section">
-      <h1>Đăng nhập demo</h1>
+      <h1>{t('auth.demoSignIn')}</h1>
       <form className="panel stack" onSubmit={submit}>
-        <Field label="Email">
+        <Field label={t('auth.email')}>
           {(props) => (
             <input {...props} name="email" type="email" autoComplete="username" required />
           )}
         </Field>
-        <Field label="Mật khẩu">
+        <Field label={t('auth.password')}>
           {(props) => (
             <input
               {...props}
@@ -43,14 +45,17 @@ export default function DemoLogin() {
             />
           )}
         </Field>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
+        {localize(
+          error && (
+            <p className="error" role="alert">
+              {localize(error)}
+            </p>
+          ),
         )}
         <div>
           <Button type="submit" disabled={busy}>
-            Đăng nhập
+            {' '}
+            {t('auth.signIn')}{' '}
           </Button>
         </div>
       </form>

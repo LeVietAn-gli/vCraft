@@ -32,6 +32,7 @@ const media = createMedia(
 )
 const app = createApp({
   repository,
+  trustProxy: config.TRUST_PROXY_HOPS,
   products: productRepository(database),
   milestones: milestoneImageRepository(database),
   batches: batchRepository(database),
@@ -56,7 +57,17 @@ const app = createApp({
         connectionString: config.DATABASE_URL,
         secret: config.SESSION_SECRET,
         demoPassword: demo,
-        secure: config.APP_PUBLIC_URL.startsWith('https://'),
+        secure: (config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL).startsWith('https://'),
+        publicUrl: config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL,
+        google: config.GOOGLE_CLIENT_ID && {
+          clientId: config.GOOGLE_CLIENT_ID,
+          secret: config.GOOGLE_CLIENT_SECRET,
+        },
+        turnstile: config.TURNSTILE_SITE_KEY && {
+          siteKey: config.TURNSTILE_SITE_KEY,
+          secret: config.TURNSTILE_SECRET_KEY,
+        },
+        mail: config.SMTP_URL && { url: config.SMTP_URL, from: config.SMTP_FROM },
       })
     else {
       app.get('/api/auth/me', (_req, res) =>

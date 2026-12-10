@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -6,6 +7,7 @@ import { todayHours, VillageMap } from '../components/WorkshopMap.jsx'
 import styles from '../components/WorkshopMap.module.css'
 
 export function Village() {
+  useLanguage()
   const [params, setParams] = useSearchParams()
   const [selected, setSelected] = useState(null)
   const filters = new URLSearchParams()
@@ -24,40 +26,42 @@ export function Village() {
 
   return (
     <div className="container section stack">
-      <h1>Bản đồ làng nghề</h1>
+      <h1>{t('craftVillage.craftVillageMap')}</h1>
       <div className="actions">
         <label>
           <input
             type="checkbox"
             checked={params.get('isOpenForVisit') === 'true'}
             onChange={(event) => filter('isOpenForVisit', event.target.checked ? 'true' : '')}
-          />
-          Chỉ xưởng đón khách
+          />{' '}
+          {t('craftVillage.visitorFriendlyWorkshopsOnly')}{' '}
         </label>
         <Resource state={categories}>
           {(rows) => (
-            <Field label="Danh mục">
+            <Field label={t('quotes.category')}>
               {(props) => (
                 <select
                   {...props}
                   value={params.get('categoryId') ?? ''}
                   onChange={(event) => filter('categoryId', event.target.value)}
                 >
-                  <option value="">Tất cả danh mục</option>
-                  {rows.map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.name}
-                    </option>
-                  ))}
+                  <option value="">{t('craftVillage.allCategories')}</option>
+                  {localize(
+                    rows.map((row) => (
+                      <option key={row.id} value={row.id}>
+                        {localize(row.name)}
+                      </option>
+                    )),
+                  )}
                 </select>
               )}
             </Field>
           )}
         </Resource>
       </div>
-      <div className={styles.legend} aria-label="Chú giải bản đồ">
-        <span>Đón khách tham quan</span>
-        <span>Chưa đón khách</span>
+      <div className={styles.legend} aria-label={t('craftVillage.mapLegend')}>
+        <span>{t('craftVillage.openToVisitors')}</span>
+        <span>{t('craftVillage.closedToVisitors')}</span>
       </div>
       <Resource state={state}>
         {(entries) =>
@@ -65,21 +69,24 @@ export function Village() {
             <div className={styles.layout}>
               <VillageMap entries={entries} selected={selected} />
               <ul className={styles.list}>
-                {entries.map((entry) => (
-                  <li className="panel stack" key={entry.slug}>
-                    <strong>
-                      <Link to={'/xuong/' + entry.slug}>{entry.name}</Link>
-                    </strong>
-                    <span>{todayHours(entry)}</span>
-                    <Button variant="secondary" onClick={() => setSelected({ slug: entry.slug })}>
-                      Xem trên bản đồ
-                    </Button>
-                  </li>
-                ))}
+                {localize(
+                  entries.map((entry) => (
+                    <li className="panel stack" key={entry.slug}>
+                      <strong>
+                        <Link to={'/xuong/' + entry.slug}>{localize(entry.name)}</Link>
+                      </strong>
+                      <span>{localize(todayHours(entry))}</span>
+                      <Button variant="secondary" onClick={() => setSelected({ slug: entry.slug })}>
+                        {' '}
+                        {t('craftVillage.showOnMap')}{' '}
+                      </Button>
+                    </li>
+                  )),
+                )}
               </ul>
             </div>
           ) : (
-            <p>Chưa có xưởng công khai với tọa độ phù hợp.</p>
+            <p>{t('craftVillage.noPublicWorkshopsHaveSuitableCoordinates')}</p>
           )
         }
       </Resource>

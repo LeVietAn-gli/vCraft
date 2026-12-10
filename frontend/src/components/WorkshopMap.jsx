@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -27,7 +28,7 @@ export function coordinates(latitude, longitude) {
 }
 
 export function todayHours(workshop) {
-  if (!workshop.isOpenForVisit) return 'Xưởng chưa đón khách'
+  if (!workshop.isOpenForVisit) return t('craftVillage.workshopIsClosedToVisitors')
   const day = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Ho_Chi_Minh',
     weekday: 'short',
@@ -36,11 +37,12 @@ export function todayHours(workshop) {
     .toLowerCase()
   const slots = workshop.openingHours?.[day] ?? []
   return slots.length
-    ? 'Hôm nay · ' + slots.map(([start, end]) => start + '–' + end).join(', ')
-    : 'Hôm nay không có lịch tham quan'
+    ? t('craftVillage.today') + slots.map(([start, end]) => start + '–' + end).join(', ')
+    : t('craftVillage.noVisitsScheduledToday')
 }
 
 function useMap(center) {
+  const language = useLanguage()
   const node = useRef(null)
   const [map, setMap] = useState(null)
   useEffect(() => {
@@ -49,6 +51,10 @@ function useMap(center) {
       minZoom: 2,
       zoomAnimation: false,
     }).setView(center, 15)
+    instance.zoomControl.remove()
+    L.control
+      .zoom({ zoomInTitle: t('common.zoomIn'), zoomOutTitle: t('common.zoomOut') })
+      .addTo(instance)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution:
@@ -61,7 +67,7 @@ function useMap(center) {
       observer.disconnect()
       instance.remove()
     }
-  }, [center])
+  }, [center, language])
   return [node, map]
 }
 
@@ -75,26 +81,27 @@ function popup(workshop) {
     content.append(image)
   }
   const title = document.createElement('strong')
-  title.textContent = workshop.name
+  title.textContent = localize(workshop.name)
   content.append(title)
   if (workshop.description) {
     const description = document.createElement('p')
     description.textContent =
-      workshop.description.length > 140
-        ? workshop.description.slice(0, 140) + '…'
-        : workshop.description
+      localize(workshop.description).length > 140
+        ? localize(workshop.description).slice(0, 140) + '…'
+        : localize(workshop.description)
     content.append(description)
   }
   const hours = document.createElement('p')
   hours.textContent = todayHours(workshop)
   const detail = document.createElement('a')
   detail.href = '/xuong/' + encodeURIComponent(workshop.slug)
-  detail.textContent = 'Xem hồ sơ xưởng'
+  detail.textContent = t('craftVillage.viewWorkshopProfile')
   content.append(hours, detail)
   return content
 }
 
 export function VillageMap({ entries, selected }) {
+  useLanguage()
   const [node, map] = useMap(villageCenter)
   const markers = useRef(new Map())
   useEffect(() => {
@@ -107,12 +114,12 @@ export function VillageMap({ entries, selected }) {
       if (!position) continue
       const marker = L.marker(position, {
         icon: workshop.isOpenForVisit ? visitIcon : closedIcon,
-        alt: workshop.name,
-        title: workshop.name,
+        alt: localize(workshop.name),
+        title: localize(workshop.name),
       })
         .bindPopup(popup(workshop))
         .addTo(layer)
-      marker.getElement()?.setAttribute('aria-label', workshop.name)
+      marker.getElement()?.setAttribute('aria-label', localize(workshop.name))
       current.set(workshop.slug, marker)
     }
     if (current.size)
@@ -129,10 +136,18 @@ export function VillageMap({ entries, selected }) {
     }
   }, [map, entries, node, selected])
 
-  return <div ref={node} className={styles.map} role="region" aria-label="Bản đồ các xưởng gốm" />
+  return (
+    <div
+      ref={node}
+      className={styles.map}
+      role="region"
+      aria-label={t('craftVillage.potteryWorkshopMap')}
+    />
+  )
 }
 
 export function CoordinateMap({ latitude, longitude, onPick, disabled }) {
+  useLanguage()
   const [center] = useState(() => coordinates(latitude, longitude) ?? villageCenter)
   const [node, map] = useMap(center)
   useEffect(() => {
@@ -155,6 +170,11 @@ export function CoordinateMap({ latitude, longitude, onPick, disabled }) {
   }, [map, latitude, longitude])
 
   return (
-    <div ref={node} className={styles.picker} role="region" aria-label="Bản đồ chọn tọa độ xưởng" />
+    <div
+      ref={node}
+      className={styles.picker}
+      role="region"
+      aria-label={t('craftVillage.chooseWorkshopCoordinatesOnTheMap')}
+    />
   )
 }

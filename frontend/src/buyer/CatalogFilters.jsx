@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Field, Resource } from '../components/UI.jsx'
@@ -5,6 +6,7 @@ import { useResource } from '../api/useResource.js'
 import { Input } from './BuyerUI.jsx'
 
 function SearchForm({ params, apply, categories }) {
+  useLanguage()
   const initialWorkshop = params.get('workshop') || ''
   const [term, setTerm] = useState(initialWorkshop),
     [lookup, setLookup] = useState('')
@@ -31,7 +33,7 @@ function SearchForm({ params, apply, categories }) {
         matches.find(({ id }) => id === params.get('categoryId')) ??
         (matches.length === 1 ? matches[0] : undefined)
       if (!selected) {
-        setError('Chọn một danh mục trong danh sách gợi ý.')
+        setError(t('products.selectACategoryFromTheSuggestions'))
         return
       }
       next.set('categoryId', selected.id)
@@ -40,7 +42,7 @@ function SearchForm({ params, apply, categories }) {
     const match =
       workshopHints.find((w) => w.slug === term) ?? (names.length === 1 ? names[0] : null)
     if (term && !chosen && !match) {
-      setError('Chọn một xưởng trong danh sách gợi ý.')
+      setError(t('products.selectAWorkshopFromTheSuggestions'))
       return
     }
     if (term) next.set('workshop', chosen || match.slug)
@@ -49,7 +51,7 @@ function SearchForm({ params, apply, categories }) {
       next.has('maxPrice') &&
       Number(next.get('minPrice')) > Number(next.get('maxPrice'))
     ) {
-      setError('Giá tối đa phải lớn hơn hoặc bằng giá tối thiểu.')
+      setError(t('products.maximumPriceMustBeAtLeastTheMinimumPrice'))
       return
     }
     setError('')
@@ -58,8 +60,13 @@ function SearchForm({ params, apply, categories }) {
   return (
     <form className="panel stack" onSubmit={submit}>
       <div className="buyerInfo">
-        <Input label="Tìm sản phẩm" name="q" maxLength={100} defaultValue={params.get('q') || ''} />
-        <Field label="Tìm danh mục">
+        <Input
+          label={t('products.searchProducts')}
+          name="q"
+          maxLength={100}
+          defaultValue={params.get('q') || ''}
+        />
+        <Field label={t('products.searchCategories')}>
           {(props) => (
             <input
               {...props}
@@ -71,11 +78,13 @@ function SearchForm({ params, apply, categories }) {
           )}
         </Field>
         <datalist id="buyer-category-hints">
-          {categories.map((category) => (
-            <option key={category.id} value={category.id} label={category.name} />
-          ))}
+          {localize(
+            categories.map((category) => (
+              <option key={category.id} value={category.id} label={localize(category.name)} />
+            )),
+          )}
         </datalist>
-        <Field label="Tìm xưởng">
+        <Field label={t('products.searchWorkshops')}>
           {(props) => (
             <input
               {...props}
@@ -91,14 +100,16 @@ function SearchForm({ params, apply, categories }) {
           )}
         </Field>
         <datalist id="buyer-workshop-hints">
-          {workshopHints.map((w) => (
-            <option key={w.slug} value={w.slug} label={w.name}>
-              {w.name}
-            </option>
-          ))}
+          {localize(
+            workshopHints.map((w) => (
+              <option key={w.slug} value={w.slug} label={localize(w.name)}>
+                {localize(w.name)}
+              </option>
+            )),
+          )}
         </datalist>
         <Input
-          label="Giá từ (VND)"
+          label={t('products.priceFromVnd')}
           type="number"
           name="minPrice"
           min="0"
@@ -107,7 +118,7 @@ function SearchForm({ params, apply, categories }) {
           defaultValue={params.get('minPrice') || ''}
         />
         <Input
-          label="Giá đến (VND)"
+          label={t('products.priceToVnd')}
           type="number"
           name="maxPrice"
           min="0"
@@ -115,40 +126,48 @@ function SearchForm({ params, apply, categories }) {
           step=".01"
           defaultValue={params.get('maxPrice') || ''}
         />
-        <Field label="Sắp xếp">
+        <Field label={t('products.sortBy')}>
           {(props) => (
             <select {...props} name="sort" defaultValue={params.get('sort') || ''}>
-              <option value="">Mới nhất</option>
-              <option value="price">Giá tăng dần</option>
-              <option value="-price">Giá giảm dần</option>
-              <option value="name">Tên A–Z</option>
+              <option value="">{t('products.newest')}</option>
+              <option value="price">{t('products.priceLowToHigh')}</option>
+              <option value="-price">{t('products.priceHighToLow')}</option>
+              <option value="name">{t('products.nameAZ')}</option>
             </select>
           )}
         </Field>
       </div>
-      {term && hints.error && (
-        <p className="error" role="alert">
-          {hints.error.message}{' '}
-          <button type="button" onClick={hints.reload}>
-            Thử lại gợi ý
-          </button>
-        </p>
+      {localize(
+        term && hints.error && (
+          <p className="error" role="alert">
+            {localize(hints.error.message)}
+            {localize(' ')}
+            <button type="button" onClick={hints.reload}>
+              {' '}
+              {t('products.retrySuggestions')}{' '}
+            </button>
+          </p>
+        ),
       )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+      {localize(
+        error && (
+          <p role="alert" className="error">
+            {localize(error)}
+          </p>
+        ),
       )}
       <div className="actions">
-        <Button type="submit">Áp dụng bộ lọc</Button>
+        <Button type="submit">{t('products.applyFilters')}</Button>
         <Button to="/kham-pha" variant="secondary">
-          Xóa bộ lọc
+          {' '}
+          {t('products.clearFilters')}{' '}
         </Button>
       </div>
     </form>
   )
 }
 export function CatalogFilters() {
+  useLanguage()
   const [params, setParams] = useSearchParams()
   const categories = useResource('/categories')
   return (

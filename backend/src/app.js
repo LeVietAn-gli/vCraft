@@ -26,10 +26,12 @@ export function createApp({
   origin,
   frontend,
   installSession,
+  trustProxy = 0,
   supplementalRoutes,
 }) {
   const app = express()
   app.disable('x-powered-by')
+  if (trustProxy) app.set('trust proxy', trustProxy)
   app.use((_req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff')
     next()

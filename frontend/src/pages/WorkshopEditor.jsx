@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { MediaUpload } from '../components/MediaUpload.jsx'
 import { useCallback, useRef, useState } from 'react'
 import { apiFetch } from '../api/client.js'
@@ -8,21 +9,22 @@ import styles from './WorkshopEditor.module.css'
 
 const path = '/me/workshop'
 export const week = Object.entries({
-  mon: 'Thứ Hai',
-  tue: 'Thứ Ba',
-  wed: 'Thứ Tư',
-  thu: 'Thứ Năm',
-  fri: 'Thứ Sáu',
-  sat: 'Thứ Bảy',
-  sun: 'Chủ nhật',
+  mon: t('craftVillage.monday'),
+  tue: t('craftVillage.tuesday'),
+  wed: t('craftVillage.wednesday'),
+  thu: t('craftVillage.thursday'),
+  fri: t('craftVillage.friday'),
+  sat: t('craftVillage.saturday'),
+  sun: t('craftVillage.sunday'),
 })
 const statusText = {
-  PENDING: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt · đang hiển thị công khai',
-  REJECTED: 'Đã từ chối',
+  PENDING: t('craftVillage.pendingApproval'),
+  APPROVED: t('craftVillage.approvedPubliclyVisible'),
+  REJECTED: t('quotes.rejected'),
 }
 
 function Profile({ workshop, categories, save, busy, validation }) {
+  useLanguage()
   const [hours, setHours] = useState(workshop.openingHours)
   const [position, setPosition] = useState({
     latitude: workshop.latitude ?? '',
@@ -62,85 +64,91 @@ function Profile({ workshop, categories, save, busy, validation }) {
   }
   return (
     <form ref={form} className="panel stack" onSubmit={submit}>
-      <h2>Thông tin xưởng</h2>
+      <h2>{t('craftVillage.workshopInformation')}</h2>
       <fieldset className={styles.fields} disabled={busy}>
-        <legend className={styles.visuallyHidden}>Nội dung hồ sơ</legend>
-        {[
-          ['name', 'Tên xưởng', true, 255],
-          ['address', 'Địa chỉ', true, 300],
-          ['description', 'Giới thiệu xưởng', false, 2000],
-          ['history', 'Lịch sử gia đình', false, 10000],
-        ].map(([name, label, required, maxLength]) => (
-          <Field key={name} label={label} error={errors[name]}>
-            {(props) =>
-              name === 'name' || name === 'address' ? (
-                <input
-                  {...props}
-                  name={name}
-                  required={required}
-                  maxLength={maxLength}
-                  defaultValue={workshop[name]}
-                />
-              ) : (
-                <textarea
-                  {...props}
-                  name={name}
-                  rows="4"
-                  maxLength={maxLength}
-                  defaultValue={workshop[name]}
-                />
-              )
-            }
-          </Field>
-        ))}
-        <div className={styles.pair}>
-          {[
-            ['latitude', 'Vĩ độ', 85],
-            ['longitude', 'Kinh độ', 180],
-          ].map(([name, label, max]) => (
-            <Field key={name} label={label} error={errors[name]}>
-              {(props) => (
-                <input
-                  {...props}
-                  name={name}
-                  type="number"
-                  step="any"
-                  min={-max}
-                  max={max}
-                  value={position[name]}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    setPosition((old) => ({ ...old, [name]: value }))
-                  }}
-                />
-              )}
+        <legend className={styles.visuallyHidden}>{t('craftVillage.profileContent')}</legend>
+        {localize(
+          [
+            ['name', t('auth.workshopName'), true, 255],
+            ['address', t('craftVillage.address'), true, 300],
+            ['description', t('craftVillage.workshopIntroduction'), false, 2000],
+            ['history', t('craftVillage.familyHistory'), false, 10000],
+          ].map(([name, label, required, maxLength]) => (
+            <Field key={name} label={localize(label)} error={localize(errors[name])}>
+              {(props) =>
+                name === 'name' || name === 'address' ? (
+                  <input
+                    {...props}
+                    name={name}
+                    required={required}
+                    maxLength={maxLength}
+                    defaultValue={workshop[name]}
+                  />
+                ) : (
+                  <textarea
+                    {...props}
+                    name={name}
+                    rows="4"
+                    maxLength={maxLength}
+                    defaultValue={workshop[name]}
+                  />
+                )
+              }
             </Field>
-          ))}
+          )),
+        )}
+        <div className={styles.pair}>
+          {localize(
+            [
+              ['latitude', t('craftVillage.latitude'), 85],
+              ['longitude', t('craftVillage.longitude'), 180],
+            ].map(([name, label, max]) => (
+              <Field key={name} label={localize(label)} error={localize(errors[name])}>
+                {(props) => (
+                  <input
+                    {...props}
+                    name={name}
+                    type="number"
+                    step="any"
+                    min={-max}
+                    max={max}
+                    value={position[name]}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setPosition((old) => ({ ...old, [name]: value }))
+                    }}
+                  />
+                )}
+              </Field>
+            )),
+          )}
         </div>
-        <p>Chọn vị trí trên bản đồ hoặc nhập vĩ độ và kinh độ.</p>
+        <p>{t('craftVillage.selectAMapLocationOrEnterLatitudeAndLongitude')}</p>
         <CoordinateMap {...position} onPick={choosePosition} disabled={busy} />
         <fieldset className={styles.group}>
-          <legend>Danh mục xưởng thực hiện</legend>
-          {categories.map((category) => (
-            <label className={styles.checkbox} key={category.id}>
-              <input
-                type="checkbox"
-                name="categoryIds"
-                value={category.id}
-                defaultChecked={workshop.categoryIds.includes(category.id)}
-              />
-              {category.name}
-            </label>
-          ))}
-          {!categories.length && <p>Chưa có danh mục.</p>}
+          <legend>{t('craftVillage.workshopCategories')}</legend>
+          {localize(
+            categories.map((category) => (
+              <label className={styles.checkbox} key={category.id}>
+                <input
+                  type="checkbox"
+                  name="categoryIds"
+                  value={category.id}
+                  defaultChecked={workshop.categoryIds.includes(category.id)}
+                />
+                {localize(category.name)}
+              </label>
+            )),
+          )}
+          {localize(!categories.length && <p>{t('craftVillage.noCategoriesYet')}</p>)}
         </fieldset>
         <label className={styles.checkbox}>
-          <input type="checkbox" name="acceptsOrders" defaultChecked={workshop.acceptsOrders} />{' '}
-          Nhận yêu cầu đặt hàng
+          <input type="checkbox" name="acceptsOrders" defaultChecked={workshop.acceptsOrders} />
+          {localize(' ')} {t('craftVillage.acceptOrderRequests')}{' '}
         </label>
         <label className={styles.checkbox}>
-          <input type="checkbox" name="isOpenForVisit" defaultChecked={workshop.isOpenForVisit} />{' '}
-          Đón khách tham quan
+          <input type="checkbox" name="isOpenForVisit" defaultChecked={workshop.isOpenForVisit} />
+          {localize(' ')} {t('craftVillage.openToVisitors')}{' '}
         </label>
         <fieldset
           className={styles.group}
@@ -148,84 +156,102 @@ function Profile({ workshop, categories, save, busy, validation }) {
           tabIndex={-1}
           aria-describedby={errors.openingHours ? 'hours-error' : undefined}
         >
-          <legend>Giờ tham quan theo giờ Việt Nam</legend>
-          {errors.openingHours && (
-            <p id="hours-error" className="error" role="alert">
-              {errors.openingHours}
-            </p>
+          <legend>{t('craftVillage.visitingHoursInVietnamTime')}</legend>
+          {localize(
+            errors.openingHours && (
+              <p id="hours-error" className="error" role="alert">
+                {localize(errors.openingHours)}
+              </p>
+            ),
           )}
-          {week.map(([day, label]) => {
-            const slots = hours[day] ?? []
-            const error = errors['openingHours.' + day]
-            return (
-              <div
-                key={day}
-                className={styles.day}
-                role="group"
-                aria-label={label}
-                tabIndex={-1}
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? day + '-error' : undefined}
-              >
-                <strong aria-hidden="true">{label}</strong>
-                {error && (
-                  <p id={day + '-error'} className="error" role="alert">
-                    {error}
-                  </p>
-                )}
-                {slots.map((slot, index) => (
-                  <div key={index} className={styles.slot}>
-                    {['Bắt đầu', 'Kết thúc'].map((title, position) => (
-                      <Field
-                        key={title}
-                        label={title}
-                        error={errors['openingHours.' + day + '.' + index + '.' + position]}
-                      >
-                        {(props) => (
-                          <input
-                            {...props}
-                            type="time"
-                            required
-                            value={slot[position]}
-                            onChange={(event) => {
-                              const value = event.target.value
-                              changeDay(day, (current) =>
-                                current.map((row, rowIndex) =>
-                                  rowIndex === index
-                                    ? row.map((old, cell) => (cell === position ? value : old))
-                                    : row,
-                                ),
-                              )
-                            }}
-                          />
-                        )}
-                      </Field>
-                    ))}
-                    <Button
-                      variant="secondary"
-                      aria-label={`Bỏ khung giờ ${index + 1} của ${label}`}
-                      onClick={() =>
-                        changeDay(day, (current) => current.filter((_, i) => i !== index))
-                      }
-                    >
-                      Bỏ
-                    </Button>
-                  </div>
-                ))}
-                <Button
-                  variant="secondary"
-                  disabled={slots.length >= 4}
-                  onClick={() => changeDay(day, (current) => [...current, ['08:00', '12:00']])}
+          {localize(
+            week.map(([day, label]) => {
+              const slots = hours[day] ?? []
+              const error = errors['openingHours.' + day]
+              return (
+                <div
+                  key={day}
+                  className={styles.day}
+                  role="group"
+                  aria-label={localize(label)}
+                  tabIndex={-1}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? day + '-error' : undefined}
                 >
-                  Thêm khung giờ
-                </Button>
-              </div>
-            )
-          })}
+                  <strong aria-hidden="true">{localize(label)}</strong>
+                  {localize(
+                    error && (
+                      <p id={day + '-error'} className="error" role="alert">
+                        {localize(error)}
+                      </p>
+                    ),
+                  )}
+                  {localize(
+                    slots.map((slot, index) => (
+                      <div key={index} className={styles.slot}>
+                        {localize(
+                          [t('quotes.started'), t('craftVillage.end')].map((title, position) => (
+                            <Field
+                              key={title}
+                              label={localize(title)}
+                              error={localize(
+                                errors['openingHours.' + day + '.' + index + '.' + position],
+                              )}
+                            >
+                              {(props) => (
+                                <input
+                                  {...props}
+                                  type="time"
+                                  required
+                                  value={slot[position]}
+                                  onChange={(event) => {
+                                    const value = event.target.value
+                                    changeDay(day, (current) =>
+                                      current.map((row, rowIndex) =>
+                                        rowIndex === index
+                                          ? row.map((old, cell) =>
+                                              cell === position ? value : old,
+                                            )
+                                          : row,
+                                      ),
+                                    )
+                                  }}
+                                />
+                              )}
+                            </Field>
+                          )),
+                        )}
+                        <Button
+                          variant="secondary"
+                          aria-label={localize(
+                            t('common.removeTimeSlot', { index: index + 1, day: localize(label) }),
+                          )}
+                          onClick={() =>
+                            changeDay(day, (current) => current.filter((_, i) => i !== index))
+                          }
+                        >
+                          {' '}
+                          {t('products.remove')}{' '}
+                        </Button>
+                      </div>
+                    )),
+                  )}
+                  <Button
+                    variant="secondary"
+                    disabled={slots.length >= 4}
+                    onClick={() => changeDay(day, (current) => [...current, ['08:00', '12:00']])}
+                  >
+                    {' '}
+                    {t('craftVillage.addTimeSlot')}{' '}
+                  </Button>
+                </div>
+              )
+            }),
+          )}
         </fieldset>
         <div>
           <Button type="submit" disabled={busy}>
-            {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
+            {localize(busy ? t('common.saving') : t('craftVillage.saveProfile'))}
           </Button>
         </div>
       </fieldset>
@@ -234,6 +260,7 @@ function Profile({ workshop, categories, save, busy, validation }) {
 }
 
 function Editor({ initial, categories }) {
+  useLanguage()
   const [workshop, setWorkshop] = useState(initial)
   const [active, setActive] = useState(null)
   const [notice, setNotice] = useState('')
@@ -285,7 +312,7 @@ function Editor({ initial, categories }) {
       () => apiFetch(path + '/images/order', { method: 'PATCH', body: { ids } }),
       ({ data }) => {
         setWorkshop((row) => ({ ...row, images: data }))
-        setNotice('Đã lưu thứ tự ảnh.')
+        setNotice(t('craftVillage.photoOrderSaved'))
       },
     )
   }
@@ -297,26 +324,31 @@ function Editor({ initial, categories }) {
       () => apiFetch(path + '/' + key + '/' + id, { method: 'DELETE' }),
       () => {
         setWorkshop((row) => ({ ...row, [key]: row[key].filter((entry) => entry.id !== id) }))
-        setNotice('Đã xóa ảnh.')
+        setNotice(t('craftVillage.photoDeleted'))
       },
     )
   }
   return (
     <>
-      <h1>Hồ sơ xưởng của tôi</h1>
+      <h1>{t('craftVillage.myWorkshopProfile')}</h1>
       <p>
-        <strong>{statusText[workshop.status]}</strong>
+        <strong>{localize(statusText[workshop.status])}</strong>
       </p>
-      {workshop.status === 'PENDING' && (
-        <p>Bạn có thể bổ sung hồ sơ. Khách chỉ xem được sau khi Ban quản lý duyệt.</p>
+      {localize(
+        workshop.status === 'PENDING' && (
+          <p>{t('craftVillage.youCanCompleteYourProfileVisitorsCanViewIt')}</p>
+        ),
       )}
-      {locked && <p>{workshop.rejectionReason}</p>}
-      {workshop.status === 'APPROVED' && (
-        <p>
-          <Button to={'/xuong/' + workshop.slug} variant="secondary">
-            Xem hồ sơ công khai
-          </Button>
-        </p>
+      {localize(locked && <p>{localize(workshop.rejectionReason)}</p>)}
+      {localize(
+        workshop.status === 'APPROVED' && (
+          <p>
+            <Button to={'/xuong/' + workshop.slug} variant="secondary">
+              {' '}
+              {t('craftVillage.viewPublicProfile')}{' '}
+            </Button>
+          </p>
+        ),
       )}
       <div className="stack">
         <Profile
@@ -330,126 +362,152 @@ function Editor({ initial, categories }) {
               () => apiFetch(path, { method: 'PATCH', body }),
               ({ data }) => {
                 setWorkshop(data)
-                setNotice('Đã lưu hồ sơ xưởng.')
+                setNotice(t('craftVillage.workshopProfileSaved'))
               },
               focus,
             )
           }
         />
-        {profileError && (
-          <p className="error" role="alert">
-            {profileError.message}
-          </p>
+        {localize(
+          profileError && (
+            <p className="error" role="alert">
+              {localize(profileError.message)}
+            </p>
+          ),
         )}
         <section className="panel stack">
-          <h2>Ảnh xưởng</h2>
-          {mediaErrors.images && (
-            <p className="error" role="alert">
-              {mediaErrors.images.message}
-            </p>
+          <h2>{t('craftVillage.workshopPhotos')}</h2>
+          {localize(
+            mediaErrors.images && (
+              <p className="error" role="alert">
+                {localize(mediaErrors.images.message)}
+              </p>
+            ),
           )}
-          {!locked && (
-            <MediaUpload
-              busy={Boolean(active)}
-              maximumMb={workshop.maxUploadMb}
-              run={(body, done) => upload(false, body, done)}
-            />
+          {localize(
+            !locked && (
+              <MediaUpload
+                busy={Boolean(active)}
+                maximumMb={workshop.maxUploadMb}
+                run={(body, done) => upload(false, body, done)}
+              />
+            ),
           )}
-          {workshop.images.length === 0 && <p>Chưa có ảnh xưởng.</p>}
+          {localize(workshop.images.length === 0 && <p>{t('craftVillage.noWorkshopPhotosYet')}</p>)}
           <div className={styles.album}>
-            {workshop.images.map((entry, index) => (
-              <article key={entry.id}>
-                <Picture
-                  src={entry.thumbUrl}
-                  alt={entry.altText}
-                  width="400"
-                  height="300"
-                  loading="lazy"
-                />
-                <p>{entry.altText}</p>
-                {!locked && (
-                  <div className="actions">
-                    <Button
-                      variant="secondary"
-                      disabled={Boolean(active) || index === 0}
-                      aria-label={'Đưa lên ảnh ' + (index + 1)}
-                      onClick={() => move(index, -1)}
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      disabled={Boolean(active) || index === workshop.images.length - 1}
-                      aria-label={'Đưa xuống ảnh ' + (index + 1)}
-                      onClick={() => move(index, 1)}
-                    >
-                      ↓
-                    </Button>
+            {localize(
+              workshop.images.map((entry, index) => (
+                <article key={entry.id}>
+                  <Picture
+                    src={entry.thumbUrl}
+                    alt={localize(entry.altText)}
+                    width="400"
+                    height="300"
+                    loading="lazy"
+                  />
+                  <p>{localize(entry.altText)}</p>
+                  {localize(
+                    !locked && (
+                      <div className="actions">
+                        <Button
+                          variant="secondary"
+                          disabled={Boolean(active) || index === 0}
+                          aria-label={localize(t('products.movePhotoUp') + (index + 1))}
+                          onClick={() => move(index, -1)}
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          disabled={Boolean(active) || index === workshop.images.length - 1}
+                          aria-label={localize(t('craftVillage.movePhotoDown') + (index + 1))}
+                          onClick={() => move(index, 1)}
+                        >
+                          ↓
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          disabled={Boolean(active)}
+                          aria-label={localize(t('community.deletePhoto') + (index + 1))}
+                          onClick={() => setDeleting({ key: 'images', id: entry.id })}
+                        >
+                          {' '}
+                          {t('craftVillage.delete')}{' '}
+                        </Button>
+                      </div>
+                    ),
+                  )}
+                </article>
+              )),
+            )}
+          </div>
+        </section>
+        <section className="panel stack">
+          <h2>{t('craftVillage.qualityCertificates')}</h2>
+          {localize(
+            mediaErrors.certificates && (
+              <p className="error" role="alert">
+                {localize(mediaErrors.certificates.message)}
+              </p>
+            ),
+          )}
+          {localize(
+            !locked && (
+              <MediaUpload
+                certificate
+                busy={Boolean(active)}
+                maximumMb={workshop.maxUploadMb}
+                run={(body, done) => upload(true, body, done)}
+              />
+            ),
+          )}
+          {localize(
+            workshop.certificates.length === 0 && <p>{t('craftVillage.noCertificatesYet')}</p>,
+          )}
+          {localize(
+            workshop.certificates.map((entry) => (
+              <div className="actions" key={entry.id}>
+                <a href={entry.fileUrl}>
+                  {localize(entry.title)} · {localize(entry.issuer)}
+                </a>
+                {localize(
+                  !locked && (
                     <Button
                       variant="secondary"
                       disabled={Boolean(active)}
-                      aria-label={'Xóa ảnh ' + (index + 1)}
-                      onClick={() => setDeleting({ key: 'images', id: entry.id })}
+                      onClick={() => setDeleting({ key: 'certificates', id: entry.id })}
                     >
-                      Xóa
+                      {' '}
+                      {t('craftVillage.deleteCertificate')}{' '}
                     </Button>
-                  </div>
+                  ),
                 )}
-              </article>
-            ))}
-          </div>
-        </section>
-        <section className="panel stack">
-          <h2>Chứng nhận chất lượng</h2>
-          {mediaErrors.certificates && (
-            <p className="error" role="alert">
-              {mediaErrors.certificates.message}
-            </p>
+              </div>
+            )),
           )}
-          {!locked && (
-            <MediaUpload
-              certificate
-              busy={Boolean(active)}
-              maximumMb={workshop.maxUploadMb}
-              run={(body, done) => upload(true, body, done)}
-            />
-          )}
-          {workshop.certificates.length === 0 && <p>Chưa có chứng nhận.</p>}
-          {workshop.certificates.map((entry) => (
-            <div className="actions" key={entry.id}>
-              <a href={entry.fileUrl}>
-                {entry.title} · {entry.issuer}
-              </a>
-              {!locked && (
-                <Button
-                  variant="secondary"
-                  disabled={Boolean(active)}
-                  onClick={() => setDeleting({ key: 'certificates', id: entry.id })}
-                >
-                  Xóa chứng nhận
-                </Button>
-              )}
-            </div>
-          ))}
         </section>
-        <p role="status">{notice}</p>
+        <p role="status">{localize(notice)}</p>
       </div>
-      {deleting && (
-        <Dialog title="Xác nhận xóa ảnh" close={() => setDeleting(null)}>
-          <p>Ảnh sẽ được gỡ khỏi hồ sơ của xưởng.</p>
-          <div className="actions">
-            <Button onClick={remove}>Xóa ảnh</Button>
-            <Button variant="secondary" onClick={() => setDeleting(null)}>
-              Hủy
-            </Button>
-          </div>
-        </Dialog>
+      {localize(
+        deleting && (
+          <Dialog title={t('community.confirmPhotoDeletion')} close={() => setDeleting(null)}>
+            <p>{t('craftVillage.thePhotoWillBeRemovedFromTheWorkshopProfile')}</p>
+            <div className="actions">
+              <Button onClick={remove}>{t('community.deletePhoto2')}</Button>
+              <Button variant="secondary" onClick={() => setDeleting(null)}>
+                {' '}
+                {t('craftVillage.cancel')}{' '}
+              </Button>
+            </div>
+          </Dialog>
+        ),
       )}
     </>
   )
 }
 
 export default function WorkshopEditor() {
+  useLanguage()
   const profile = useResource(path)
   const categories = useResource('/categories')
   return (

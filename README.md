@@ -57,6 +57,21 @@ npm run dev
 
 Mở [http://localhost:5173](http://localhost:5173). Dùng **Đăng ký** để tạo tài khoản Buyer hoặc Artisan. Hồ sơ của Artisan mới đăng ký cần được Admin duyệt trước khi xuất hiện công khai.
 
+Hướng dẫn ngôn ngữ, theme và Google nằm trong [I18N_THEME_VCRAFT.md](docs/I18N_THEME_VCRAFT.md). Báo cáo rà soát nằm trong [RA_SOAT_I18N_THEME.md](docs/RA_SOAT_I18N_THEME.md).
+
+## Nâng cấp tài khoản trên dự án đang chạy
+
+Giữ `backend/.env`, database PostgreSQL hiện tại và thư mục cấu hình trong `UPLOAD_DIR`. Nếu dùng Docker Compose, khởi động database từ thư mục dự án cũ. Sau khi chép các tệp cập nhật vào thư mục gốc, chạy:
+
+```bash
+npm ci
+npm run db:generate
+npm run db:migrate
+npm run dev
+```
+
+Bỏ qua seed và các bước reset nếu database đã có tài khoản và dữ liệu. Xem [cấu hình tài khoản, Google, CAPTCHA và email](docs/TAI_KHOAN_VCRAFT.md).
+
 ## Trình diễn với dữ liệu mẫu
 
 Các tài khoản dưới đây dùng mật khẩu đã đặt trong `VCRAFT_DEMO_PASSWORD` khi nạp dữ liệu vào database mới.

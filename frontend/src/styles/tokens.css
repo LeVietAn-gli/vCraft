@@ -9,7 +9,7 @@
   --color-lam-dark: #163a5c;
   --color-terra: #a84a28;
   --color-terra-light: #f3e1d7;
-  --color-celadon: #5e7f6e;
+  --color-celadon: #496b59;
   --color-danger: #a6342b;
   --color-success: #3e6b4f;
   --color-on-photo: #fffdf9;
@@ -36,4 +36,68 @@
   --container: 75rem;
   --container-narrow: 47.5rem;
   --control: 2.75rem;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ink: #f5eee4;
+  --color-ink-soft: #c7bcb1;
+  --color-ivory: #1c1917;
+  --color-paper: #28231f;
+  --color-line: #564942;
+  --color-lam: #9fc9eb;
+  --color-lam-dark: #badbf4;
+  --color-terra: #f2ad90;
+  --color-terra-light: #422b23;
+  --color-celadon: #b5d1bf;
+  --color-danger: #ffac9f;
+  --color-success: #a3d4b1;
+}
+
+:root {
+  --shadow-color: #23181215;
+  --photo-bg: #362820;
+  --photo-overlay: #21130dd9;
+  --logo-bg: #fffdf9;
+  --map-shadow: #0006;
+  --pin-border: #fffdf9;
+  --print-bg: #ffffff;
+  --print-text: #000000;
+  --on-primary: #fffdf9;
+  --bg: var(--color-ivory);
+  --bg-elevated: var(--color-paper);
+  --surface: var(--color-paper);
+  --text: var(--color-ink);
+  --text-muted: var(--color-ink-soft);
+  --border: var(--color-line);
+  --primary: var(--color-lam);
+  --primary-contrast: var(--on-primary);
+  --overlay: var(--color-scrim);
+  --shadow: 0 20px 65px var(--shadow-color);
+}
+:root[data-theme='dark'] {
+  --shadow-color: #00000066;
+  --photo-bg: #1c1917;
+  --photo-overlay: #100c09e6;
+  --map-shadow: #00000099;
+  --on-primary: #1c1917;
+}
+
+:root {
+  --dashboard-blue: var(--color-lam);
+  --dashboard-clay: var(--color-terra);
+  --dashboard-jade: var(--color-celadon);
+  --dashboard-sand: color-mix(in srgb, var(--color-terra) 65%, var(--color-ink-soft));
+  --dashboard-ink: var(--color-lam-dark);
+  --dashboard-mist: color-mix(in srgb, var(--color-celadon) 65%, var(--color-lam));
+  --dashboard-copper: color-mix(in srgb, var(--color-terra) 65%, var(--color-celadon));
+  --dashboard-clear: transparent;
+  --dashboard-image-overlay: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  --dashboard-pattern-opacity: 0.065;
+  --dashboard-card-shadow: 0 14px 32px color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+:root[data-theme='dark'] {
+  --dashboard-pattern-opacity: 0.07;
+  --dashboard-image-overlay: color-mix(in srgb, var(--color-ivory) 16%, transparent);
+  --dashboard-card-shadow: 0 14px 32px var(--shadow-color);
 }

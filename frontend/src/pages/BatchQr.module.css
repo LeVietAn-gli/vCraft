@@ -9,7 +9,7 @@
   width: min(100%, 20rem);
   height: auto;
   aspect-ratio: 1 / 1;
-  background: white;
+  background: var(--print-bg);
 }
 @media print {
   body:has(.printPage) :global(.siteHeader),
@@ -19,8 +19,8 @@
     display: none;
   }
   body:has(.printPage) {
-    background: white;
-    color: black;
+    background: var(--print-bg);
+    color: var(--print-text);
   }
   .label {
     break-inside: avoid;

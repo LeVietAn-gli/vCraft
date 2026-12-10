@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
@@ -10,44 +11,58 @@ import { adminWorkshopPath } from './AdminArea.jsx'
 import { week } from './WorkshopEditor.jsx'
 
 const workshopStates = {
-  PENDING: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt',
-  REJECTED: 'Đã từ chối',
+  PENDING: t('craftVillage.pendingApproval'),
+  APPROVED: t('craftVillage.approved'),
+  REJECTED: t('quotes.rejected'),
 }
 
 function StatusBadge({ status }) {
-  return <span className="buyerBadge">{workshopStates[status] ?? status}</span>
+  useLanguage()
+  return <span className="buyerBadge">{localize(workshopStates[status] ?? status)}</span>
 }
 
 function Review({ workshop }) {
+  useLanguage()
   return (
     <>
-      <p>Nộp hồ sơ lúc {instant(workshop.createdAt)}</p>
-      {workshop.reviewedAt && (
-        <p>
-          {workshopStates[workshop.status]} lúc {instant(workshop.reviewedAt)}
-          {workshop.reviewedBy && ' · bởi ' + workshop.reviewedBy.fullName}
-        </p>
+      <p>
+        {t('craftVillage.submittedAt')} {localize(instant(workshop.createdAt))}
+      </p>
+      {localize(
+        workshop.reviewedAt && (
+          <p>
+            {localize(workshopStates[workshop.status])} {t('craftVillage.at')}{' '}
+            {localize(instant(workshop.reviewedAt))}
+            {localize(workshop.reviewedBy && t('craftVillage.by') + workshop.reviewedBy.fullName)}
+          </p>
+        ),
       )}
-      {workshop.rejectionReason && <p>Lý do từ chối: {workshop.rejectionReason}</p>}
+      {localize(
+        workshop.rejectionReason && (
+          <p>
+            {t('craftVillage.rejectionReason')} {localize(workshop.rejectionReason)}
+          </p>
+        ),
+      )}
     </>
   )
 }
 
 const decisions = {
   approve: {
-    title: 'Duyệt hồ sơ xưởng?',
-    confirm: 'Xác nhận duyệt',
-    done: 'Đã duyệt hồ sơ. Xưởng đã hiển thị công khai và có thể nhận lời mời báo giá.',
+    title: t('craftVillage.approveWorkshopProfile'),
+    confirm: t('craftVillage.confirmApproval'),
+    done: t('craftVillage.profileApprovedTheWorkshopIsNowPublicAndCan'),
   },
   reject: {
-    title: 'Từ chối hồ sơ xưởng?',
-    confirm: 'Xác nhận từ chối',
-    done: 'Đã từ chối hồ sơ. Nghệ nhân sẽ thấy lý do trong trang hồ sơ xưởng.',
+    title: t('craftVillage.rejectWorkshopProfile'),
+    confirm: t('quotes.confirmRejection'),
+    done: t('craftVillage.profileRejectedTheArtisanWillSeeTheReasonOn'),
   },
 }
 
 function Decision({ workshop, onDone }) {
+  useLanguage()
   const [action, setAction] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -61,7 +76,7 @@ function Decision({ workshop, onDone }) {
   }
   async function decide() {
     if (action === 'reject' && !reason.trim()) {
-      setReasonError('Nhập lý do từ chối.')
+      setReasonError(t('craftVillage.enterARejectionReason'))
       reasonInput.current?.focus()
       return
     }
@@ -78,7 +93,7 @@ function Decision({ workshop, onDone }) {
     } catch (e) {
       if (e.status === 409) {
         setAction('')
-        onDone('Hồ sơ này đã được xử lý trước đó. Trang đã tải trạng thái mới nhất.')
+        onDone(t('craftVillage.thisProfileHasAlreadyBeenProcessedTheLatestStatus'))
         return
       }
       const field = e.details?.find((detail) => detail.field === 'reason')
@@ -91,97 +106,115 @@ function Decision({ workshop, onDone }) {
   return (
     <>
       <div className="actions">
-        <Button onClick={() => open('approve')}>Duyệt</Button>
+        <Button onClick={() => open('approve')}>{t('craftVillage.approve')}</Button>
         <Button variant="secondary" onClick={() => open('reject')}>
-          Từ chối
+          {' '}
+          {t('quotes.reject')}{' '}
         </Button>
       </div>
-      {action && (
-        <Dialog
-          title={decisions[action].title}
-          close={(event) => {
-            if (busy) event.preventDefault()
-            else setAction('')
-          }}
-        >
-          {action === 'approve' ? (
-            <p>
-              <strong>{workshop.name}</strong> sẽ hiển thị công khai, được đăng sản phẩm và nhận lời
-              mời báo giá.
-            </p>
-          ) : (
-            <Field label="Lý do từ chối (bắt buộc)" error={reasonError}>
-              {(props) => (
-                <textarea
-                  {...props}
-                  ref={reasonInput}
-                  required
-                  maxLength={2000}
-                  rows={4}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-              )}
-            </Field>
-          )}
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          <div>
-            <Button disabled={busy} onClick={decide}>
-              {busy ? 'Đang gửi…' : decisions[action].confirm}
-            </Button>
-          </div>
-        </Dialog>
+      {localize(
+        action && (
+          <Dialog
+            title={localize(decisions[action].title)}
+            close={(event) => {
+              if (busy) event.preventDefault()
+              else setAction('')
+            }}
+          >
+            {localize(
+              action === 'approve' ? (
+                <p>
+                  <strong>{localize(workshop.name)}</strong>{' '}
+                  {t('craftVillage.willBePublicAndAbleToPublishProductsAnd')}{' '}
+                </p>
+              ) : (
+                <Field
+                  label={t('craftVillage.rejectionReasonRequired')}
+                  error={localize(reasonError)}
+                >
+                  {(props) => (
+                    <textarea
+                      {...props}
+                      ref={reasonInput}
+                      required
+                      maxLength={2000}
+                      rows={4}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  )}
+                </Field>
+              ),
+            )}
+            {localize(
+              error && (
+                <p role="alert" className="error">
+                  {localize(error)}
+                </p>
+              ),
+            )}
+            <div>
+              <Button disabled={busy} onClick={decide}>
+                {localize(busy ? t('craftVillage.sending') : decisions[action].confirm)}
+              </Button>
+            </div>
+          </Dialog>
+        ),
       )}
     </>
   )
 }
 
 export function AdminWorkshopList() {
+  useLanguage()
   const [params] = useSearchParams()
   const status = params.get('status') ?? 'PENDING'
   const state = useResource('/admin/workshops?' + params)
   return (
     <>
-      <h1>Duyệt hồ sơ xưởng</h1>
-      <nav className="actions" aria-label="Lọc trạng thái hồ sơ">
-        {Object.entries(workshopStates).map(([value, label]) => (
-          <Button
-            key={value}
-            variant="secondary"
-            to={adminWorkshopPath + '?status=' + value}
-            aria-current={status === value ? 'page' : undefined}
-          >
-            {label}
-          </Button>
-        ))}
+      <h1>{t('craftVillage.reviewWorkshopProfiles')}</h1>
+      <nav className="actions" aria-label={t('craftVillage.filterProfileStatus')}>
+        {localize(
+          Object.entries(workshopStates).map(([value, label]) => (
+            <Button
+              key={value}
+              variant="secondary"
+              to={adminWorkshopPath + '?status=' + value}
+              aria-current={status === value ? 'page' : undefined}
+            >
+              {localize(label)}
+            </Button>
+          )),
+        )}
       </nav>
       <Resource state={state}>
         {(rows) => (
           <>
-            {!rows.length && <p>Không có hồ sơ nào ở trạng thái này.</p>}
-            {rows.map((row) => (
-              <article className="panel buyerCard" key={row.id}>
-                <p>
-                  <StatusBadge status={row.status} />
-                </p>
-                <h2>
-                  <Link to={adminWorkshopPath + '/' + row.id}>{row.name}</Link>
-                </h2>
-                <p>
-                  {row.owner.fullName} · {row.address}
-                </p>
-                <p className="muted">
-                  {row.categories.map((category) => category.name).join(', ') ||
-                    'Chưa chọn danh mục'}{' '}
-                  · {row._count.images} ảnh · {row._count.certificates} chứng nhận
-                </p>
-                <Review workshop={row} />
-              </article>
-            ))}
+            {localize(!rows.length && <p>{t('craftVillage.noProfilesHaveThisStatus')}</p>)}
+            {localize(
+              rows.map((row) => (
+                <article className="panel buyerCard" key={row.id}>
+                  <p>
+                    <StatusBadge status={row.status} />
+                  </p>
+                  <h2>
+                    <Link to={adminWorkshopPath + '/' + row.id}>{localize(row.name)}</Link>
+                  </h2>
+                  <p>
+                    {localize(row.owner.fullName)} · {localize(row.address)}
+                  </p>
+                  <p className="muted">
+                    {localize(
+                      row.categories.map((category) => category.name).join(', ') ||
+                        t('craftVillage.noCategorySelected'),
+                    )}
+                    {localize(' ')}· {localize(row._count.images)} {t('craftVillage.photos')}{' '}
+                    {localize(row._count.certificates)} {t('craftVillage.certificates')}{' '}
+                  </p>
+                  <Review workshop={row} />
+                </article>
+              )),
+            )}
             <Pagination
               meta={state.meta}
               toPage={(page) => {
@@ -198,6 +231,7 @@ export function AdminWorkshopList() {
 }
 
 export function AdminWorkshopDetail() {
+  useLanguage()
   const { id } = useParams()
   const state = useResource('/admin/workshops/' + encodeURIComponent(id))
   const [notice, setNotice] = useState('')
@@ -207,100 +241,140 @@ export function AdminWorkshopDetail() {
       {(data) => (
         <article className="stack">
           <p>
-            <Link to={adminWorkshopPath + '?status=' + data.status}>Danh sách hồ sơ</Link>
+            <Link to={adminWorkshopPath + '?status=' + data.status}>
+              {t('craftVillage.profileList')}
+            </Link>
           </p>
           <header className="stack">
-            <h1>{data.name}</h1>
+            <h1>{localize(data.name)}</h1>
             <div className="panel">
               <p>
                 <StatusBadge status={data.status} />
               </p>
               <Review workshop={data} />
-              {data.status === 'PENDING' && (
-                <Decision
-                  workshop={data}
-                  onDone={(message) => {
-                    setNotice(message)
-                    reload()
-                  }}
-                />
+              {localize(
+                data.status === 'PENDING' && (
+                  <Decision
+                    workshop={data}
+                    onDone={(message) => {
+                      setNotice(message)
+                      reload()
+                    }}
+                  />
+                ),
               )}
             </div>
-            {notice && (
-              <p role="status" className="panel">
-                {notice}
-              </p>
+            {localize(
+              notice && (
+                <p role="status" className="panel">
+                  {localize(notice)}
+                </p>
+              ),
             )}
           </header>
           <section>
-            <h2>Chủ xưởng</h2>
-            <p>{data.owner.fullName}</p>
+            <h2>{t('craftVillage.workshopOwner')}</h2>
+            <p>{localize(data.owner.fullName)}</p>
             <p>
-              <a href={'mailto:' + data.owner.email}>{data.owner.email}</a>
-              {data.owner.phone && (
-                <>
-                  {' · '}
-                  <a href={'tel:' + data.owner.phone}>{data.owner.phone}</a>
-                </>
+              <a href={'mailto:' + data.owner.email}>{localize(data.owner.email)}</a>
+              {localize(
+                data.owner.phone && (
+                  <>
+                    {localize(' · ')}
+                    <a href={'tel:' + data.owner.phone}>{localize(data.owner.phone)}</a>
+                  </>
+                ),
               )}
             </p>
           </section>
           <section>
-            <h2>Giới thiệu</h2>
-            <p>{data.description || 'Xưởng chưa viết giới thiệu.'}</p>
+            <h2>{t('craftVillage.about')}</h2>
+            <p>
+              {localize(data.description || t('craftVillage.theWorkshopHasNotAddedAnIntroduction'))}
+            </p>
             <p className="muted">
-              Danh mục: {data.categories.map((category) => category.name).join(', ') || 'chưa chọn'}{' '}
-              · {data.acceptsOrders ? 'Đang nhận đơn sỉ' : 'Tạm ngừng nhận đơn sỉ'}
+              {' '}
+              {t('craftVillage.category')}{' '}
+              {localize(
+                data.categories.map((category) => category.name).join(', ') ||
+                  t('craftVillage.notSelected'),
+              )}
+              {localize(' ')}·{' '}
+              {localize(
+                data.acceptsOrders
+                  ? t('craftVillage.acceptingWholesaleOrders')
+                  : t('craftVillage.wholesaleOrdersPaused'),
+              )}
             </p>
           </section>
           <section>
-            <h2>Câu chuyện gia đình</h2>
-            <p>{data.history || 'Xưởng chưa ghi thêm lịch sử gia đình.'}</p>
+            <h2>{t('craftVillage.familyStory')}</h2>
+            <p>
+              {localize(data.history || t('craftVillage.theWorkshopHasNotAddedItsFamilyHistory'))}
+            </p>
           </section>
           <section>
-            <h2>Ảnh xưởng</h2>
-            {data.images.length ? <Gallery images={data.images} /> : <p>Xưởng chưa tải ảnh.</p>}
+            <h2>{t('craftVillage.workshopPhotos')}</h2>
+            {localize(
+              data.images.length ? (
+                <Gallery images={data.images} />
+              ) : (
+                <p>{t('craftVillage.noWorkshopPhotosUploadedYet')}</p>
+              ),
+            )}
           </section>
           <section>
-            <h2>Chứng nhận</h2>
-            {data.certificates.length ? (
-              <ul>
-                {data.certificates.map((entry) => (
-                  <li key={entry.id}>
-                    <a href={entry.fileUrl} target="_blank" rel="noreferrer">
-                      {entry.title} · {entry.issuer}
-                    </a>
-                    {entry.issuedAt && ' · cấp ngày ' + date(entry.issuedAt)}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Xưởng chưa tải chứng nhận.</p>
+            <h2>{t('craftVillage.certificates2')}</h2>
+            {localize(
+              data.certificates.length ? (
+                <ul>
+                  {localize(
+                    data.certificates.map((entry) => (
+                      <li key={entry.id}>
+                        <a href={entry.fileUrl} target="_blank" rel="noreferrer">
+                          {localize(entry.title)} · {localize(entry.issuer)}
+                        </a>
+                        {localize(
+                          entry.issuedAt && t('craftVillage.issuedOn') + date(entry.issuedAt),
+                        )}
+                      </li>
+                    )),
+                  )}
+                </ul>
+              ) : (
+                <p>{t('craftVillage.noCertificatesUploadedYet')}</p>
+              ),
             )}
           </section>
           <section className="stack">
-            <h2>Vị trí</h2>
-            <p>{data.address}</p>
-            {coordinates(data.latitude, data.longitude) ? (
-              <CoordinateMap latitude={data.latitude} longitude={data.longitude} disabled />
-            ) : (
-              <p>Xưởng chưa chọn tọa độ trên bản đồ.</p>
+            <h2>{t('craftVillage.location')}</h2>
+            <p>{localize(data.address)}</p>
+            {localize(
+              coordinates(data.latitude, data.longitude) ? (
+                <CoordinateMap latitude={data.latitude} longitude={data.longitude} disabled />
+              ) : (
+                <p>{t('craftVillage.theWorkshopHasNotSelectedMapCoordinates')}</p>
+              ),
             )}
           </section>
           <section>
-            <h2>Giờ tham quan</h2>
-            {data.isOpenForVisit ? (
-              <ul>
-                {week.flatMap(([key, title]) =>
-                  (data.openingHours[key] ?? []).map(([start, end]) => (
-                    <li key={key + start}>
-                      {title} · {start}–{end}
-                    </li>
-                  )),
-                )}
-              </ul>
-            ) : (
-              <p>Xưởng chưa nhận khách tham quan.</p>
+            <h2>{t('craftVillage.visitingHours')}</h2>
+            {localize(
+              data.isOpenForVisit ? (
+                <ul>
+                  {localize(
+                    week.flatMap(([key, title]) =>
+                      (data.openingHours[key] ?? []).map(([start, end]) => (
+                        <li key={key + start}>
+                          {localize(title)} · {localize(start)}–{localize(end)}
+                        </li>
+                      )),
+                    ),
+                  )}
+                </ul>
+              ) : (
+                <p>{t('craftVillage.theWorkshopIsNotReceivingVisitorsYet')}</p>
+              ),
             )}
           </section>
         </article>

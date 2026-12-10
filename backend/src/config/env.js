@@ -17,10 +17,31 @@ export function loadEnv() {
 }
 
 // Kiểm tra kiểu và định dạng cấu hình trước khi mở cổng HTTP.
+const configured = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().min(1).optional(),
+)
+const authSettings = {
+  GOOGLE_CLIENT_ID: configured,
+  GOOGLE_CLIENT_SECRET: configured,
+  TURNSTILE_SITE_KEY: configured,
+  TURNSTILE_SECRET_KEY: configured,
+  SMTP_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .url()
+      .regex(/^smtps?:\/\//)
+      .optional(),
+  ),
+  SMTP_FROM: configured,
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+}
+
 export function readConfig() {
   loadEnv()
   const values = z
     .object({
+      ...authSettings,
       DATABASE_URL: z.string().regex(/^postgres(?:ql)?:\/\//),
       APP_PUBLIC_URL: httpOrigin,
       CLIENT_ORIGIN: httpOrigin.optional(),
@@ -38,5 +59,13 @@ export function readConfig() {
       VCRAFT_DEMO_PASSWORD: process.env.VCRAFT_DEMO_PASSWORD || undefined,
       SESSION_SECRET: process.env.SESSION_SECRET || undefined,
     })
+  for (const [first, second] of [
+    ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+    ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
+    ['SMTP_URL', 'SMTP_FROM'],
+  ]) {
+    if (Boolean(values[first]) !== Boolean(values[second]))
+      throw new Error('Cấu hình đồng thời ' + first + ' và ' + second)
+  }
   return values
 }

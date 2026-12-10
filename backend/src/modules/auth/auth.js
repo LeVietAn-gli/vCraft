@@ -7,15 +7,25 @@ import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { AppError, validate } from '../../errors.js'
 
-const email = z.string().trim().toLowerCase().max(255).pipe(z.email())
-const credentials = z.strictObject({ email, password: z.string().min(1).max(128) })
+import {
+  captchaToken,
+  email,
+  installGoogle,
+  installPasswordReset,
+  newPassword,
+  verifyCaptcha,
+} from './providers.js'
+
+const credentials = z.strictObject({
+  email,
+  password: z.string().min(1).max(128),
+  remember: z.boolean().default(false),
+  captchaToken,
+})
 const registration = credentials
+  .omit({ remember: true })
   .extend({
-    password: z
-      .string()
-      .min(12)
-      .max(72)
-      .refine((value) => Buffer.byteLength(value) <= 72, 'Mật khẩu tối đa 72 byte.'),
+    password: newPassword,
     fullName: z.string().trim().min(2).max(120),
     phone: phone.optional(),
     role: z.enum(['BUYER', 'ARTISAN']).default('BUYER'),
@@ -33,7 +43,7 @@ const registration = credentials
         message: 'Nhập địa chỉ xưởng.',
       })
   })
-const profile = { id: true, email: true, fullName: true, phone: true, role: true }
+const profile = { id: true, email: true, fullName: true, phone: true, address: true, role: true }
 const loginRequired = () => new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập để tiếp tục.')
 const dummyHash = bcrypt.hashSync('vcraft-invalid-account', 10)
 const cookieName = 'vcraft.sid'
@@ -54,7 +64,10 @@ export function requireAdmin(req, res, next) {
   next()
 }
 
-export function installAuth(app, { db, connectionString, secret, secure, demoPassword }) {
+export function installAuth(
+  app,
+  { db, connectionString, secret, secure, demoPassword, publicUrl, google, turnstile, mail },
+) {
   const activeAccounts = {
     status: 'ACTIVE',
     ...(demoPassword ? {} : { NOT: { email: { endsWith: '@vcraft.local' } } }),
@@ -69,13 +82,17 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
       store,
       resave: false,
       saveUninitialized: false,
-      cookie: { httpOnly: true, sameSite: 'lax', secure, maxAge: 86400000 },
+      cookie: { httpOnly: true, sameSite: 'lax', secure },
     }),
   )
   app.use(async (req, _res, next) => {
     if (req.session.userId)
       req.user = await db.user.findFirst({
-        where: { id: req.session.userId, ...activeAccounts },
+        where: {
+          id: req.session.userId,
+          authVersion: req.session.authVersion ?? 0,
+          ...activeAccounts,
+        },
         select: profile,
       })
     next()
@@ -84,43 +101,99 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
     res.set('Cache-Control', 'private, no-store')
     next()
   })
+  async function login(req, account, remember) {
+    await new Promise((resolve, reject) =>
+      req.session.regenerate((error) => (error ? reject(error) : resolve())),
+    )
+    req.session.userId = account.id
+    req.session.authVersion = account.authVersion
+    if (remember) req.session.cookie.maxAge = 30 * 86400000
+    await new Promise((resolve, reject) =>
+      req.session.save((error) => (error ? reject(error) : resolve())),
+    )
+  }
+  app.get('/api/auth/options', (_req, res) =>
+    res.json({
+      data: {
+        google: Boolean(google),
+        reset: Boolean(mail),
+        captchaSiteKey: turnstile?.siteKey ?? null,
+      },
+    }),
+  )
+  installGoogle(app, { db, google, publicUrl, login })
+  installPasswordReset(app, { db, mail, publicUrl, secure, cookieName })
   app.get('/api/auth/me', (req, res) => {
     if (!req.user) throw loginRequired()
     res.json({ data: req.user })
   })
-  app.post('/api/auth/register', validate(registration), async (req, res) => {
-    const { password, workshopName, workshopAddress, ...account } = req.validated.body
-    if (account.email.endsWith('@vcraft.local'))
-      throw new AppError(400, 'VALIDATION_ERROR', 'Tên miền này dành cho tài khoản demo.')
-    try {
-      const user = await db.user.create({
-        data: {
-          ...account,
-          passwordHash: await bcrypt.hash(password, 12),
-          ...(account.role === 'ARTISAN' && {
-            workshop: {
-              create: {
-                name: workshopName,
-                address: workshopAddress,
-                slug: 'xuong-' + randomUUID(),
-                status: 'PENDING',
-              },
-            },
-          }),
-        },
+  app.patch(
+    '/api/auth/me',
+    requireBuyer,
+    validate(
+      z.strictObject({
+        fullName: z.string().trim().min(2).max(120),
+        phone: phone.nullable(),
+        address: z.string().trim().min(1).max(300).nullable(),
+      }),
+    ),
+    async (req, res) => {
+      const data = await db.user.update({
+        where: { id: req.user.id },
+        data: req.validated.body,
         select: profile,
       })
-      res.status(201).json({ data: user })
-    } catch (error) {
-      if (error.code === 'P2002') throw new AppError(409, 'EMAIL_TAKEN', 'Email đã được đăng ký.')
-      throw error
-    }
-  })
+      res.json({ data })
+    },
+  )
+  app.post(
+    '/api/auth/register',
+    rateLimit({
+      windowMs: 15 * 60_000,
+      limit: 20,
+      legacyHeaders: false,
+      message: {
+        error: { code: 'TOO_MANY_ATTEMPTS', message: 'Vui lòng thử lại sau.' },
+      },
+    }),
+    validate(registration),
+    async (req, res) => {
+      const { password, workshopName, workshopAddress, captchaToken, ...account } =
+        req.validated.body
+      await verifyCaptcha(turnstile, captchaToken, 'register', publicUrl)
+      if (account.email.endsWith('@vcraft.local'))
+        throw new AppError(400, 'VALIDATION_ERROR', 'Tên miền này dành cho tài khoản demo.')
+      try {
+        const user = await db.user.create({
+          data: {
+            ...account,
+            passwordHash: await bcrypt.hash(password, 12),
+            ...(account.role === 'ARTISAN' && {
+              workshop: {
+                create: {
+                  name: workshopName,
+                  address: workshopAddress,
+                  slug: 'xuong-' + randomUUID(),
+                  status: 'PENDING',
+                },
+              },
+            }),
+          },
+          select: profile,
+        })
+        res.status(201).json({ data: user })
+      } catch (error) {
+        if (error.code === 'P2002') throw new AppError(409, 'EMAIL_TAKEN', 'Email đã được đăng ký.')
+        throw error
+      }
+    },
+  )
   const limiter = rateLimit({
     windowMs: 15 * 60_000,
     limit: 10,
     skipSuccessfulRequests: true,
-    keyGenerator: (req) => req.ip ?? 'local-socket',
+    requestWasSuccessful: (_req, res) =>
+      res.statusCode < 400 || [428, 503].includes(res.statusCode),
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: {
@@ -131,10 +204,11 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
     },
   })
   app.post('/api/auth/login', limiter, validate(credentials), async (req, res) => {
-    const { email, password } = req.validated.body
+    const { email, password, remember, captchaToken } = req.validated.body
+    if (req.rateLimit.used > 5) await verifyCaptcha(turnstile, captchaToken, 'login', publicUrl)
     const account = await db.user.findFirst({
       where: { email, ...activeAccounts },
-      select: { ...profile, passwordHash: true },
+      select: { ...profile, passwordHash: true, authVersion: true },
     })
     const legacyDemo =
       demoBytes &&
@@ -146,14 +220,9 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
       : bytes.length <= 72 && (await bcrypt.compare(password, account?.passwordHash ?? dummyHash))
     if (!valid || !account)
       throw new AppError(401, 'UNAUTHENTICATED', 'Email hoặc mật khẩu chưa đúng.')
-    await new Promise((resolve, reject) =>
-      req.session.regenerate((error) => (error ? reject(error) : resolve())),
-    )
-    req.session.userId = account.id
-    await new Promise((resolve, reject) =>
-      req.session.save((error) => (error ? reject(error) : resolve())),
-    )
+    await login(req, account, remember)
     delete account.passwordHash
+    delete account.authVersion
     res.json({ data: account })
   })
   app.post('/api/auth/logout', async (req, res) => {

@@ -1,3 +1,4 @@
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
@@ -10,15 +11,20 @@ import { adminNewsPath } from './AdminArea.jsx'
 import styles from './AdminNews.module.css'
 import { maxNewsImages, newsLabels } from './news.js'
 
-const typeTabs = [['', 'Tất cả'], ...Object.entries(newsLabels)]
+const typeTabs = [['', t('community.all')], ...Object.entries(newsLabels)]
 const statusFilters = [
-  ['', 'Mọi trạng thái'],
-  ['PUBLISHED', 'Đã đăng'],
-  ['HIDDEN', 'Đang ẩn'],
+  ['', t('community.allStatuses')],
+  ['PUBLISHED', t('community.published')],
+  ['HIDDEN', t('community.hidden')],
 ]
 
 function StatusBadge({ published }) {
-  return <span className="buyerBadge">{published ? 'Đã đăng' : 'Đang ẩn'}</span>
+  useLanguage()
+  return (
+    <span className="buyerBadge">
+      {localize(published ? t('community.published') : t('community.hidden'))}
+    </span>
+  )
 }
 
 // Đổi một vài bộ lọc, giữ các bộ lọc còn lại và quay về trang 1.
@@ -34,6 +40,7 @@ function withFilters(params, changes) {
 const listPath = (params) => adminNewsPath + (String(params) ? '?' + params : '')
 
 export function AdminNewsList() {
+  useLanguage()
   const [params, setParams] = useSearchParams()
   const state = useResource('/admin/news?' + params)
   const type = params.get('type') ?? ''
@@ -41,34 +48,38 @@ export function AdminNewsList() {
   return (
     <>
       <div className="actions">
-        <h1>Tin cộng đồng</h1>
-        <Button to={adminNewsPath + '/tao'}>Viết bài mới</Button>
+        <h1>{t('common.communityNews')}</h1>
+        <Button to={adminNewsPath + '/tao'}>{t('community.writeANewPost')}</Button>
       </div>
-      <nav className="actions" aria-label="Lọc theo nhóm tin">
-        {typeTabs.map(([value, label]) => (
-          <Button
-            key={value}
-            variant="secondary"
-            to={listPath(withFilters(params, { type: value }))}
-            aria-current={type === value ? 'page' : undefined}
-          >
-            {label}
-          </Button>
-        ))}
+      <nav className="actions" aria-label={t('community.filterByTopic')}>
+        {localize(
+          typeTabs.map(([value, label]) => (
+            <Button
+              key={value}
+              variant="secondary"
+              to={listPath(withFilters(params, { type: value }))}
+              aria-current={type === value ? 'page' : undefined}
+            >
+              {localize(label)}
+            </Button>
+          )),
+        )}
       </nav>
       <div className={styles.filter}>
-        <Field label="Trạng thái">
+        <Field label={t('community.status')}>
           {(props) => (
             <select
               {...props}
               value={params.get('status') ?? ''}
               onChange={(e) => setParams(withFilters(params, { status: e.target.value }))}
             >
-              {statusFilters.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {localize(
+                statusFilters.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {localize(label)}
+                  </option>
+                )),
+              )}
             </select>
           )}
         </Field>
@@ -76,48 +87,62 @@ export function AdminNewsList() {
       <Resource state={state}>
         {(rows) => (
           <>
-            {state.meta && (
-              <p className="muted" role="status">
-                {state.meta.total.toLocaleString('vi-VN')} bài viết
-              </p>
-            )}
-            {!rows.length && (
-              <div className="panel stack">
-                <p>{filtered ? 'Không có bài viết khớp bộ lọc.' : 'Chưa có bài viết nào.'}</p>
-                <p>
-                  {filtered ? (
-                    <Link to={adminNewsPath}>Xóa bộ lọc</Link>
-                  ) : (
-                    <Link to={adminNewsPath + '/tao'}>Viết bài đầu tiên</Link>
-                  )}
+            {localize(
+              state.meta && (
+                <p className="muted" role="status">
+                  {localize(state.meta.total.toLocaleString(locale()))} {t('community.posts')}{' '}
                 </p>
-              </div>
+              ),
             )}
-            {rows.map((post) => (
-              <article className={'panel ' + styles.card} key={post.id}>
-                <Picture
-                  src={post.images[0]?.thumbUrl}
-                  alt={post.images[0]?.altText}
-                  loading="lazy"
-                  width="400"
-                  height="300"
-                />
-                <div className="stack">
+            {localize(
+              !rows.length && (
+                <div className="panel stack">
                   <p>
-                    {newsLabels[post.type]} · <StatusBadge published={post.published} />
+                    {localize(
+                      filtered ? t('community.noPostsMatchTheFilters') : t('community.noPostsYet'),
+                    )}
                   </p>
-                  <h2>
-                    <Link to={adminNewsPath + '/' + post.id}>{post.title}</Link>
-                  </h2>
-                  <p className="muted">
-                    {post.published
-                      ? 'Đăng lúc ' + instant(post.publishedAt)
-                      : 'Sửa lần cuối ' + instant(post.updatedAt)}{' '}
-                    · {post.author.fullName}
+                  <p>
+                    {localize(
+                      filtered ? (
+                        <Link to={adminNewsPath}>{t('products.clearFilters')}</Link>
+                      ) : (
+                        <Link to={adminNewsPath + '/tao'}>{t('community.writeTheFirstPost')}</Link>
+                      ),
+                    )}
                   </p>
                 </div>
-              </article>
-            ))}
+              ),
+            )}
+            {localize(
+              rows.map((post) => (
+                <article className={'panel ' + styles.card} key={post.id}>
+                  <Picture
+                    src={post.images[0]?.thumbUrl}
+                    alt={localize(post.images[0]?.altText)}
+                    loading="lazy"
+                    width="400"
+                    height="300"
+                  />
+                  <div className="stack">
+                    <p>
+                      {localize(newsLabels[post.type])} · <StatusBadge published={post.published} />
+                    </p>
+                    <h2>
+                      <Link to={adminNewsPath + '/' + post.id}>{localize(post.title)}</Link>
+                    </h2>
+                    <p className="muted">
+                      {localize(
+                        post.published
+                          ? t('community.publishedAt') + instant(post.publishedAt)
+                          : t('community.lastEdited') + instant(post.updatedAt),
+                      )}
+                      {localize(' ')}· {localize(post.author.fullName)}
+                    </p>
+                  </div>
+                </article>
+              )),
+            )}
             <Pagination
               meta={state.meta}
               toPage={(page) => {
@@ -134,6 +159,7 @@ export function AdminNewsList() {
 }
 
 function NewsForm({ post, busy, errors, submit, change }) {
+  useLanguage()
   function save(event) {
     event.preventDefault()
     if (busy) return
@@ -143,22 +169,25 @@ function NewsForm({ post, busy, errors, submit, change }) {
   return (
     <form className="panel stack" onSubmit={save} onChange={change}>
       <fieldset disabled={busy} className="stack">
-        <legend>Nội dung bài viết</legend>
-        <Field label="Nhóm tin" error={errors.type}>
+        <legend>{t('community.postContent')}</legend>
+        <Field label={t('community.topic')} error={localize(errors.type)}>
           {(props) => (
             <select {...props} name="type" required defaultValue={post?.type ?? ''}>
               <option value="" disabled>
-                Chọn nhóm tin
+                {' '}
+                {t('community.selectATopic')}{' '}
               </option>
-              {Object.entries(newsLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {localize(
+                Object.entries(newsLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {localize(label)}
+                  </option>
+                )),
+              )}
             </select>
           )}
         </Field>
-        <Field label="Tiêu đề" error={errors.title}>
+        <Field label={t('community.title')} error={localize(errors.title)}>
           {(props) => (
             <input
               {...props}
@@ -170,7 +199,7 @@ function NewsForm({ post, busy, errors, submit, change }) {
             />
           )}
         </Field>
-        <Field label="Nội dung" error={errors.body}>
+        <Field label={t('community.content')} error={localize(errors.body)}>
           {(props) => (
             <textarea
               {...props}
@@ -183,7 +212,9 @@ function NewsForm({ post, busy, errors, submit, change }) {
           )}
         </Field>
         <div>
-          <Button type="submit">{post ? 'Lưu thay đổi' : 'Tạo bài (chưa đăng)'}</Button>
+          <Button type="submit">
+            {localize(post ? t('auth.saveChanges') : t('community.createPostUnpublished'))}
+          </Button>
         </div>
       </fieldset>
     </form>
@@ -191,75 +222,92 @@ function NewsForm({ post, busy, errors, submit, change }) {
 }
 
 function NewsAlbum({ post, path, busy, error, run, updateImages }) {
+  useLanguage()
   const [deleting, setDeleting] = useState(null)
   const full = post.images.length >= maxNewsImages
   return (
     <section className="panel stack">
-      <h2>Ảnh minh họa (tùy chọn)</h2>
+      <h2>{t('community.illustrationOptional')}</h2>
       <p className="muted">
-        {post.images.length}/{maxNewsImages} ảnh. Ảnh đầu tiên làm ảnh đại diện của bài.
+        {localize(post.images.length)}/{localize(maxNewsImages)}{' '}
+        {t('community.photosTheFirstPhotoIsUsedAsTheCover')}{' '}
       </p>
-      {error && (
-        <p role="alert" className="error">
-          {error.message}
-        </p>
+      {localize(
+        error && (
+          <p role="alert" className="error">
+            {localize(error.message)}
+          </p>
+        ),
       )}
-      {full ? (
-        <p>Bài đã đủ {maxNewsImages} ảnh. Xóa bớt ảnh để tải ảnh khác.</p>
-      ) : (
-        <MediaUpload
-          busy={busy}
-          label="Chọn ảnh cho bài"
-          maximumMb={post.maxUploadMb}
-          run={(body, done) =>
-            run('album', async () => {
-              const { data } = await apiFetch(path + '/images', { method: 'POST', body })
-              updateImages([...post.images, ...data])
-              done()
-            })
-          }
-        />
-      )}
-      {post.images.length > 0 && (
-        <div className={styles.album}>
-          {post.images.map((image, i) => (
-            <div className="stack" key={image.id}>
-              <Picture
-                src={image.thumbUrl}
-                alt={image.altText}
-                loading="lazy"
-                width="400"
-                height="300"
-              />
-              <div>
-                <Button
-                  variant="secondary"
-                  aria-label={'Xóa ảnh ' + (i + 1)}
-                  disabled={busy}
-                  onClick={() => setDeleting(image.id)}
-                >
-                  Xóa ảnh
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      {deleting && (
-        <Dialog title="Xác nhận xóa ảnh" close={() => setDeleting(null)}>
-          <Button
-            onClick={() => {
-              const id = deleting
-              setDeleting(null)
+      {localize(
+        full ? (
+          <p>
+            {t('community.thePostAlreadyHas')} {localize(maxNewsImages)}{' '}
+            {t('community.photosRemoveSomeBeforeUploadingMore')}
+          </p>
+        ) : (
+          <MediaUpload
+            busy={busy}
+            label={t('community.choosePostPhotos')}
+            maximumMb={post.maxUploadMb}
+            run={(body, done) =>
               run('album', async () => {
-                await apiFetch(path + '/images/' + id, { method: 'DELETE' })
-                updateImages(post.images.filter((image) => image.id !== id))
+                const { data } = await apiFetch(path + '/images', { method: 'POST', body })
+                updateImages([...post.images, ...data])
+                done()
               })
-            }}
-          >
-            Xác nhận xóa
-          </Button>
-        </Dialog>
+            }
+          />
+        ),
+      )}
+      {localize(
+        post.images.length > 0 && (
+          <div className={styles.album}>
+            {localize(
+              post.images.map((image, i) => (
+                <div className="stack" key={image.id}>
+                  <Picture
+                    src={image.thumbUrl}
+                    alt={localize(image.altText)}
+                    loading="lazy"
+                    width="400"
+                    height="300"
+                  />
+                  <div>
+                    <Button
+                      variant="secondary"
+                      aria-label={localize(t('community.deletePhoto') + (i + 1))}
+                      disabled={busy}
+                      onClick={() => setDeleting(image.id)}
+                    >
+                      {' '}
+                      {t('community.deletePhoto2')}{' '}
+                    </Button>
+                  </div>
+                </div>
+              )),
+            )}
+          </div>
+        ),
+      )}
+      {localize(
+        deleting && (
+          <Dialog title={t('community.confirmPhotoDeletion')} close={() => setDeleting(null)}>
+            <Button
+              onClick={() => {
+                const id = deleting
+                setDeleting(null)
+                run('album', async () => {
+                  await apiFetch(path + '/images/' + id, { method: 'DELETE' })
+                  updateImages(post.images.filter((image) => image.id !== id))
+                })
+              }}
+            >
+              {' '}
+              {t('community.confirmDeletion')}{' '}
+            </Button>
+          </Dialog>
+        ),
       )}
     </section>
   )
@@ -267,6 +315,7 @@ function NewsAlbum({ post, path, busy, error, run, updateImages }) {
 
 // Quản lý bài đang soạn: lưu nội dung, đăng/ẩn, ảnh và xóa bài.
 function NewsWorkspace({ initial }) {
+  useLanguage()
   const [post, setPost] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
@@ -303,7 +352,7 @@ function NewsWorkspace({ initial }) {
       if (!post) return navigate(adminNewsPath + '/' + data.id, { replace: true })
       merge(data)
       setDirty(false)
-      setNotice('Đã lưu bài viết.')
+      setNotice(t('community.postSaved'))
     })
   }
 
@@ -314,8 +363,8 @@ function NewsWorkspace({ initial }) {
       merge(data)
       setNotice(
         data.published
-          ? 'Đã đăng bài. Khách đã xem được bài này.'
-          : 'Đã ẩn bài khỏi trang công khai.',
+          ? t('community.postPublishedAndAvailableToVisitors')
+          : t('community.postHiddenFromPublicView'),
       )
     })
   }
@@ -331,18 +380,18 @@ function NewsWorkspace({ initial }) {
   return (
     <>
       <p>
-        <Link to={adminNewsPath}>Về danh sách tin</Link>
+        <Link to={adminNewsPath}>{t('community.backToNewsList')}</Link>
       </p>
-      <h1>{post ? post.title : 'Viết bài mới'}</h1>
-      {failure?.section === 'form' && (
-        <p className="error" role="alert">
-          {failure.error.message}
-        </p>
+      <h1>{localize(post ? post.title : t('community.writeANewPost'))}</h1>
+      {localize(
+        failure?.section === 'form' && (
+          <p className="error" role="alert">
+            {localize(failure.error.message)}
+          </p>
+        ),
       )}
-      {!post && (
-        <p className="muted">
-          Bài mới được lưu ở trạng thái ẩn. Sau khi tạo, bạn có thể thêm ảnh rồi đăng bài.
-        </p>
+      {localize(
+        !post && <p className="muted"> {t('community.newPostsAreSavedAsHiddenYouCanAdd')} </p>,
       )}
       <NewsForm
         post={post}
@@ -351,71 +400,89 @@ function NewsWorkspace({ initial }) {
         submit={save}
         change={() => post && setDirty(true)}
       />
-      {post && (
-        <>
-          <section className="panel stack">
-            <h2>Trạng thái</h2>
-            <p>
-              <StatusBadge published={post.published} />{' '}
-              {post.published
-                ? 'Đăng lúc ' + instant(post.publishedAt)
-                : 'Khách chưa xem được bài này.'}
-            </p>
-            {failure?.section === 'status' && (
-              <p className="error" role="alert">
-                {failure.error.message}
+      {localize(
+        post && (
+          <>
+            <section className="panel stack">
+              <h2>{t('community.status')}</h2>
+              <p>
+                <StatusBadge published={post.published} />
+                {localize(' ')}
+                {localize(
+                  post.published
+                    ? t('community.publishedAt') + instant(post.publishedAt)
+                    : t('community.visitorsCannotViewThisPostYet'),
+                )}
               </p>
-            )}
-            {dirty && (
-              <p className="muted">
-                Có thay đổi chưa lưu. Lưu bài trước khi {post.published ? 'ẩn' : 'đăng'}.
-              </p>
-            )}
-            <div className="actions">
-              <Button
-                variant={post.published ? 'secondary' : 'primary'}
-                disabled={busy || dirty}
-                onClick={toggle}
-              >
-                {post.published ? 'Ẩn bài' : 'Đăng bài'}
-              </Button>
-              <Button variant="secondary" disabled={busy} onClick={() => setConfirm(true)}>
-                Xóa bài
-              </Button>
-            </div>
-          </section>
-          <NewsAlbum
-            post={post}
-            path={path}
-            busy={busy}
-            error={failure?.section === 'album' ? failure.error : null}
-            run={run}
-            updateImages={(images) => setPost((current) => ({ ...current, images }))}
-          />
-        </>
+              {localize(
+                failure?.section === 'status' && (
+                  <p className="error" role="alert">
+                    {localize(failure.error.message)}
+                  </p>
+                ),
+              )}
+              {localize(
+                dirty && (
+                  <p className="muted">
+                    {' '}
+                    {t('community.youHaveUnsavedChangesSaveBeforeYou')}{' '}
+                    {localize(post.published ? t('community.hide') : t('community.publish'))}.
+                  </p>
+                ),
+              )}
+              <div className="actions">
+                <Button
+                  variant={post.published ? 'secondary' : 'primary'}
+                  disabled={busy || dirty}
+                  onClick={toggle}
+                >
+                  {localize(post.published ? t('community.hidePost') : t('community.publishPost'))}
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => setConfirm(true)}>
+                  {' '}
+                  {t('community.deletePost')}{' '}
+                </Button>
+              </div>
+            </section>
+            <NewsAlbum
+              post={post}
+              path={path}
+              busy={busy}
+              error={localize(failure?.section === 'album' ? failure.error : null)}
+              run={run}
+              updateImages={(images) => setPost((current) => ({ ...current, images }))}
+            />
+          </>
+        ),
       )}
-      <p role="status">{notice}</p>
-      {confirm && (
-        <Dialog title="Xác nhận xóa bài viết" close={() => setConfirm(false)}>
-          <p>
-            Bài <strong>{post.title}</strong> và toàn bộ ảnh sẽ bị xóa vĩnh viễn. Nếu chỉ muốn khách
-            không thấy bài, hãy chọn Ẩn bài.
-          </p>
-          <Button disabled={busy} onClick={remove}>
-            Xác nhận xóa
-          </Button>
-        </Dialog>
+      <p role="status">{localize(notice)}</p>
+      {localize(
+        confirm && (
+          <Dialog title={t('community.confirmPostDeletion')} close={() => setConfirm(false)}>
+            <p>
+              {' '}
+              {t('community.post')} <strong>{localize(post.title)}</strong>{' '}
+              {t('community.andAllItsPhotosWillBePermanentlyDeletedChoose')}{' '}
+            </p>
+            <Button disabled={busy} onClick={remove}>
+              {' '}
+              {t('community.confirmDeletion')}{' '}
+            </Button>
+          </Dialog>
+        ),
       )}
     </>
   )
 }
 
 function ExistingNews({ id }) {
+  useLanguage()
   const state = useResource('/admin/news/' + encodeURIComponent(id))
   return <Resource state={state}>{(post) => <NewsWorkspace initial={post} />}</Resource>
 }
 
 export function AdminNewsEditor() {
+  useLanguage()
   const { id } = useParams()
   return id ? <ExistingNews key={id} id={id} /> : <NewsWorkspace key="create" initial={null} />
 }

@@ -1,9 +1,11 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Resource } from '../components/UI.jsx'
 
 function WorkflowForm({ label, submit, children }) {
+  useLanguage()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null)
   async function run(event) {
@@ -13,7 +15,7 @@ function WorkflowForm({ label, submit, children }) {
     setNotice(null)
     try {
       await submit(data)
-      setNotice({ text: 'Đã lưu.' })
+      setNotice({ text: t('quotes.saved') })
     } catch (failure) {
       setNotice({ error: true, text: failure.message })
     } finally {
@@ -22,23 +24,24 @@ function WorkflowForm({ label, submit, children }) {
   }
   return (
     <form className="panel stack" onSubmit={run}>
-      {children}
+      {localize(children)}
       <Button type="submit" disabled={busy}>
-        {label}
+        {localize(label)}
       </Button>
-      {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
+      {localize(notice && <p role={notice.error ? 'alert' : 'status'}>{localize(notice.text)}</p>)}
     </form>
   )
 }
 
 export function ArtisanIntake() {
+  useLanguage()
   const path = '/artisan/rfq-intake'
   const state = useResource(path)
   return (
     <Resource state={state}>
       {(intake) => (
         <WorkflowForm
-          label="Lưu cấu hình nhận RFQ"
+          label={t('quotes.saveRfqPreferences')}
           submit={(fields) =>
             apiFetch(path, {
               method: 'PUT',
@@ -50,11 +53,13 @@ export function ArtisanIntake() {
           }
         >
           <label>
-            <input type="checkbox" name="accepting" defaultChecked={intake.accepting} /> Nhận lời
-            mời báo giá
+            <input type="checkbox" name="accepting" defaultChecked={intake.accepting} />{' '}
+            {t('quotes.receiveQuoteInvitations')}{' '}
           </label>
           <label>
-            Số lượng báo giá tối đa{' '}
+            {' '}
+            {t('quotes.maximumQuoteQuantity')}
+            {localize(' ')}
             <input
               type="number"
               name="capacity"
@@ -70,16 +75,17 @@ export function ArtisanIntake() {
 }
 
 export function InviteWorkshops({ path, rfq, reload }) {
+  useLanguage()
   const state = useResource(path + '/matches?manual=1')
   const invited = new Set(rfq.invitations.map(({ workshopId }) => workshopId))
   return (
     <Resource state={state}>
       {(workshops) => {
         const available = workshops.filter(({ id }) => !invited.has(id))
-        if (!available.length) return <p>Không còn xưởng đủ điều kiện để mời.</p>
+        if (!available.length) return <p>{t('quotes.noMoreEligibleWorkshopsToInvite')}</p>
         return (
           <WorkflowForm
-            label="Mời xưởng"
+            label={t('quotes.inviteWorkshop')}
             submit={async (fields) => {
               await apiFetch(path + '/invitations', {
                 method: 'POST',
@@ -89,13 +95,17 @@ export function InviteWorkshops({ path, rfq, reload }) {
             }}
           >
             <label>
-              Xưởng được mời{' '}
+              {' '}
+              {t('quotes.invitedWorkshops')}
+              {localize(' ')}
               <select name="workshops" multiple required>
-                {available.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
+                {localize(
+                  available.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {localize(name)}
+                    </option>
+                  )),
+                )}
               </select>
             </label>
           </WorkflowForm>

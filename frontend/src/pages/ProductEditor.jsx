@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Tải dữ liệu, lưu hoặc xóa sản phẩm và điều phối form với album.
 // Ai gọi file này: Các route tạo và sửa sản phẩm trong main.jsx.
 import { useState } from 'react'
@@ -13,6 +14,7 @@ const editorPath = '/nghe-nhan/san-pham'
 
 // Quản lý trạng thái chung của sản phẩm và thông báo lỗi theo vùng thao tác.
 function ProductWorkspace({ initial, workshop }) {
+  useLanguage()
   const [product, setProduct] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(null)
@@ -45,7 +47,7 @@ function ProductWorkspace({ initial, workshop }) {
       const { data } = await apiFetch(path, { method: initial ? 'PATCH' : 'POST', body })
       if (initial) {
         setProduct(data)
-        setNotice('Đã lưu sản phẩm.')
+        setNotice(t('products.productSaved'))
       } else {
         navigate(editorPath + '/' + data.id, { replace: true })
       }
@@ -64,60 +66,73 @@ function ProductWorkspace({ initial, workshop }) {
   return (
     <div className="container narrow section stack">
       <p>
-        <Link to={editorPath}>Về sản phẩm của xưởng</Link>
+        <Link to={editorPath}>{t('products.backToWorkshopProducts')}</Link>
       </p>
-      <h1>{product ? product.name : 'Thêm sản phẩm'}</h1>
-      {workshop.status !== 'APPROVED' ? (
-        <p role="alert">Xưởng cần được duyệt để quản lý sản phẩm.</p>
-      ) : (
-        <>
-          {failure?.section === 'form' && (
-            <p className="error" role="alert">
-              {failure.error.message}
-            </p>
-          )}
-          <ProductForm
-            value={product}
-            categories={workshop.categories.map(({ category }) => category)}
-            busy={busy}
-            errors={failure?.section === 'form' ? fieldErrors : {}}
-            submit={save}
-          />
-          {product && (
-            <>
-              {product.status === 'VISIBLE' && (
-                <div>
-                  <Button to={'/san-pham/' + product.slug} variant="secondary">
-                    Xem trang công khai
-                  </Button>
-                </div>
-              )}
-              <ProductAlbum
-                product={product}
-                path={path}
-                busy={busy}
-                maximumMb={workshop.maxUploadMb}
-                error={failure?.section === 'album' ? failure.error : null}
-                run={run}
-                updateImages={(images) => setProduct((current) => ({ ...current, images }))}
-              />
-              <div>
-                <Button variant="secondary" disabled={busy} onClick={() => setConfirm(true)}>
-                  Xóa sản phẩm
-                </Button>
-              </div>
-            </>
-          )}
-          <p role="status">{notice}</p>
-        </>
+      <h1>{localize(product ? product.name : t('products.addProduct'))}</h1>
+      {localize(
+        workshop.status !== 'APPROVED' ? (
+          <p role="alert">{t('products.theWorkshopMustBeApprovedBeforeManagingProducts')}</p>
+        ) : (
+          <>
+            {localize(
+              failure?.section === 'form' && (
+                <p className="error" role="alert">
+                  {localize(failure.error.message)}
+                </p>
+              ),
+            )}
+            <ProductForm
+              value={product}
+              categories={workshop.categories.map(({ category }) => category)}
+              busy={busy}
+              errors={failure?.section === 'form' ? fieldErrors : {}}
+              submit={save}
+            />
+            {localize(
+              product && (
+                <>
+                  {localize(
+                    product.status === 'VISIBLE' && (
+                      <div>
+                        <Button to={'/san-pham/' + product.slug} variant="secondary">
+                          {' '}
+                          {t('products.viewPublicPage')}{' '}
+                        </Button>
+                      </div>
+                    ),
+                  )}
+                  <ProductAlbum
+                    product={product}
+                    path={path}
+                    busy={busy}
+                    maximumMb={workshop.maxUploadMb}
+                    error={localize(failure?.section === 'album' ? failure.error : null)}
+                    run={run}
+                    updateImages={(images) => setProduct((current) => ({ ...current, images }))}
+                  />
+                  <div>
+                    <Button variant="secondary" disabled={busy} onClick={() => setConfirm(true)}>
+                      {' '}
+                      {t('products.deleteProduct')}{' '}
+                    </Button>
+                  </div>
+                </>
+              ),
+            )}
+            <p role="status">{localize(notice)}</p>
+          </>
+        ),
       )}
-      {confirm && (
-        <Dialog title="Xác nhận xóa sản phẩm" close={() => setConfirm(false)}>
-          <p>Sản phẩm đã thuộc lô có thể chuyển sang Ẩn để giữ truy xuất.</p>
-          <Button disabled={busy} onClick={remove}>
-            Xác nhận xóa
-          </Button>
-        </Dialog>
+      {localize(
+        confirm && (
+          <Dialog title={t('products.confirmProductDeletion')} close={() => setConfirm(false)}>
+            <p>{t('products.productsLinkedToBatchesCanBeHiddenToPreserve')}</p>
+            <Button disabled={busy} onClick={remove}>
+              {' '}
+              {t('community.confirmDeletion')}{' '}
+            </Button>
+          </Dialog>
+        ),
       )}
     </div>
   )
@@ -125,6 +140,7 @@ function ProductWorkspace({ initial, workshop }) {
 
 // Tải sản phẩm theo ID khi mở trực tiếp trang sửa.
 function ExistingProduct({ id, workshop }) {
+  useLanguage()
   const state = useResource(endpoint + '/' + encodeURIComponent(id))
   return (
     <Resource state={state}>
@@ -135,6 +151,7 @@ function ExistingProduct({ id, workshop }) {
 
 // Đọc hồ sơ xưởng để lấy trạng thái duyệt, danh mục và giới hạn tải ảnh.
 export function ProductEditor() {
+  useLanguage()
   const { id } = useParams()
   const workshop = useResource('/me/workshop')
   return (

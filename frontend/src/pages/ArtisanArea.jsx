@@ -1,28 +1,71 @@
-import { Link } from 'react-router-dom'
+import { t, useLanguage } from '../i18n/index.js'
+import { DashboardPage } from '../components/DashboardCard.jsx'
 
 export const artisanPath = '/nghe-nhan'
 export const invitationPath = artisanPath + '/loi-moi'
 export const taskPath = artisanPath + '/nhiem-vu'
 
 export function ArtisanHome() {
+  useLanguage()
+  const items = [
+    {
+      path: 'ho-so',
+      title: 'common.workshopProfile',
+      description: 'dashboard.workshopDescription',
+      icon: 'workshop',
+      tone: 'blue',
+    },
+    {
+      path: 'san-pham',
+      title: 'auth.manageProducts',
+      description: 'dashboard.productsDescription',
+      icon: 'products',
+      tone: 'clay',
+    },
+    {
+      path: 'lo-san-xuat',
+      title: 'common.productionBatchesAndQrCodes',
+      description: 'dashboard.batchesDescription',
+      icon: 'batches',
+      tone: 'jade',
+    },
+    {
+      path: 'anh-nhat-ky',
+      title: 'common.journalPhotos',
+      description: 'dashboard.journalDescription',
+      icon: 'journal',
+      tone: 'sand',
+    },
+    {
+      path: 'loi-moi',
+      title: 'common.quoteInvitations',
+      description: 'dashboard.invitationsDescription',
+      icon: 'invitations',
+      tone: 'ink',
+    },
+    {
+      path: 'nhan-rfq',
+      title: 'common.quotePreferences',
+      description: 'dashboard.preferencesDescription',
+      icon: 'preferences',
+      tone: 'mist',
+    },
+    {
+      path: 'nhiem-vu',
+      title: 'common.productionTasks',
+      description: 'dashboard.tasksDescription',
+      icon: 'tasks',
+      tone: 'copper',
+    },
+  ].map((item) => ({
+    to: artisanPath + '/' + item.path,
+    title: t(item.title),
+    description: t(item.description),
+    icon: item.icon,
+    tone: item.tone,
+  }))
+
   return (
-    <>
-      <h1>Khu vực nghệ nhân</h1>
-      <nav className="stack" aria-label="Công việc của nghệ nhân">
-        {[
-          ['ho-so', 'Hồ sơ xưởng'],
-          ['san-pham', 'Quản lý sản phẩm'],
-          ['lo-san-xuat', 'Lô sản xuất và mã QR'],
-          ['anh-nhat-ky', 'Ảnh nhật ký'],
-          ['loi-moi', 'Lời mời báo giá'],
-          ['nhan-rfq', 'Cấu hình nhận báo giá'],
-          ['nhiem-vu', 'Nhiệm vụ sản xuất'],
-        ].map(([path, title]) => (
-          <Link key={path} className="panel" to={artisanPath + '/' + path}>
-            {title}
-          </Link>
-        ))}
-      </nav>
-    </>
+    <DashboardPage title={t('auth.workshopArea')} label={t('common.artisanTasks')} items={items} />
   )
 }

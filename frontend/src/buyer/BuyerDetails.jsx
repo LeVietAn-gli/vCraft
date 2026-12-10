@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -16,78 +17,94 @@ import {
 } from './BuyerUI.jsx'
 
 export function DataTable({ name, columns, rows }) {
+  useLanguage()
   return (
-    <div className="buyerScroll" role="region" aria-label={name} tabIndex={0}>
-      <table className="buyerTable" aria-label={name}>
+    <div className="buyerScroll" role="region" aria-label={localize(name)} tabIndex={0}>
+      <table className="buyerTable" aria-label={localize(name)}>
         <thead>
           <tr>
-            {columns.map((c) => (
-              <th scope="col" key={c}>
-                {c}
-              </th>
-            ))}
+            {localize(
+              columns.map((c) => (
+                <th scope="col" key={c}>
+                  {localize(c)}
+                </th>
+              )),
+            )}
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ id, cells }) => (
-            <tr key={id}>
-              {cells.map((value, i) => (
-                <td key={columns[i]}>{value}</td>
-              ))}
-            </tr>
-          ))}
+          {localize(
+            rows.map(({ id, cells }) => (
+              <tr key={id}>
+                {localize(cells.map((value, i) => <td key={columns[i]}>{localize(value)}</td>))}
+              </tr>
+            )),
+          )}
         </tbody>
       </table>
     </div>
   )
 }
 function BidTable({ invitations }) {
+  useLanguage()
   const bids = invitations.flatMap((entry) => (entry.bid ? [entry.bid] : []))
   const quoted = new Set(bids.map((bid) => bid.workshop.slug))
   const waiting = invitations.filter(({ workshop }) => !quoted.has(workshop.slug))
   return (
     <section className="panel buyerCard">
-      <h2>So sánh báo giá</h2>
-      {bids.length || waiting.length ? (
-        <DataTable
-          name="So sánh báo giá"
-          columns={['Xưởng', 'Cam kết', 'Đơn giá', 'Thành tiền', 'Hoàn thành dự kiến', 'Ghi chú']}
-          rows={bids
-            .map((b) => ({
-              id: b.id,
-              cells: [
-                b.workshop.name,
-                b.quantityOffered,
-                currency(b.unitPrice),
-                currency(b.lineTotal),
-                instant(b.completionAt),
-                b.note || '—',
-              ],
-            }))
-            .concat(
-              waiting.map(({ id, workshop }) => ({
-                id,
-                cells: [workshop.name, 'Chưa chào giá', '—', '—', '—', '—'],
-              })),
-            )}
-        />
-      ) : (
-        <p>Chưa có báo giá từ xưởng.</p>
+      <h2>{t('quotes.compareQuotes')}</h2>
+      {localize(
+        bids.length || waiting.length ? (
+          <DataTable
+            name={t('quotes.compareQuotes')}
+            columns={[
+              t('quotes.workshop'),
+              t('quotes.commitment'),
+              t('quotes.unitPrice'),
+              t('quotes.subtotal'),
+              t('quotes.estimatedCompletion'),
+              t('quotes.notes'),
+            ]}
+            rows={bids
+              .map((b) => ({
+                id: b.id,
+                cells: [
+                  b.workshop.name,
+                  b.quantityOffered,
+                  currency(b.unitPrice),
+                  currency(b.lineTotal),
+                  instant(b.completionAt),
+                  b.note || '—',
+                ],
+              }))
+              .concat(
+                waiting.map(({ id, workshop }) => ({
+                  id,
+                  cells: [workshop.name, t('quotes.noQuoteYet'), '—', '—', '—', '—'],
+                })),
+              )}
+          />
+        ) : (
+          <p>{t('quotes.noWorkshopQuotesYet')}</p>
+        ),
       )}
     </section>
   )
 }
 function ActionFailure({ message, reload }) {
+  useLanguage()
   return (
     <div role="alert">
-      <p className="error">{message}</p>
+      <p className="error">{localize(message)}</p>
       <Button variant="secondary" onClick={reload}>
-        Tải trạng thái mới nhất
+        {' '}
+        {t('quotes.refreshStatus')}{' '}
       </Button>
     </div>
   )
 }
 function Plan({ rfqId, plan, onChange }) {
+  useLanguage()
   const [action, setAction] = useState('')
   const [busy, setBusy] = useState(false)
   const [reason, setReason] = useState('')
@@ -114,13 +131,19 @@ function Plan({ rfqId, plan, onChange }) {
   }
   return (
     <section className="panel stack buyerCard">
-      <h2>Phương án chia đơn</h2>
+      <h2>{t('quotes.orderAllocationPlan')}</h2>
       <p>
         <Badge status={plan.status} />
       </p>
       <DataTable
-        name="Phân bổ theo xưởng"
-        columns={['Xưởng', 'Số lượng', 'Đơn giá', 'Thành tiền', 'Hạn hoàn thành']}
+        name={t('quotes.allocationByWorkshop')}
+        columns={[
+          t('quotes.workshop'),
+          t('quotes.quantity'),
+          t('quotes.unitPrice'),
+          t('quotes.subtotal'),
+          t('quotes.completionDeadline'),
+        ]}
         rows={plan.items.map((i) => ({
           id: i.id,
           cells: [
@@ -133,65 +156,89 @@ function Plan({ rfqId, plan, onChange }) {
         }))}
       />
       <p>
-        Tổng số lượng <strong>{plan.totalQuantity}</strong> · Tổng tiền{' '}
-        <strong>{currency(plan.totalAmount)}</strong>
+        {' '}
+        {t('quotes.totalQuantity')} <strong>{localize(plan.totalQuantity)}</strong>{' '}
+        {t('quotes.totalAmount')}
+        {localize(' ')}
+        <strong>{localize(currency(plan.totalAmount))}</strong>
       </p>
-      {plan.rejectReason && <p>Lý do từ chối · {plan.rejectReason}</p>}
-      {plan.status === 'OFFERED' && (
-        <div className="actions">
-          <Button
-            onClick={() => {
-              setError('')
-              setAction('accept')
-            }}
-          >
-            Chấp nhận
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setError('')
-              setAction('reject')
-            }}
-          >
-            Từ chối
-          </Button>
-        </div>
+      {localize(
+        plan.rejectReason && (
+          <p>
+            {t('quotes.rejectionReason')} {localize(plan.rejectReason)}
+          </p>
+        ),
       )}
-      {action && (
-        <Dialog
-          title={action === 'accept' ? 'Chấp nhận phương án?' : 'Từ chối phương án?'}
-          close={(event) => {
-            if (busy) event.preventDefault()
-            else setAction('')
-          }}
-        >
-          {action === 'accept' ? (
-            <p>
-              Đơn hàng sẽ được tạo với tổng giá trị <strong>{currency(plan.totalAmount)}</strong>.
-            </p>
-          ) : (
-            <Field label="Lý do từ chối (tùy chọn)">
-              {(props) => (
-                <textarea
-                  {...props}
-                  maxLength={800}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                />
+      {localize(
+        plan.status === 'OFFERED' && (
+          <div className="actions">
+            <Button
+              onClick={() => {
+                setError('')
+                setAction('accept')
+              }}
+            >
+              {' '}
+              {t('quotes.accept')}{' '}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setError('')
+                setAction('reject')
+              }}
+            >
+              {' '}
+              {t('quotes.reject')}{' '}
+            </Button>
+          </div>
+        ),
+      )}
+      {localize(
+        action && (
+          <Dialog
+            title={localize(
+              action === 'accept' ? t('quotes.acceptThisPlan') : t('quotes.rejectThisPlan'),
+            )}
+            close={(event) => {
+              if (busy) event.preventDefault()
+              else setAction('')
+            }}
+          >
+            {localize(
+              action === 'accept' ? (
+                <p>
+                  {' '}
+                  {t('quotes.anOrderWillBeCreatedWithATotalValue')}{' '}
+                  <strong>{localize(currency(plan.totalAmount))}</strong>.
+                </p>
+              ) : (
+                <Field label={t('quotes.rejectionReasonOptional')}>
+                  {(props) => (
+                    <textarea
+                      {...props}
+                      maxLength={800}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  )}
+                </Field>
+              ),
+            )}
+            {localize(error && <ActionFailure message={error} reload={onChange} />)}
+            <Button disabled={busy} onClick={decide}>
+              {localize(
+                action === 'accept' ? t('quotes.confirmOrder') : t('quotes.confirmRejection'),
               )}
-            </Field>
-          )}
-          {error && <ActionFailure message={error} reload={onChange} />}
-          <Button disabled={busy} onClick={decide}>
-            {action === 'accept' ? 'Xác nhận đặt hàng' : 'Xác nhận từ chối'}
-          </Button>
-        </Dialog>
+            </Button>
+          </Dialog>
+        ),
       )}
     </section>
   )
 }
 function SendDraft({ id, reload }) {
+  useLanguage()
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   async function send() {
@@ -209,85 +256,112 @@ function SendDraft({ id, reload }) {
   return (
     <>
       <Button onClick={send} disabled={busy}>
-        Gửi yêu cầu
+        {' '}
+        {t('quotes.sendRequest')}{' '}
       </Button>
-      {error && <ActionFailure message={error} reload={reload} />}
+      {localize(error && <ActionFailure message={error} reload={reload} />)}
     </>
   )
 }
 export function RfqDetail() {
+  useLanguage()
   const { id } = useParams(),
     state = useResource('/buyer/rfqs/' + id)
   return (
     <Resource state={state}>
       {(r) => (
         <>
-          <Link to={rfqPath}>Yêu cầu của tôi</Link>
+          <Link to={rfqPath}>{t('quotes.myRequests')}</Link>
           <header>
             <p>
-              {r.code} · <Badge status={r.status} />
+              {localize(r.code)} · <Badge status={r.status} />
             </p>
-            <h1>{r.title}</h1>
-            <ol aria-label="Các bước của yêu cầu" className="buyerSteps">
-              {rfqStates.map((s) => (
-                <li key={s} aria-current={s === r.status ? 'step' : undefined}>
-                  {labels[s]}
-                </li>
-              ))}
+            <h1>{localize(r.title)}</h1>
+            <ol aria-label={t('quotes.requestStages')} className="buyerSteps">
+              {localize(
+                rfqStates.map((s) => (
+                  <li key={s} aria-current={s === r.status ? 'step' : undefined}>
+                    {localize(labels[s])}
+                  </li>
+                )),
+              )}
             </ol>
           </header>
           <section className="panel stack buyerCard">
-            <h2>Thông tin yêu cầu</h2>
-            <p>{r.description}</p>
+            <h2>{t('quotes.requestInformation')}</h2>
+            <p>{localize(r.description)}</p>
             <dl className="buyerInfo">
-              {Object.entries({
-                'Danh mục': r.category?.name || 'Chưa chọn',
-                'Số lượng': r.quantity + ' ' + r.unit,
-                'Ngân sách': r.budgetMax == null ? 'Chưa đặt' : currency(r.budgetMax),
-                'Hạn báo giá': r.bidDeadline ? instant(r.bidDeadline) : '—',
-                'Ngày cần hàng': date(r.requiredBy),
-                'Liên hệ': [r.contactName, r.contactPhone].filter(Boolean).join(' · '),
-                'Địa chỉ giao': r.deliveryAddress,
-              }).map(([k, v]) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
+              {localize(
+                Object.entries({
+                  [t('quotes.category')]: r.category?.name || t('quotes.notSelected'),
+                  [t('quotes.quantity')]: localize(r.quantity) + ' ' + localize(r.unit),
+                  [t('common.budget')]:
+                    r.budgetMax == null ? t('quotes.notSet') : currency(r.budgetMax),
+                  [t('quotes.quoteDeadline')]: r.bidDeadline ? instant(r.bidDeadline) : '—',
+                  [t('common.requiredDeliveryDate')]: date(r.requiredBy),
+                  [t('common.contact')]: [r.contactName, r.contactPhone]
+                    .filter(Boolean)
+                    .join(' · '),
+                  [t('quotes.deliveryAddress')]: r.deliveryAddress,
+                }).map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{localize(k)}</dt>
+                    <dd>{localize(v)}</dd>
+                  </div>
+                )),
+              )}
             </dl>
-            {r.referenceProduct && (
-              <Link to={'/san-pham/' + r.referenceProduct.slug}>{r.referenceProduct.name}</Link>
+            {localize(
+              r.referenceProduct && (
+                <Link to={'/san-pham/' + r.referenceProduct.slug}>
+                  {localize(r.referenceProduct.name)}
+                </Link>
+              ),
             )}
             <div className="actions">
-              {r.status === 'DRAFT' && (
-                <Button variant="secondary" to={rfqPath + '/' + id + '/sua'}>
-                  Sửa bản nháp
-                </Button>
+              {localize(
+                r.status === 'DRAFT' && (
+                  <Button variant="secondary" to={rfqPath + '/' + id + '/sua'}>
+                    {' '}
+                    {t('quotes.editDraft')}{' '}
+                  </Button>
+                ),
               )}
-              {r.status === 'DRAFT' && <SendDraft id={id} reload={state.reload} />}
-              {r.order && <Button to={orderPath + '/' + r.order.id}>Xem đơn hàng</Button>}
+              {localize(r.status === 'DRAFT' && <SendDraft id={id} reload={state.reload} />)}
+              {localize(
+                r.order && (
+                  <Button to={orderPath + '/' + r.order.id}>{t('quotes.viewOrder')}</Button>
+                ),
+              )}
             </div>
           </section>
-          {r.status !== 'DRAFT' && (
-            <>
-              <section className="panel">
-                <h2>Xưởng được mời</h2>
-                <ul>
-                  {r.invitations.map((i) => (
-                    <li key={i.id}>
-                      <Link to={'/xuong/' + i.workshop.slug}>{i.workshop.name}</Link> ·{' '}
-                      {labels[i.status]}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <BidTable invitations={r.invitations} />
-              {r.plan ? (
-                <Plan rfqId={r.id} plan={r.plan} onChange={state.reload} />
-              ) : (
-                <p>Chưa có phương án chia đơn được gửi.</p>
-              )}
-            </>
+          {localize(
+            r.status !== 'DRAFT' && (
+              <>
+                <section className="panel">
+                  <h2>{t('quotes.invitedWorkshops')}</h2>
+                  <ul>
+                    {localize(
+                      r.invitations.map((i) => (
+                        <li key={i.id}>
+                          <Link to={'/xuong/' + i.workshop.slug}>{localize(i.workshop.name)}</Link>{' '}
+                          ·{localize(' ')}
+                          {localize(labels[i.status])}
+                        </li>
+                      )),
+                    )}
+                  </ul>
+                </section>
+                <BidTable invitations={r.invitations} />
+                {localize(
+                  r.plan ? (
+                    <Plan rfqId={r.id} plan={r.plan} onChange={state.reload} />
+                  ) : (
+                    <p>{t('quotes.noAllocationPlanHasBeenSubmittedYet')}</p>
+                  ),
+                )}
+              </>
+            ),
           )}
         </>
       )}
@@ -295,6 +369,7 @@ export function RfqDetail() {
   )
 }
 function Receipt({ order, reload }) {
+  useLanguage()
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
@@ -314,70 +389,93 @@ function Receipt({ order, reload }) {
   return (
     <div>
       <Button disabled={order.status !== 'READY'} onClick={() => setOpen(true)}>
-        Xác nhận đã nhận hàng
+        {' '}
+        {t('quotes.confirmReceipt')}{' '}
       </Button>
-      {open && (
-        <Dialog
-          title="Bạn đã nhận đủ hàng?"
-          close={(event) => {
-            if (busy) event.preventDefault()
-            else setOpen(false)
-          }}
-        >
-          <p>Xác nhận hoàn tất đơn {order.code}.</p>
-          {error && <ActionFailure message={error} reload={reload} />}
-          <Button onClick={receive} disabled={busy}>
-            Đã nhận đủ hàng
-          </Button>
-        </Dialog>
+      {localize(
+        open && (
+          <Dialog
+            title={t('quotes.haveYouReceivedAllItems')}
+            close={(event) => {
+              if (busy) event.preventDefault()
+              else setOpen(false)
+            }}
+          >
+            <p>
+              {t('quotes.completeOrder')} {localize(order.code)}.
+            </p>
+            {localize(error && <ActionFailure message={error} reload={reload} />)}
+            <Button onClick={receive} disabled={busy}>
+              {' '}
+              {t('quotes.allItemsReceived')}{' '}
+            </Button>
+          </Dialog>
+        ),
       )}
     </div>
   )
 }
 export function OrderDetail() {
+  useLanguage()
   const { id } = useParams(),
     state = useResource('/buyer/orders/' + id)
   return (
     <Resource state={state}>
       {(order) => (
         <>
-          <Link to={orderPath}>Đơn hàng của tôi</Link>
+          <Link to={orderPath}>{t('quotes.myOrders')}</Link>
           <header>
             <p>
-              {order.code} · <Badge status={order.status} />
+              {localize(order.code)} · <Badge status={order.status} />
             </p>
-            <h1>{order.rfq.title}</h1>
-            <Link to={rfqPath + '/' + order.rfq.id}>Yêu cầu {order.rfq.code}</Link>
+            <h1>{localize(order.rfq.title)}</h1>
+            <Link to={rfqPath + '/' + order.rfq.id}>
+              {t('quotes.request')} {localize(order.rfq.code)}
+            </Link>
           </header>
           <section className="panel buyerCard">
-            <h2>Tiến độ toàn đơn</h2>
-            <Progress {...order.progress} unit={order.rfq.unit} />
+            <h2>{t('quotes.overallProgress')}</h2>
+            <Progress {...order.progress} unit={localize(order.rfq.unit)} />
             <p>
-              Tổng tiền <strong>{currency(order.totalAmount)}</strong>
+              {' '}
+              {t('quotes.totalAmount2')} <strong>{localize(currency(order.totalAmount))}</strong>
             </p>
-            {order.deliveredAt && <p>Đã nhận hàng lúc {instant(order.deliveredAt)}</p>}
-            {!order.deliveredAt && <Receipt order={order} reload={state.reload} />}
+            {localize(
+              order.deliveredAt && (
+                <p>
+                  {t('quotes.receivedAt')} {localize(instant(order.deliveredAt))}
+                </p>
+              ),
+            )}
+            {localize(!order.deliveredAt && <Receipt order={order} reload={state.reload} />)}
           </section>
-          <h2>Tiến độ từng xưởng</h2>
-          {order.tasks.map((t) => (
-            <article key={t.id} className="panel buyerCard">
-              <h3>
-                <Link to={'/xuong/' + t.workshop.slug}>{t.workshop.name}</Link>
-              </h3>
-              <p>
-                <Badge status={t.status} /> · Hạn giao {date(t.dueDate)}
-              </p>
-              <Progress
-                completedQuantity={t.completedQuantity}
-                quantity={t.quantity}
-                unit={order.rfq.unit}
-              />
-              {t.progressNote && <p>{t.progressNote}</p>}
-              {t.batchCode && (
-                <Link to={'/truy-xuat/' + t.batchCode}>Nhật ký lô {t.batchCode}</Link>
-              )}
-            </article>
-          ))}
+          <h2>{t('quotes.progressByWorkshop')}</h2>
+          {localize(
+            order.tasks.map((t) => (
+              <article key={t.id} className="panel buyerCard">
+                <h3>
+                  <Link to={'/xuong/' + t.workshop.slug}>{localize(t.workshop.name)}</Link>
+                </h3>
+                <p>
+                  <Badge status={t.status} /> {t('quotes.deliveryDeadline')}{' '}
+                  {localize(date(t.dueDate))}
+                </p>
+                <Progress
+                  completedQuantity={t.completedQuantity}
+                  quantity={t.quantity}
+                  unit={localize(order.rfq.unit)}
+                />
+                {localize(t.progressNote && <p>{localize(t.progressNote)}</p>)}
+                {localize(
+                  t.batchCode && (
+                    <Link to={'/truy-xuat/' + t.batchCode}>
+                      {t('quotes.batchJournal')} {localize(t.batchCode)}
+                    </Link>
+                  ),
+                )}
+              </article>
+            )),
+          )}
         </>
       )}
     </Resource>

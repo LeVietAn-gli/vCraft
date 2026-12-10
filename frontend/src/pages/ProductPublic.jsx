@@ -1,3 +1,4 @@
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { CatalogFilters } from '../buyer/CatalogFilters.jsx'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -6,29 +7,35 @@ import { Pagination } from '../components/Pagination.jsx'
 import styles from './Products.module.css'
 
 export function Catalog() {
+  useLanguage()
   const [params] = useSearchParams()
   const state = useResource('/products?' + params)
   return (
     <div className="container section stack">
       <header>
-        <h1>Khám phá gốm Bát Tràng</h1>
-        <p>Các sản phẩm đang trưng bày tại những xưởng đã duyệt.</p>
+        <h1>{t('products.exploreBTTrNgCeramics')}</h1>
+        <p>{t('products.productsExhibitedByApprovedWorkshops')}</p>
       </header>
       <CatalogFilters />
       <Resource state={state}>
         {(entries) => (
           <>
-            {entries.length ? (
-              <CardGrid entries={entries} type="product" />
-            ) : (
-              <div className="panel">
-                <p>Không tìm thấy sản phẩm phù hợp.</p>
-                {params.size > 0 && (
-                  <Button variant="secondary" to="/kham-pha">
-                    Về tất cả sản phẩm
-                  </Button>
-                )}
-              </div>
+            {localize(
+              entries.length ? (
+                <CardGrid entries={entries} type="product" />
+              ) : (
+                <div className="panel">
+                  <p>{t('products.noMatchingProductsFound')}</p>
+                  {localize(
+                    params.size > 0 && (
+                      <Button variant="secondary" to="/kham-pha">
+                        {' '}
+                        {t('products.backToAllProducts')}{' '}
+                      </Button>
+                    ),
+                  )}
+                </div>
+              ),
             )}
             <Pagination
               meta={state.meta}
@@ -51,78 +58,104 @@ export function rfqLink(product) {
 }
 
 export function ProductDetail() {
+  useLanguage()
   const { slug } = useParams()
   const state = useResource('/products/' + encodeURIComponent(slug))
   return (
     <div className="container section">
       <p>
-        <Link to="/kham-pha">Về trang khám phá</Link>
+        <Link to="/kham-pha">{t('products.backToDiscovery')}</Link>
       </p>
       <Resource state={state}>
         {(product) => (
           <div className="stack">
             <div className={styles.detail}>
-              <section className={styles.productImages} aria-label="Ảnh sản phẩm">
-                {product.images.length ? <Gallery images={product.images} /> : <p>Chưa có ảnh.</p>}
+              <section className={styles.productImages} aria-label={t('products.productPhotos')}>
+                {localize(
+                  product.images.length ? (
+                    <Gallery images={product.images} />
+                  ) : (
+                    <p>{t('products.noPhotosYet')}</p>
+                  ),
+                )}
               </section>
               <div className="stack">
                 <header>
-                  <p className="muted">{product.category.name}</p>
-                  <h1>{product.name}</h1>
+                  <p className="muted">{localize(product.category.name)}</p>
+                  <h1>{localize(product.name)}</h1>
                   <p>
-                    Xưởng{' '}
-                    <Link to={'/xuong/' + product.workshop.slug}>{product.workshop.name}</Link>
+                    {' '}
+                    {t('quotes.workshop')}
+                    {localize(' ')}
+                    <Link to={'/xuong/' + product.workshop.slug}>
+                      {localize(product.workshop.name)}
+                    </Link>
                   </p>
                 </header>
                 <p>
                   <strong>
-                    {product.price === null
-                      ? 'Liên hệ báo giá'
-                      : new Intl.NumberFormat('vi-VN', {
-                          style: 'currency',
-                          currency: 'VND',
-                          maximumFractionDigits: 2,
-                        }).format(product.price)}
+                    {localize(
+                      product.price === null
+                        ? t('common.contactForAQuote')
+                        : new Intl.NumberFormat(locale(), {
+                            style: 'currency',
+                            currency: 'VND',
+                            maximumFractionDigits: 2,
+                          }).format(product.price),
+                    )}
                   </strong>
                 </p>
-                {product.description && <p className={styles.description}>{product.description}</p>}
-                {Object.keys(product.specifications).length > 0 && (
-                  <section>
-                    <h2>Thông số</h2>
-                    <dl>
-                      {Object.entries(product.specifications).map(([key, value]) => (
-                        <div key={key}>
-                          <dt>
-                            <strong>{key}</strong>
-                          </dt>
-                          <dd>{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </section>
+                {localize(
+                  product.description && (
+                    <p className={styles.description}>{localize(product.description)}</p>
+                  ),
+                )}
+                {localize(
+                  Object.keys(product.specifications).length > 0 && (
+                    <section>
+                      <h2>{t('products.specifications')}</h2>
+                      <dl>
+                        {localize(
+                          Object.entries(product.specifications).map(([key, value]) => (
+                            <div key={key}>
+                              <dt>
+                                <strong>{localize(key)}</strong>
+                              </dt>
+                              <dd>{localize(value)}</dd>
+                            </div>
+                          )),
+                        )}
+                      </dl>
+                    </section>
+                  ),
                 )}
                 <div>
-                  <Button to={rfqLink(product)}>Yêu cầu báo giá (RFQ)</Button>
+                  <Button to={rfqLink(product)}>{t('products.requestAQuoteRfq')}</Button>
                 </div>
               </div>
             </div>
             <section>
-              <h2>Lô sản xuất liên quan</h2>
-              {product.batches.length ? (
-                <ul>
-                  {product.batches.map((batch) => (
-                    <li key={batch.batchCode}>
-                      <Link to={'/truy-xuat/' + batch.batchCode}>{batch.name}</Link> ·{' '}
-                      {batch.quantity} sản phẩm
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>Chưa có lô công khai.</p>
+              <h2>{t('products.relatedProductionBatches')}</h2>
+              {localize(
+                product.batches.length ? (
+                  <ul>
+                    {localize(
+                      product.batches.map((batch) => (
+                        <li key={batch.batchCode}>
+                          <Link to={'/truy-xuat/' + batch.batchCode}>{localize(batch.name)}</Link> ·
+                          {localize(' ')}
+                          {localize(batch.quantity)} {t('products.products')}{' '}
+                        </li>
+                      )),
+                    )}
+                  </ul>
+                ) : (
+                  <p>{t('products.noPublicBatchesYet')}</p>
+                ),
               )}
             </section>
             <section>
-              <h2>Sản phẩm khác của xưởng</h2>
+              <h2>{t('products.otherProductsFromThisWorkshop')}</h2>
               <CardGrid entries={product.related} type="product" />
             </section>
           </div>

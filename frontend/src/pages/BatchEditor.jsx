@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Mở màn hình tạo hoặc sửa lô và nhật ký của xưởng.
 // Ai gọi file này: Router nghệ nhân tại /nghe-nhan/lo-san-xuat.
 import { useState } from 'react'
@@ -11,6 +12,7 @@ import { batchPath } from './BatchList.jsx'
 
 // Điều phối lưu thông tin lô, nhật ký và các thao tác theo mã lô.
 function BatchWorkspace({ initial }) {
+  useLanguage()
   const [batch, setBatch] = useState(initial)
   const [failure, setFailure] = useState(null)
   const [notice, setNotice] = useState('')
@@ -44,7 +46,7 @@ function BatchWorkspace({ initial }) {
       if (!batch) navigate(batchPath + '/' + data.id, { replace: true })
       else {
         setBatch(data)
-        setNotice('Đã lưu lô sản xuất.')
+        setNotice(t('common.productionBatchSaved'))
       }
     })
   }
@@ -61,46 +63,64 @@ function BatchWorkspace({ initial }) {
   return (
     <div className="container narrow section stack">
       <p>
-        <Link to={batchPath}>Về danh sách lô</Link>
+        <Link to={batchPath}>{t('common.backToBatchList')}</Link>
       </p>
-      <h1>{batch ? batch.name : 'Tạo lô sản xuất'}</h1>
-      {batch && (
-        <p>
-          Mã lô <strong>{batch.batchCode}</strong>
-        </p>
+      <h1>{localize(batch ? batch.name : t('common.createProductionBatch'))}</h1>
+      {localize(
+        batch && (
+          <p>
+            {' '}
+            {t('common.batchCode')} <strong>{localize(batch.batchCode)}</strong>
+          </p>
+        ),
       )}
-      {failure && (
-        <p className="error" role="alert">
-          {failure.message}
-        </p>
+      {localize(
+        failure && (
+          <p className="error" role="alert">
+            {localize(failure.message)}
+          </p>
+        ),
       )}
       <BatchForm batch={batch} busy={busy} errors={errors} submit={save} />
-      <p role="status">{notice}</p>
-      {batch && (
-        <>
-          <div className="actions">
-            <Button to={batchPath + '/' + batch.id + '/qr'}>Tải hoặc in QR</Button>
-            {batch.isPublic && (
-              <Button variant="secondary" to={'/truy-xuat/' + batch.batchCode}>
-                Xem truy xuất
+      <p role="status">{localize(notice)}</p>
+      {localize(
+        batch && (
+          <>
+            <div className="actions">
+              <Button to={batchPath + '/' + batch.id + '/qr'}>
+                {t('common.downloadOrPrintQr')}
               </Button>
-            )}
-            {batch.status === 'PLANNED' && !batch.isPublic && (
-              <Button variant="secondary" disabled={busy} onClick={() => setDeleting(true)}>
-                Xóa lô
-              </Button>
-            )}
-          </div>
-          <BatchJournal batchId={batch.id} initial={batch.milestones} />
-        </>
+              {localize(
+                batch.isPublic && (
+                  <Button variant="secondary" to={'/truy-xuat/' + batch.batchCode}>
+                    {' '}
+                    {t('common.viewTraceability')}{' '}
+                  </Button>
+                ),
+              )}
+              {localize(
+                batch.status === 'PLANNED' && !batch.isPublic && (
+                  <Button variant="secondary" disabled={busy} onClick={() => setDeleting(true)}>
+                    {' '}
+                    {t('common.deleteBatch')}{' '}
+                  </Button>
+                ),
+              )}
+            </div>
+            <BatchJournal batchId={batch.id} initial={batch.milestones} />
+          </>
+        ),
       )}
-      {deleting && (
-        <Dialog title="Xác nhận xóa lô" close={() => setDeleting(false)}>
-          <p>Nhật ký và ảnh của lô này cũng sẽ bị xóa.</p>
-          <Button disabled={busy} onClick={remove}>
-            Xác nhận xóa
-          </Button>
-        </Dialog>
+      {localize(
+        deleting && (
+          <Dialog title={t('common.confirmBatchDeletion')} close={() => setDeleting(false)}>
+            <p>{t('common.theJournalAndPhotosOfThisBatchWillAlso')}</p>
+            <Button disabled={busy} onClick={remove}>
+              {' '}
+              {t('community.confirmDeletion')}{' '}
+            </Button>
+          </Dialog>
+        ),
       )}
     </div>
   )
@@ -108,12 +128,14 @@ function BatchWorkspace({ initial }) {
 
 // Chờ lô riêng với đúng quyền trước khi hiển thị nội dung.
 function ExistingBatch({ id }) {
+  useLanguage()
   const state = useResource('/me/batches/' + encodeURIComponent(id))
   return <Resource state={state}>{(data) => <BatchWorkspace key={id} initial={data} />}</Resource>
 }
 
 // Chọn màn tạo mới hoặc mở lô theo tham số của route.
 export function BatchEditor() {
+  useLanguage()
   const { id } = useParams()
   if (id) return <ExistingBatch id={id} />
   return <BatchWorkspace key="create" initial={null} />

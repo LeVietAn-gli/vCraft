@@ -1,0 +1,282 @@
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 20;
+}
+.nav {
+  width: min(100% - 3rem, 100rem);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(1rem, 1.8vw, 2rem);
+  padding-block: 1rem;
+}
+.logo {
+  flex-shrink: 0;
+  display: block;
+  border-radius: 0.4rem;
+}
+.logo img {
+  width: 145px;
+  height: auto;
+  background: var(--logo-bg);
+  border-radius: 0.4rem;
+  padding: 0.15rem;
+}
+.content {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: clamp(1rem, 1.8vw, 2rem);
+}
+.mainLinks,
+.tools,
+.roleLinks,
+.sessionLinks,
+.preferenceControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.mainLinks {
+  justify-content: center;
+  margin-inline: auto;
+}
+.tools {
+  margin-left: auto;
+  position: relative;
+}
+.nav a,
+.nav button,
+.nav summary {
+  white-space: nowrap;
+}
+.nav a {
+  text-decoration: none;
+  font-weight: 600;
+}
+.nav a:hover {
+  text-decoration: none;
+  color: var(--color-terra);
+}
+.mainLinks > a {
+  position: relative;
+  padding-block: 0.5rem;
+}
+.mainLinks > a::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0.1rem;
+  height: 2px;
+  background: var(--color-terra);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s ease;
+}
+.mainLinks > a:is(:hover, :focus-visible, [aria-current='page'])::after {
+  transform: scaleX(1);
+}
+.nav .quoteLink {
+  color: var(--color-terra);
+}
+.roleLinks,
+.sessionLinks {
+  font-size: 0.875rem;
+}
+.control,
+.mobileToggle,
+.logout,
+.management summary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  cursor: pointer;
+}
+.control {
+  min-width: 42px;
+}
+.logout {
+  font-weight: 600;
+  color: var(--primary);
+}
+.control:hover,
+.logout:hover,
+.management summary:hover {
+  border-color: var(--primary);
+}
+.nav :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--color-terra);
+  outline-offset: 4px;
+}
+.management,
+.mobileToggle {
+  display: none;
+}
+.management {
+  position: relative;
+}
+.management summary {
+  list-style: none;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.management summary::-webkit-details-marker {
+  display: none;
+}
+.management[open] summary svg {
+  transform: rotate(180deg);
+}
+.dropdown {
+  display: grid;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.65rem);
+  min-width: 16rem;
+  padding: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow);
+}
+.dropdown a {
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.4rem;
+}
+.dropdown a:hover {
+  background: var(--bg);
+}
+.error {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.75rem);
+  background: var(--surface);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  max-width: min(25rem, 85vw);
+  box-shadow: var(--shadow);
+}
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .logo img {
+    width: 125px;
+  }
+  .mainLinks {
+    font-size: 0.875rem;
+  }
+  .roleLinks,
+  .sessionLinks {
+    font-size: 0.8125rem;
+    gap: 10px;
+  }
+  .nav,
+  .content {
+    gap: 16px;
+  }
+  .tools {
+    gap: 10px;
+  }
+  .preferenceControls {
+    gap: 8px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .roleLinks {
+    display: none;
+  }
+  .management {
+    display: block;
+  }
+  .mainLinks {
+    font-size: 0.875rem;
+    gap: 12px;
+  }
+  .nav,
+  .content {
+    gap: 16px;
+  }
+  .logo img {
+    width: 120px;
+  }
+}
+@media (max-width: 899px) {
+  .nav {
+    width: calc(100% - 2rem);
+    flex-wrap: wrap;
+    padding-block: 0.75rem;
+  }
+  .logo img {
+    width: 135px;
+  }
+  .mobileToggle {
+    display: inline-flex;
+    margin-left: auto;
+    min-width: 44px;
+  }
+  .content {
+    display: none;
+    flex: 0 0 100%;
+  }
+  .content[data-open='true'] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.25rem;
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+  .mainLinks,
+  .tools,
+  .roleLinks,
+  .sessionLinks {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .mainLinks {
+    margin: 0;
+  }
+  .mainLinks a,
+  .roleLinks a,
+  .sessionLinks a {
+    padding: 0.5rem 0;
+  }
+  .tools {
+    margin: 0;
+  }
+  .roleLinks {
+    display: flex;
+  }
+  .preferenceControls {
+    padding-block: 0.5rem;
+  }
+  .sessionLinks {
+    align-items: flex-start;
+  }
+  .logout {
+    min-width: 8rem;
+  }
+  .management {
+    display: none;
+  }
+  .error {
+    position: static;
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mainLinks > a::after,
+  .management summary svg {
+    transition: none;
+  }
+}

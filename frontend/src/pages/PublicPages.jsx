@@ -1,3 +1,4 @@
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { ProductionTimeline } from '../components/ProductionTimeline.jsx'
 import { useParams, Link } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -5,21 +6,24 @@ import { CardGrid, Gallery, Resource } from '../components/UI.jsx'
 import { week } from './WorkshopEditor.jsx'
 
 function WorkshopProducts({ slug }) {
+  useLanguage()
   const state = useResource('/products?' + new URLSearchParams({ workshop: slug, limit: '4' }))
   return (
     <section className="stack">
-      <h2>Sản phẩm của xưởng</h2>
+      <h2>{t('products.workshopProducts')}</h2>
       <Resource state={state}>
         {(entries) => <CardGrid entries={entries} type="product" />}
       </Resource>
       <Link to={'/kham-pha?' + new URLSearchParams({ workshop: slug })}>
-        Xem toàn bộ sản phẩm của xưởng
+        {' '}
+        {t('common.viewAllWorkshopProducts')}{' '}
       </Link>
     </section>
   )
 }
 
 export function Workshop() {
+  useLanguage()
   const { slug } = useParams()
   const state = useResource('/workshops/' + encodeURIComponent(slug))
   return (
@@ -28,65 +32,82 @@ export function Workshop() {
         {(data) => (
           <div className="stack">
             <header>
-              <h1>{data.name}</h1>
-              <p>{data.address}</p>
-              <p>{data.description}</p>
+              <h1>{localize(data.name)}</h1>
+              <p>{localize(data.address)}</p>
+              <p>{localize(data.description)}</p>
               <Link to={'/buyer/moi?' + new URLSearchParams({ xuong: data.slug })}>
-                Tạo yêu cầu báo giá từ xưởng
+                {' '}
+                {t('common.requestAQuoteFromThisWorkshop')}{' '}
               </Link>
             </header>
             <section>
-              <h2>Câu chuyện gia đình</h2>
-              <p>{data.history || 'Xưởng chưa ghi thêm lịch sử gia đình.'}</p>
+              <h2>{t('craftVillage.familyStory')}</h2>
+              <p>
+                {localize(data.history || t('craftVillage.theWorkshopHasNotAddedItsFamilyHistory'))}
+              </p>
             </section>
-            {data.images.length > 0 && (
-              <section>
-                <h2>Ảnh xưởng</h2>
-                <Gallery images={data.images} />
-              </section>
+            {localize(
+              data.images.length > 0 && (
+                <section>
+                  <h2>{t('craftVillage.workshopPhotos')}</h2>
+                  <Gallery images={data.images} />
+                </section>
+              ),
             )}
             <section>
-              <h2>Giờ tham quan</h2>
-              {data.isOpenForVisit ? (
-                <ul>
-                  {week.flatMap(([key, title]) =>
-                    (data.openingHours[key] ?? []).map(([start, end]) => (
-                      <li key={key + start}>
-                        {title} · {start}–{end}
-                      </li>
-                    )),
-                  )}
-                </ul>
-              ) : (
-                <p>Xưởng chưa nhận khách tham quan.</p>
+              <h2>{t('craftVillage.visitingHours')}</h2>
+              {localize(
+                data.isOpenForVisit ? (
+                  <ul>
+                    {localize(
+                      week.flatMap(([key, title]) =>
+                        (data.openingHours[key] ?? []).map(([start, end]) => (
+                          <li key={key + start}>
+                            {localize(title)} · {localize(start)}–{localize(end)}
+                          </li>
+                        )),
+                      ),
+                    )}
+                  </ul>
+                ) : (
+                  <p>{t('craftVillage.theWorkshopIsNotReceivingVisitorsYet')}</p>
+                ),
               )}
             </section>
-            {data.certificates.length > 0 && (
-              <section>
-                <h2>Chứng nhận</h2>
-                <ul>
-                  {data.certificates.map((entry) => (
-                    <li key={entry.id}>
-                      <a href={entry.fileUrl}>
-                        {entry.title} · {entry.issuer}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            {localize(
+              data.certificates.length > 0 && (
+                <section>
+                  <h2>{t('craftVillage.certificates2')}</h2>
+                  <ul>
+                    {localize(
+                      data.certificates.map((entry) => (
+                        <li key={entry.id}>
+                          <a href={entry.fileUrl}>
+                            {localize(entry.title)} · {localize(entry.issuer)}
+                          </a>
+                        </li>
+                      )),
+                    )}
+                  </ul>
+                </section>
+              ),
             )}
             <WorkshopProducts slug={slug} />
-            {data.batches.length > 0 && (
-              <section>
-                <h2>Lô sản xuất công khai</h2>
-                <ul>
-                  {data.batches.map((batch) => (
-                    <li key={batch.batchCode}>
-                      <Link to={'/truy-xuat/' + batch.batchCode}>{batch.name}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            {localize(
+              data.batches.length > 0 && (
+                <section>
+                  <h2>{t('common.publicProductionBatches')}</h2>
+                  <ul>
+                    {localize(
+                      data.batches.map((batch) => (
+                        <li key={batch.batchCode}>
+                          <Link to={'/truy-xuat/' + batch.batchCode}>{localize(batch.name)}</Link>
+                        </li>
+                      )),
+                    )}
+                  </ul>
+                </section>
+              ),
             )}
           </div>
         )}
@@ -96,14 +117,15 @@ export function Workshop() {
 }
 
 export function Trace() {
+  useLanguage()
   const { maLo } = useParams()
   const state = useResource('/public/batches/' + encodeURIComponent(maLo))
   if (state.error?.status === 404)
     return (
       <div className="container narrow section">
-        <h1>Không tìm thấy lô sản xuất</h1>
-        <p>Kiểm tra lại mã trên nhãn sản phẩm hoặc liên hệ xưởng cung cấp.</p>
-        <Link to="/">Về trang chủ</Link>
+        <h1>{t('common.productionBatchNotFound')}</h1>
+        <p>{t('common.checkTheCodeOnTheProductLabelOrContact')}</p>
+        <Link to="/">{t('nav.backToHome')}</Link>
       </div>
     )
   return (
@@ -112,46 +134,58 @@ export function Trace() {
         {(batch) => (
           <div className="stack">
             <header>
-              <p>Mã lô {batch.batchCode}</p>
-              <h1>{batch.name}</h1>
-              {batch.description && <p>{batch.description}</p>}
-              <Link to={'/xuong/' + batch.workshop.slug}>{batch.workshop.name}</Link>
-              {batch.workshop.address && <p>{batch.workshop.address}</p>}
+              <p>
+                {t('common.batchCode')} {localize(batch.batchCode)}
+              </p>
+              <h1>{localize(batch.name)}</h1>
+              {localize(batch.description && <p>{localize(batch.description)}</p>)}
+              <Link to={'/xuong/' + batch.workshop.slug}>{localize(batch.workshop.name)}</Link>
+              {localize(batch.workshop.address && <p>{localize(batch.workshop.address)}</p>)}
             </header>
             <p>
-              {
+              {localize(
                 {
-                  PLANNED: 'Đã lên kế hoạch',
-                  IN_PROGRESS: 'Đang sản xuất',
-                  COMPLETED: 'Đã hoàn thành',
-                  CANCELLED: 'Đã hủy',
-                }[batch.status]
-              }
-              {batch.startedAt &&
-                ' · Bắt đầu ' + new Date(batch.startedAt).toLocaleDateString('vi-VN')}
-              {batch.completedAt &&
-                ' · Hoàn thành ' + new Date(batch.completedAt).toLocaleDateString('vi-VN')}
+                  PLANNED: t('common.planned2'),
+                  IN_PROGRESS: t('quotes.inProduction'),
+                  COMPLETED: t('quotes.completed'),
+                  CANCELLED: t('common.cancelled'),
+                }[batch.status],
+              )}
+              {localize(
+                batch.startedAt &&
+                  t('common.started') + new Date(batch.startedAt).toLocaleDateString(locale()),
+              )}
+              {localize(
+                batch.completedAt &&
+                  t('common.completed') + new Date(batch.completedAt).toLocaleDateString(locale()),
+              )}
             </p>
             <section>
-              <h2>Sản phẩm cùng lô</h2>
-              {!batch.products.length && <p>Chưa có sản phẩm được công khai trong lô.</p>}
+              <h2>{t('common.productsInTheSameBatch')}</h2>
+              {localize(
+                !batch.products.length && <p>{t('common.noPublicProductsInThisBatchYet')}</p>,
+              )}
               <ul className="traceProducts">
-                {batch.products.map(({ product: item, quantity }) => (
-                  <li key={item.slug}>
-                    <Link to={'/san-pham/' + item.slug}>
-                      {item.thumbUrl && (
-                        <img src={item.thumbUrl} alt="" loading="lazy" width="64" height="64" />
-                      )}
-                      <span>
-                        {item.name} · {quantity}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+                {localize(
+                  batch.products.map(({ product: item, quantity }) => (
+                    <li key={item.slug}>
+                      <Link to={'/san-pham/' + item.slug}>
+                        {localize(
+                          item.thumbUrl && (
+                            <img src={item.thumbUrl} alt="" loading="lazy" width="64" height="64" />
+                          ),
+                        )}
+                        <span>
+                          {localize(item.name)} · {localize(quantity)}
+                        </span>
+                      </Link>
+                    </li>
+                  )),
+                )}
               </ul>
             </section>
-            <section aria-label="Nhật ký sản xuất">
-              <h2>Nhật ký sản xuất</h2>
+            <section aria-label={t('common.productionJournal')}>
+              <h2>{t('common.productionJournal')}</h2>
               <ProductionTimeline milestones={batch.milestones} />
             </section>
           </div>

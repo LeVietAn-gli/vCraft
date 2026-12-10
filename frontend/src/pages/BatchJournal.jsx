@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Thêm, sửa, xóa và đổi thứ tự mốc theo lô.
 // Ai gọi file này: BatchEditor khi lô đã có ID.
 import { useState } from 'react'
@@ -8,26 +9,31 @@ import { MilestoneForm } from './MilestoneForm.jsx'
 
 // Tách các nút của mốc khỏi form để tránh lồng form và dễ dùng trên mobile.
 function MilestoneActions({ entry, index, busy, edit, moveUp, askDelete, batchId }) {
+  useLanguage()
   return (
     <div className="panel stack">
       <h3>
-        {index + 1}. {entry.title}
+        {localize(index + 1)}. {localize(entry.title)}
       </h3>
       <div className="actions">
         <Button variant="secondary" disabled={busy} onClick={edit}>
-          Sửa mốc
+          {' '}
+          {t('common.editMilestone')}{' '}
         </Button>
         <Button variant="secondary" disabled={busy || index === 0} onClick={moveUp}>
-          Đưa mốc lên
+          {' '}
+          {t('common.moveMilestoneUp')}{' '}
         </Button>
         <Button variant="secondary" disabled={busy} onClick={askDelete}>
-          Xóa mốc
+          {' '}
+          {t('common.deleteMilestone')}{' '}
         </Button>
         <Button
           variant="secondary"
           to={'/nghe-nhan/anh-nhat-ky/' + entry.id + '?batchId=' + batchId}
         >
-          Ảnh minh chứng
+          {' '}
+          {t('common.evidencePhotos')}{' '}
         </Button>
       </div>
     </div>
@@ -36,6 +42,7 @@ function MilestoneActions({ entry, index, busy, edit, moveUp, askDelete, batchId
 
 // Dùng dữ liệu server để cập nhật danh sách và xem trước timeline sau mỗi thao tác.
 export function BatchJournal({ batchId, initial }) {
+  useLanguage()
   const [entries, setEntries] = useState(initial)
   const [editing, setEditing] = useState(null)
   const [deleting, setDeleting] = useState(null)
@@ -94,55 +101,66 @@ export function BatchJournal({ batchId, initial }) {
 
   return (
     <section className="stack">
-      <h2>Nhật ký sản xuất</h2>
+      <h2>{t('common.productionJournal')}</h2>
       <div>
         <Button disabled={busy} onClick={() => setEditing('new')}>
-          Thêm mốc
+          {' '}
+          {t('common.addMilestone')}{' '}
         </Button>
       </div>
-      {failure && (
-        <p className="error" role="alert">
-          {failure}
-        </p>
+      {localize(
+        failure && (
+          <p className="error" role="alert">
+            {localize(failure)}
+          </p>
+        ),
       )}
-      {editing && (
-        <>
-          <MilestoneForm
-            key={editing.id ?? 'new'}
-            entry={editing === 'new' ? null : editing}
+      {localize(
+        editing && (
+          <>
+            <MilestoneForm
+              key={editing.id ?? 'new'}
+              entry={editing === 'new' ? null : editing}
+              busy={busy}
+              save={save}
+            />
+            <div>
+              <Button variant="secondary" disabled={busy} onClick={() => setEditing(null)}>
+                {' '}
+                {t('common.cancelMilestoneEditing')}{' '}
+              </Button>
+            </div>
+          </>
+        ),
+      )}
+      {localize(
+        entries.map((entry, index) => (
+          <MilestoneActions
+            key={entry.id}
+            entry={entry}
+            index={index}
             busy={busy}
-            save={save}
+            batchId={batchId}
+            edit={() => setEditing(entry)}
+            moveUp={() => moveUp(index)}
+            askDelete={() => setDeleting(entry.id)}
           />
-          <div>
-            <Button variant="secondary" disabled={busy} onClick={() => setEditing(null)}>
-              Hủy sửa mốc
-            </Button>
-          </div>
-        </>
+        )),
       )}
-      {entries.map((entry, index) => (
-        <MilestoneActions
-          key={entry.id}
-          entry={entry}
-          index={index}
-          busy={busy}
-          batchId={batchId}
-          edit={() => setEditing(entry)}
-          moveUp={() => moveUp(index)}
-          askDelete={() => setDeleting(entry.id)}
-        />
-      ))}
       <section>
-        <h3>Xem trước timeline</h3>
+        <h3>{t('common.previewTimeline')}</h3>
         <ProductionTimeline milestones={entries} />
       </section>
-      {deleting && (
-        <Dialog title="Xác nhận xóa mốc" close={() => setDeleting(null)}>
-          <p>Ảnh minh chứng gắn với mốc này cũng sẽ bị xóa.</p>
-          <Button disabled={busy} onClick={remove}>
-            Xác nhận xóa
-          </Button>
-        </Dialog>
+      {localize(
+        deleting && (
+          <Dialog title={t('common.confirmMilestoneDeletion')} close={() => setDeleting(null)}>
+            <p>{t('common.evidencePhotosAttachedToThisMilestoneWillAlsoBe')}</p>
+            <Button disabled={busy} onClick={remove}>
+              {' '}
+              {t('community.confirmDeletion')}{' '}
+            </Button>
+          </Dialog>
+        ),
       )}
     </section>
   )

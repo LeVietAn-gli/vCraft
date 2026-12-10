@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
@@ -10,12 +11,13 @@ import { invitationPath } from './ArtisanArea.jsx'
 const statuses = ['INVITED', 'VIEWED', 'BID_SUBMITTED']
 
 export function ArtisanInvitationList() {
+  useLanguage()
   const [params, setParams] = useSearchParams()
   const state = useResource('/invitations?' + params)
   return (
     <>
-      <h1>Lời mời báo giá</h1>
-      <Field label="Lọc lời mời theo trạng thái">
+      <h1>{t('common.quoteInvitations')}</h1>
+      <Field label={t('quotes.filterInvitationsByStatus')}>
         {(props) => (
           <select
             {...props}
@@ -24,37 +26,44 @@ export function ArtisanInvitationList() {
               setParams(event.target.value ? { status: event.target.value } : {})
             }
           >
-            <option value="">Tất cả trạng thái</option>
-            {statuses.map((status) => (
-              <option key={status} value={status}>
-                {status === 'INVITED' ? 'Mới' : labels[status]}
-              </option>
-            ))}
+            <option value="">{t('quotes.allStatuses')}</option>
+            {localize(
+              statuses.map((status) => (
+                <option key={status} value={status}>
+                  {localize(status === 'INVITED' ? t('quotes.new') : labels[status])}
+                </option>
+              )),
+            )}
           </select>
         )}
       </Field>
       <Resource state={state}>
         {(rows) => (
           <>
-            {!rows.length && <p>Chưa có lời mời phù hợp.</p>}
-            {rows.map(({ id, status, rfq }) => (
-              <article className="panel stack" key={id}>
-                <p>
-                  {rfq.code} ·{' '}
-                  {status === 'INVITED' ? (
-                    <span className="buyerBadge">Mới</span>
-                  ) : (
-                    <Badge status={status} />
-                  )}
-                </p>
-                <h2>
-                  <Link to={invitationPath + '/' + id}>{rfq.title}</Link>
-                </h2>
-                <p>
-                  {rfq.quantity} {rfq.unit} · Hạn báo giá {instant(rfq.bidDeadline)}
-                </p>
-              </article>
-            ))}
+            {localize(!rows.length && <p>{t('quotes.noMatchingInvitations')}</p>)}
+            {localize(
+              rows.map(({ id, status, rfq }) => (
+                <article className="panel stack" key={id}>
+                  <p>
+                    {localize(rfq.code)} ·{localize(' ')}
+                    {localize(
+                      status === 'INVITED' ? (
+                        <span className="buyerBadge">{t('quotes.new')}</span>
+                      ) : (
+                        <Badge status={status} />
+                      ),
+                    )}
+                  </p>
+                  <h2>
+                    <Link to={invitationPath + '/' + id}>{localize(rfq.title)}</Link>
+                  </h2>
+                  <p>
+                    {localize(rfq.quantity)} {localize(rfq.unit)} {t('quotes.quoteDeadline2')}{' '}
+                    {localize(instant(rfq.bidDeadline))}
+                  </p>
+                </article>
+              )),
+            )}
             <Pagination
               meta={state.meta}
               toPage={(page) => {
@@ -72,16 +81,16 @@ export function ArtisanInvitationList() {
 
 // Lý do không cho gửi hoặc sửa báo giá; chuỗi rỗng nghĩa là form đang mở.
 function closedReason(rfq, bid) {
-  if (!['SENT', 'BIDDING'].includes(rfq.status)) return 'Yêu cầu này đã ngừng nhận báo giá.'
-  if (new Date(rfq.bidDeadline) < new Date()) return 'Đã quá hạn gửi báo giá.'
-  if (bid?.lockedAt)
-    return 'Báo giá đang nằm trong phương án đã gửi cho người mua nên tạm thời không sửa được.'
+  if (!['SENT', 'BIDDING'].includes(rfq.status))
+    return t('quotes.thisRequestIsNoLongerAcceptingQuotes')
+  if (new Date(rfq.bidDeadline) < new Date()) return t('quotes.theQuoteDeadlineHasPassed')
+  if (bid?.lockedAt) return t('quotes.thisQuoteBelongsToAPlanSubmittedToThe')
   return ''
 }
 
 const outcome = {
-  ACCEPTED: 'Báo giá được chọn vào đơn hàng.',
-  REJECTED: 'Báo giá không được chọn trong phương án đã duyệt.',
+  ACCEPTED: t('quotes.quoteSelectedForTheOrder'),
+  REJECTED: t('quotes.quoteNotSelectedInTheApprovedPlan'),
 }
 
 // Giá trị cho ô datetime-local theo giờ của máy người dùng (YYYY-MM-DDTHH:mm).
@@ -91,6 +100,7 @@ function localInput(value) {
 }
 
 function BidForm({ rfq, bid, onSaved }) {
+  useLanguage()
   const [values, setValues] = useState({
     quantityOffered: bid?.quantityOffered ?? '',
     unitPrice: bid?.unitPrice ?? '',
@@ -123,7 +133,7 @@ function BidForm({ rfq, bid, onSaved }) {
           note: values.note,
         },
       })
-      onSaved({ text: bid ? 'Đã cập nhật báo giá.' : 'Đã gửi báo giá cho người mua.' })
+      onSaved({ text: bid ? t('quotes.quoteUpdated') : t('quotes.quoteSentToTheBuyer') })
     } catch (e) {
       // Hết hạn, RFQ đã đóng hoặc báo giá vừa bị khóa: tải lại để form hiện đúng trạng thái.
       if (e.status === 409) {
@@ -136,7 +146,7 @@ function BidForm({ rfq, bid, onSaved }) {
       setFields(messages)
       const first = Array.from(form.elements).find((input) => messages[input.name])
       first?.focus()
-      setError(first ? 'Kiểm tra lại trường được đánh dấu.' : e.message)
+      setError(first ? t('quotes.checkTheHighlightedField') : e.message)
     } finally {
       setBusy(false)
     }
@@ -144,111 +154,149 @@ function BidForm({ rfq, bid, onSaved }) {
 
   return (
     <section className="panel stack">
-      <h2>Báo giá của xưởng</h2>
-      {bid ? (
-        <>
-          <p>
-            Đã báo giá {bid.quantityOffered} {rfq.unit} × {currency(bid.unitPrice)} ={' '}
-            <strong>{currency(bid.lineTotal)}</strong> ·{' '}
-            {bid.completionAt
-              ? 'Hoàn thành ' + instant(bid.completionAt)
-              : 'Làm trong ' + bid.leadTimeDays + ' ngày'}
-          </p>
-          {bid.note && <p>Ghi chú: {bid.note}</p>}
-          <p className="muted">Cập nhật lúc {instant(bid.updatedAt)}</p>
-          {outcome[bid.status] && <p>{outcome[bid.status]}</p>}
-        </>
-      ) : (
-        <p>Xưởng chưa gửi báo giá cho yêu cầu này.</p>
-      )}
-      {closed ? (
-        <p>{closed}</p>
-      ) : (
-        <form className="stack" onSubmit={submit}>
-          <Field
-            label={'Số lượng nhận làm (tối đa ' + rfq.quantity + ' ' + rfq.unit + ')'}
-            error={fields.quantityOffered}
-          >
-            {(props) => (
-              <input
-                {...props}
-                name="quantityOffered"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={rfq.quantity}
-                step={1}
-                required
-                value={values.quantityOffered}
-                onChange={change('quantityOffered')}
-              />
-            )}
-          </Field>
-          <Field label="Đơn giá (đồng / sản phẩm)" error={fields.unitPrice}>
-            {(props) => (
-              <input
-                {...props}
-                name="unitPrice"
-                type="number"
-                inputMode="decimal"
-                min={0.01}
-                step={0.01}
-                required
-                value={values.unitPrice}
-                onChange={change('unitPrice')}
-              />
-            )}
-          </Field>
-          <Field
-            label={'Hạn hoàn thành cam kết' + (due ? ' (không muộn hơn ' + instant(due) + ')' : '')}
-            error={fields.completionAt}
-          >
-            {(props) => (
-              <input
-                {...props}
-                name="completionAt"
-                type="datetime-local"
-                min={earliest}
-                max={due ? localInput(due) : undefined}
-                required
-                value={values.completionAt}
-                onChange={change('completionAt')}
-              />
-            )}
-          </Field>
-          <Field label="Ghi chú cho người mua (tùy chọn)" error={fields.note}>
-            {(props) => (
-              <textarea
-                {...props}
-                name="note"
-                maxLength={2000}
-                rows={3}
-                value={values.note}
-                onChange={change('note')}
-              />
-            )}
-          </Field>
-          <p>
-            Thành tiền dự kiến:{' '}
-            <strong>{Number.isFinite(estimate) && estimate > 0 ? currency(estimate) : '—'}</strong>
-          </p>
-          {error && (
-            <p role="alert" className="error">
-              {error}
+      <h2>{t('quotes.workshopQuote')}</h2>
+      {localize(
+        bid ? (
+          <>
+            <p>
+              {' '}
+              {t('quotes.quoteSubmitted')} {localize(bid.quantityOffered)} {localize(rfq.unit)}{' '}
+              {t('quotes.symbol2')} {localize(currency(bid.unitPrice))} ={localize(' ')}
+              <strong>{localize(currency(bid.lineTotal))}</strong> ·{localize(' ')}
+              {localize(
+                bid.completionAt
+                  ? t('quotes.completion') + instant(bid.completionAt)
+                  : t('quotes.productionTime') + bid.leadTimeDays + t('quotes.days'),
+              )}
             </p>
-          )}
-          <div>
-            <Button type="submit" disabled={busy}>
-              {busy ? 'Đang gửi…' : bid ? 'Cập nhật báo giá' : 'Gửi báo giá'}
-            </Button>
-          </div>
-        </form>
+            {localize(
+              bid.note && (
+                <p>
+                  {t('quotes.notes2')} {localize(bid.note)}
+                </p>
+              ),
+            )}
+            <p className="muted">
+              {t('quotes.updatedAt')} {localize(instant(bid.updatedAt))}
+            </p>
+            {localize(outcome[bid.status] && <p>{localize(outcome[bid.status])}</p>)}
+          </>
+        ) : (
+          <p>{t('quotes.theWorkshopHasNotQuotedForThisRequestYet')}</p>
+        ),
+      )}
+      {localize(
+        closed ? (
+          <p>{localize(closed)}</p>
+        ) : (
+          <form className="stack" onSubmit={submit}>
+            <Field
+              label={localize(
+                t('quotes.quantityOfferedMaximum') +
+                  localize(rfq.quantity) +
+                  ' ' +
+                  localize(rfq.unit) +
+                  ')',
+              )}
+              error={localize(fields.quantityOffered)}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  name="quantityOffered"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={rfq.quantity}
+                  step={1}
+                  required
+                  value={values.quantityOffered}
+                  onChange={change('quantityOffered')}
+                />
+              )}
+            </Field>
+            <Field label={t('quotes.unitPriceVndItem')} error={localize(fields.unitPrice)}>
+              {(props) => (
+                <input
+                  {...props}
+                  name="unitPrice"
+                  type="number"
+                  inputMode="decimal"
+                  min={0.01}
+                  step={0.01}
+                  required
+                  value={values.unitPrice}
+                  onChange={change('unitPrice')}
+                />
+              )}
+            </Field>
+            <Field
+              label={localize(
+                t('quotes.committedCompletionDeadline') +
+                  (due ? t('quotes.noLaterThan') + instant(due) + ')' : ''),
+              )}
+              error={localize(fields.completionAt)}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  name="completionAt"
+                  type="datetime-local"
+                  min={earliest}
+                  max={due ? localInput(due) : undefined}
+                  required
+                  value={values.completionAt}
+                  onChange={change('completionAt')}
+                />
+              )}
+            </Field>
+            <Field label={t('quotes.notesToBuyerOptional')} error={localize(fields.note)}>
+              {(props) => (
+                <textarea
+                  {...props}
+                  name="note"
+                  maxLength={2000}
+                  rows={3}
+                  value={values.note}
+                  onChange={change('note')}
+                />
+              )}
+            </Field>
+            <p>
+              {' '}
+              {t('quotes.estimatedSubtotal')}
+              {localize(' ')}
+              <strong>
+                {localize(Number.isFinite(estimate) && estimate > 0 ? currency(estimate) : '—')}
+              </strong>
+            </p>
+            {localize(
+              error && (
+                <p role="alert" className="error">
+                  {localize(error)}
+                </p>
+              ),
+            )}
+            <div>
+              <Button type="submit" disabled={busy}>
+                {localize(
+                  busy
+                    ? t('craftVillage.sending')
+                    : bid
+                      ? t('quotes.updateQuote')
+                      : t('quotes.sendQuote'),
+                )}
+              </Button>
+            </div>
+          </form>
+        ),
       )}
     </section>
   )
 }
 
 function Invitation({ initial, onSaved }) {
+  useLanguage()
   const [viewed, setViewed] = useState(null)
   const [failure, setFailure] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -273,39 +321,50 @@ function Invitation({ initial, onSaved }) {
   const { status, rfq, bid } = initial.status === 'INVITED' && viewed ? viewed : initial
   return (
     <>
-      <Link to={invitationPath}>Về danh sách lời mời</Link>
+      <Link to={invitationPath}>{t('quotes.backToInvitationList')}</Link>
       <header>
         <p>
-          {rfq.code} · <Badge status={status} />
+          {localize(rfq.code)} · <Badge status={status} />
         </p>
-        <h1>{rfq.title}</h1>
+        <h1>{localize(rfq.title)}</h1>
       </header>
       <section className="panel stack">
-        <h2>Yêu cầu của người mua</h2>
-        <p>{rfq.description}</p>
-        <p>Danh mục {rfq.category.name}</p>
+        <h2>{t('quotes.buyerRequest')}</h2>
+        <p>{localize(rfq.description)}</p>
         <p>
-          Số lượng {rfq.quantity} {rfq.unit}
+          {t('quotes.category')} {localize(rfq.category.name)}
         </p>
         <p>
-          Hạn báo giá {instant(rfq.bidDeadline)} · Ngày cần hàng {date(rfq.requiredBy)}
+          {' '}
+          {t('quotes.quantity')} {localize(rfq.quantity)} {localize(rfq.unit)}
         </p>
         <p>
-          Trạng thái yêu cầu <Badge status={rfq.status} />
+          {' '}
+          {t('quotes.quoteDeadline')} {localize(instant(rfq.bidDeadline))}{' '}
+          {t('quotes.requiredDeliveryDate')} {localize(date(rfq.requiredBy))}
         </p>
-        {failure && (
-          <div role="alert">
-            <p>Chưa lưu được trạng thái đã xem. {failure.message}</p>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setFailure(null)
-                setAttempt((old) => old + 1)
-              }}
-            >
-              Thử lại
-            </Button>
-          </div>
+        <p>
+          {' '}
+          {t('quotes.requestStatus')} <Badge status={rfq.status} />
+        </p>
+        {localize(
+          failure && (
+            <div role="alert">
+              <p>
+                {t('quotes.unableToSaveTheViewedStatus')} {localize(failure.message)}
+              </p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setFailure(null)
+                  setAttempt((old) => old + 1)
+                }}
+              >
+                {' '}
+                {t('auth.retry')}{' '}
+              </Button>
+            </div>
+          ),
         )}
       </section>
       <BidForm
@@ -319,6 +378,7 @@ function Invitation({ initial, onSaved }) {
 }
 
 export function ArtisanInvitationDetail() {
+  useLanguage()
   const { id } = useParams()
   const state = useResource('/invitations/' + encodeURIComponent(id))
   // Thông báo nằm ngoài Resource để vẫn còn sau khi tải lại lời mời.
@@ -326,13 +386,15 @@ export function ArtisanInvitationDetail() {
   const { reload } = state
   return (
     <>
-      {notice?.id === id && (
-        <p
-          role={notice.failed ? 'alert' : 'status'}
-          className={'panel' + (notice.failed ? ' error' : '')}
-        >
-          {notice.text}
-        </p>
+      {localize(
+        notice?.id === id && (
+          <p
+            role={notice.failed ? 'alert' : 'status'}
+            className={'panel' + (notice.failed ? ' error' : '')}
+          >
+            {localize(notice.text)}
+          </p>
+        ),
       )}
       <Resource state={state}>
         {(entry) => (

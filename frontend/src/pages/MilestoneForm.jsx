@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Nhập tiêu đề, mô tả và ngày của một mốc.
 // Ai gọi file này: BatchJournal khi thêm hoặc sửa mốc.
 import { Button, Field } from '../components/UI.jsx'
@@ -12,6 +13,7 @@ function localTime(value) {
 
 // Mốc được phép chưa rõ thời điểm. Khi đó gửi null thay vì tự đặt ngày.
 export function MilestoneForm({ entry, busy, save }) {
+  useLanguage()
   // Giữ ngày cũ tới từng giây nếu người dùng chỉ sửa tên hoặc mô tả.
   function submit(event) {
     event.preventDefault()
@@ -30,13 +32,13 @@ export function MilestoneForm({ entry, busy, save }) {
   return (
     <form className="panel stack" onSubmit={submit}>
       <fieldset className="stack" disabled={busy}>
-        <legend>{entry ? 'Sửa mốc' : 'Thêm mốc'}</legend>
-        <Field label="Tên mốc">
+        <legend>{localize(entry ? t('common.editMilestone') : t('common.addMilestone'))}</legend>
+        <Field label={t('common.milestoneName')}>
           {(props) => (
             <input {...props} name="title" required maxLength="255" defaultValue={entry?.title} />
           )}
         </Field>
-        <Field label="Mô tả mốc">
+        <Field label={t('common.milestoneDescription')}>
           {(props) => (
             <textarea
               {...props}
@@ -47,7 +49,7 @@ export function MilestoneForm({ entry, busy, save }) {
             />
           )}
         </Field>
-        <Field label="Thời điểm (giờ trên thiết bị, có thể để trống)">
+        <Field label={t('common.timeDeviceTimeOptional')}>
           {(props) => (
             <input
               {...props}
@@ -59,7 +61,8 @@ export function MilestoneForm({ entry, busy, save }) {
         </Field>
         <div>
           <Button type="submit" disabled={busy}>
-            Lưu mốc
+            {' '}
+            {t('common.saveMilestone')}{' '}
           </Button>
         </div>
       </fieldset>

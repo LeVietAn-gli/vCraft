@@ -71,3 +71,18 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.newsAction {
+  margin-top: 36px;
+}
+.wholesaleSection {
+  margin-top: 64px;
+}
+@media (max-width: 639px) {
+  .newsAction {
+    margin-top: 24px;
+  }
+  .wholesaleSection {
+    margin-top: 56px;
+  }
+}

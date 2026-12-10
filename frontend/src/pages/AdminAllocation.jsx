@@ -1,3 +1,4 @@
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
@@ -10,99 +11,141 @@ import { nextStep, planLabels } from './AdminRfqs.jsx'
 import { InviteWorkshops } from './RfqWorkflow.jsx'
 import styles from './AdminAllocation.module.css'
 
-const invitationLabels = { INVITED: 'Chưa xem', VIEWED: 'Đã xem, chưa báo giá' }
+const invitationLabels = { INVITED: t('quotes.notViewed'), VIEWED: t('quotes.viewedNoQuoteYet') }
 
 function Overview({ rfq }) {
+  useLanguage()
   const due = rfq.dueAt ?? rfq.requiredBy
   return (
     <section className="panel stack">
-      <h2>Yêu cầu của người mua</h2>
-      <p>{rfq.description}</p>
+      <h2>{t('quotes.buyerRequest')}</h2>
+      <p>{localize(rfq.description)}</p>
       <p>
-        {rfq.quantity.toLocaleString('vi-VN')} {rfq.unit}
-        {rfq.category && ' · ' + rfq.category.name}
-        {rfq.budgetMax && ' · Ngân sách tối đa ' + currency(rfq.budgetMax)}
+        {localize(rfq.quantity.toLocaleString(locale()))} {localize(rfq.unit)}
+        {localize(rfq.category && ' · ' + rfq.category.name)}
+        {localize(rfq.budgetMax && t('quotes.maximumBudget') + currency(rfq.budgetMax))}
       </p>
       <p>
-        Hạn báo giá {rfq.bidDeadline ? instant(rfq.bidDeadline) : '—'} · Hạn giao{' '}
-        {rfq.dueAt ? instant(due) : date(due)}
+        {' '}
+        {t('quotes.quoteDeadline')} {localize(rfq.bidDeadline ? instant(rfq.bidDeadline) : '—')}{' '}
+        {t('quotes.deliveryDeadline')}
+        {localize(' ')}
+        {localize(rfq.dueAt ? instant(due) : date(due))}
       </p>
       <p>
-        {rfq.buyer.fullName} · {rfq.buyer.email}
-        {rfq.buyer.phone && ' · ' + rfq.buyer.phone} · Giao tới {rfq.deliveryAddress}
+        {localize(rfq.buyer.fullName)} · {localize(rfq.buyer.email)}
+        {localize(rfq.buyer.phone && ' · ' + rfq.buyer.phone)} {t('quotes.deliverTo')}{' '}
+        {localize(rfq.deliveryAddress)}
       </p>
     </section>
   )
 }
 
 function Bids({ rfq }) {
+  useLanguage()
   const quoted = new Set(rfq.bids.map((bid) => bid.workshop.id))
   const waiting = rfq.invitations.filter(({ workshopId }) => !quoted.has(workshopId))
   return (
     <section className="panel stack">
-      <h2>Báo giá của các xưởng</h2>
-      {rfq.bids.length ? (
-        <DataTable
-          name="Báo giá của các xưởng"
-          columns={['Xưởng', 'Nhận làm', 'Đơn giá', 'Hoàn thành trước', 'Nếu nhận hết']}
-          rows={rfq.bids.map((bid) => ({
-            id: bid.id,
-            cells: [
-              <>
-                {bid.workshop.name}
-                {bid.notes && <span className="muted"> · {bid.notes}</span>}
-              </>,
-              bid.quantity.toLocaleString('vi-VN') + ' ' + rfq.unit,
-              currency(bid.unitPrice),
-              bid.completionAt ? instant(bid.completionAt) : bid.leadTimeDays + ' ngày',
-              currency(bid.lineTotal),
-            ],
-          }))}
-        />
-      ) : (
-        <p>Chưa có xưởng nào gửi báo giá.</p>
+      <h2>{t('quotes.workshopQuotes')}</h2>
+      {localize(
+        rfq.bids.length ? (
+          <DataTable
+            name={t('quotes.workshopQuotes')}
+            columns={[
+              t('quotes.workshop'),
+              t('quotes.acceptedQuantity'),
+              t('quotes.unitPrice'),
+              t('quotes.completeBefore'),
+              t('quotes.ifAcceptingAll'),
+            ]}
+            rows={rfq.bids.map((bid) => ({
+              id: bid.id,
+              cells: [
+                <>
+                  {localize(bid.workshop.name)}
+                  {localize(bid.notes && <span className="muted"> · {localize(bid.notes)}</span>)}
+                </>,
+                bid.quantity.toLocaleString(locale()) + ' ' + localize(rfq.unit),
+                currency(bid.unitPrice),
+                bid.completionAt ? instant(bid.completionAt) : bid.leadTimeDays + t('quotes.days'),
+                currency(bid.lineTotal),
+              ],
+            }))}
+          />
+        ) : (
+          <p>{t('quotes.noWorkshopHasSubmittedAQuote')}</p>
+        ),
       )}
-      {waiting.length > 0 && (
-        <p className="muted">
-          Chưa báo giá:{' '}
-          {waiting
-            .map(({ workshop, status }) => workshop.name + ' (' + invitationLabels[status] + ')')
-            .join(', ')}
-        </p>
+      {localize(
+        waiting.length > 0 && (
+          <p className="muted">
+            {' '}
+            {t('quotes.noQuote')}
+            {localize(' ')}
+            {localize(
+              waiting
+                .map(
+                  ({ workshop, status }) => workshop.name + ' (' + invitationLabels[status] + ')',
+                )
+                .join(', '),
+            )}
+          </p>
+        ),
       )}
     </section>
   )
 }
 
 function PlanSummary({ rfq, plan }) {
+  useLanguage()
   return (
     <section className="panel stack">
       <h2>
-        Phương án gần nhất · <span className="buyerBadge">{planLabels[plan.status]}</span>
+        {' '}
+        {t('quotes.latestPlan')}{' '}
+        <span className="buyerBadge">{localize(planLabels[plan.status])}</span>
       </h2>
       <DataTable
-        name="Phương án chia đơn"
-        columns={['Xưởng', 'Số lượng', 'Đơn giá', 'Thành tiền']}
+        name={t('quotes.orderAllocationPlan')}
+        columns={[
+          t('quotes.workshop'),
+          t('quotes.quantity'),
+          t('quotes.unitPrice'),
+          t('quotes.subtotal'),
+        ]}
         rows={plan.items.map((item) => ({
           id: item.id,
           cells: [
             item.workshop.name,
-            item.quantity.toLocaleString('vi-VN') + ' ' + rfq.unit,
+            item.quantity.toLocaleString(locale()) + ' ' + localize(rfq.unit),
             currency(item.unitPrice),
             currency(item.lineTotal),
           ],
         }))}
       />
       <p>
-        Tổng <strong>{plan.totalQuantity.toLocaleString('vi-VN')}</strong> {rfq.unit} ·{' '}
-        <strong>{currency(plan.totalAmount)}</strong>
+        {' '}
+        {t('quotes.total')} <strong>{localize(plan.totalQuantity.toLocaleString(locale()))}</strong>{' '}
+        {localize(rfq.unit)} ·{localize(' ')}
+        <strong>{localize(currency(plan.totalAmount))}</strong>
       </p>
-      {plan.sentAt && <p className="muted">Gửi cho Buyer lúc {instant(plan.sentAt)}</p>}
-      {plan.status === 'REJECTED' && (
-        <p>
-          Buyer từ chối{plan.decidedAt && ' lúc ' + instant(plan.decidedAt)}
-          {plan.rejectReason ? ': ' + plan.rejectReason : ' (không ghi lý do).'}
-        </p>
+      {localize(
+        plan.sentAt && (
+          <p className="muted">
+            {t('quotes.sentToBuyerAt')} {localize(instant(plan.sentAt))}
+          </p>
+        ),
+      )}
+      {localize(
+        plan.status === 'REJECTED' && (
+          <p>
+            {' '}
+            {t('quotes.buyerRejected')}
+            {localize(plan.decidedAt && t('quotes.at') + instant(plan.decidedAt))}
+            {localize(plan.rejectReason ? ': ' + plan.rejectReason : t('quotes.noReasonGiven'))}
+          </p>
+        ),
       )}
     </section>
   )
@@ -120,6 +163,7 @@ function rowErrors(details, sent) {
 }
 
 function Allocation({ rfq, plan, path, notify }) {
+  useLanguage()
   const draft = plan && ['DRAFT', 'REJECTED'].includes(plan.status) ? plan : null
   const saved = Object.fromEntries((draft?.items ?? []).map((i) => [i.bidId, String(i.quantity)]))
   const [values, setValues] = useState(() =>
@@ -136,21 +180,25 @@ function Allocation({ rfq, plan, path, notify }) {
   const state = gap === 0 ? styles.match : gap < 0 ? styles.over : ''
   const progress =
     gap === 0
-      ? 'Đã chia đủ.'
+      ? t('quotes.fullyAllocated')
       : gap > 0
-        ? 'Còn thiếu ' + gap.toLocaleString('vi-VN') + ' ' + rfq.unit + '.'
-        : 'Vượt ' + (-gap).toLocaleString('vi-VN') + ' ' + rfq.unit + '.'
+        ? t('quotes.remaining') + gap.toLocaleString(locale()) + ' ' + localize(rfq.unit) + '.'
+        : t('quotes.overallocatedBy') +
+          (-gap).toLocaleString(locale()) +
+          ' ' +
+          localize(rfq.unit) +
+          '.'
   const unchanged =
     plan?.status === 'DRAFT' &&
     rows.every(({ bid, quantity }) => quantity === (Number(saved[bid.id]) || 0))
   const canSend = unchanged && gap === 0
   const sendHint =
     !plan || plan.status !== 'DRAFT'
-      ? 'Lưu phương án nháp trước khi gửi.'
+      ? t('quotes.saveADraftPlanBeforeSending')
       : !unchanged
-        ? 'Có thay đổi chưa lưu.'
+        ? t('quotes.youHaveUnsavedChanges')
         : gap !== 0
-          ? 'Tổng phân bổ chưa khớp số lượng yêu cầu.'
+          ? t('quotes.theAllocatedQuantityDoesNotMatchTheRequestedQuantity')
           : ''
 
   async function save(event) {
@@ -162,13 +210,13 @@ function Allocation({ rfq, plan, path, notify }) {
     setTotalError('')
     notify(null)
     if (!allocations.length) {
-      setTotalError('Nhập số lượng cho ít nhất một xưởng.')
+      setTotalError(t('quotes.enterAQuantityForAtLeastOneWorkshop'))
       return
     }
     setBusy(true)
     try {
       await apiFetch(path + '/plan', { method: 'PUT', body: { allocations } })
-      notify({ text: 'Đã lưu phương án nháp.' }, true)
+      notify({ text: t('quotes.draftPlanSaved') }, true)
     } catch (e) {
       const byRow = rowErrors(e.details, allocations)
       setErrors(byRow)
@@ -186,13 +234,13 @@ function Allocation({ rfq, plan, path, notify }) {
     setBusy(true)
     try {
       await apiFetch(path + '/offer', { method: 'POST', body: { planId: plan.id } })
-      notify({ text: 'Đã gửi phương án cho Buyer. Báo giá trong phương án đã được khóa.' }, true)
+      notify({ text: t('quotes.planSentToTheBuyerItsQuotesHaveBeen') }, true)
     } catch (e) {
       notify(
         {
           text:
             e.code === 'PLAN_STALE'
-              ? 'Báo giá đã thay đổi sau khi lưu phương án. Hãy kiểm tra và lưu lại trước khi gửi.'
+              ? t('quotes.quotesHaveChangedSinceThePlanWasSavedReview')
               : e.message,
           failed: true,
         },
@@ -205,41 +253,53 @@ function Allocation({ rfq, plan, path, notify }) {
 
   return (
     <form className="panel stack" onSubmit={save}>
-      <h2>Phân bổ số lượng</h2>
-      {rows.map(({ bid, quantity }) => (
-        <div className={styles.row} key={bid.id}>
-          <Field
-            label={bid.workshop.name + ' (tối đa ' + bid.quantity.toLocaleString('vi-VN') + ')'}
-            error={errors[bid.id]}
-          >
-            {(props) => (
-              <input
-                {...props}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={bid.quantity}
-                step={1}
-                value={values[bid.id]}
-                onChange={(e) => setValues((old) => ({ ...old, [bid.id]: e.target.value }))}
-              />
-            )}
-          </Field>
-          <span className="muted">
-            {quantity > 0
-              ? quantity.toLocaleString('vi-VN') +
-                ' × ' +
-                currency(bid.unitPrice) +
-                ' = ' +
-                currency(quantity * Number(bid.unitPrice))
-              : 'Không phân bổ'}
-          </span>
-        </div>
-      ))}
+      <h2>{t('quotes.allocateQuantity')}</h2>
+      {localize(
+        rows.map(({ bid, quantity }) => (
+          <div className={styles.row} key={bid.id}>
+            <Field
+              label={localize(
+                bid.workshop.name +
+                  t('quotes.maximum') +
+                  bid.quantity.toLocaleString(locale()) +
+                  ')',
+              )}
+              error={localize(errors[bid.id])}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={bid.quantity}
+                  step={1}
+                  value={values[bid.id]}
+                  onChange={(e) => setValues((old) => ({ ...old, [bid.id]: e.target.value }))}
+                />
+              )}
+            </Field>
+            <span className="muted">
+              {localize(
+                quantity > 0
+                  ? quantity.toLocaleString(locale()) +
+                      t('quotes.symbol') +
+                      currency(bid.unitPrice) +
+                      ' = ' +
+                      currency(quantity * Number(bid.unitPrice))
+                  : t('quotes.notAllocated'),
+              )}
+            </span>
+          </div>
+        )),
+      )}
       <div className={'stack ' + state} role="status">
         <p>
-          Đã chia <strong>{allocated.toLocaleString('vi-VN')}</strong> /{' '}
-          {rfq.quantity.toLocaleString('vi-VN')} {rfq.unit} · {progress}
+          {' '}
+          {t('quotes.allocated')} <strong>{localize(allocated.toLocaleString(locale()))}</strong> /
+          {localize(' ')}
+          {localize(rfq.quantity.toLocaleString(locale()))} {localize(rfq.unit)} ·{' '}
+          {localize(progress)}
         </p>
         <div className={styles.bar} aria-hidden="true">
           <div
@@ -247,71 +307,91 @@ function Allocation({ rfq, plan, path, notify }) {
             style={{ width: Math.min(100, (allocated / rfq.quantity) * 100) + '%' }}
           />
         </div>
-        <p>Tổng tiền dự kiến {currency(amount)}</p>
-      </div>
-      {totalError && (
-        <p role="alert" className="error">
-          {totalError}
+        <p>
+          {t('quotes.estimatedTotal')} {localize(currency(amount))}
         </p>
+      </div>
+      {localize(
+        totalError && (
+          <p role="alert" className="error">
+            {localize(totalError)}
+          </p>
+        ),
       )}
       <div className="actions">
         <Button type="submit" variant="secondary" disabled={busy}>
-          {busy ? 'Đang xử lý…' : 'Lưu phương án nháp'}
+          {localize(busy ? t('auth.pleaseWait') : t('quotes.saveDraftPlan'))}
         </Button>
         <Button disabled={busy || !canSend} onClick={send}>
-          Gửi cho Buyer
+          {' '}
+          {t('quotes.sendToBuyer')}{' '}
         </Button>
       </div>
-      {sendHint && <p className="muted">{sendHint}</p>}
+      {localize(sendHint && <p className="muted">{localize(sendHint)}</p>)}
     </form>
   )
 }
 
 function Detail({ rfq, path, notify, reload }) {
+  useLanguage()
   const plan = rfq.plans[0]
   const editable = rfq.status === 'BIDDING' && plan?.status !== 'PENDING_BUYER'
   return (
     <>
       <p>
-        <Link to={adminRfqPath}>Danh sách yêu cầu</Link>
+        <Link to={adminRfqPath}>{t('quotes.requestList')}</Link>
       </p>
       <header className="stack">
         <p>
-          {rfq.code} · <Badge status={rfq.status} />
+          {localize(rfq.code)} · <Badge status={rfq.status} />
         </p>
-        <h1>{rfq.title}</h1>
+        <h1>{localize(rfq.title)}</h1>
         <p>
-          Việc tiếp theo: <strong>{nextStep({ ...rfq, _count: { bids: rfq.bids.length } })}</strong>
+          {' '}
+          {t('quotes.nextAction')}{' '}
+          <strong>{localize(nextStep({ ...rfq, _count: { bids: rfq.bids.length } }))}</strong>
         </p>
       </header>
       <Overview rfq={rfq} />
-      {plan && (plan.status !== 'DRAFT' || !editable) && <PlanSummary rfq={rfq} plan={plan} />}
+      {localize(
+        plan && (plan.status !== 'DRAFT' || !editable) && <PlanSummary rfq={rfq} plan={plan} />,
+      )}
       <div className={styles.columns}>
         <Bids rfq={rfq} />
-        {editable && rfq.bids.length > 0 && (
-          <Allocation
-            key={[plan?.id, plan?.updatedAt].join('|')}
-            rfq={rfq}
-            plan={plan}
-            path={path}
-            notify={notify}
-          />
+        {localize(
+          editable && rfq.bids.length > 0 && (
+            <Allocation
+              key={[plan?.id, plan?.updatedAt].join('|')}
+              rfq={rfq}
+              plan={plan}
+              path={path}
+              notify={notify}
+            />
+          ),
         )}
       </div>
-      {['SENT', 'BIDDING'].includes(rfq.status) && plan?.status !== 'PENDING_BUYER' && (
-        <section className="stack">
-          <h2>Mời thêm xưởng</h2>
-          <InviteWorkshops path={path} rfq={rfq} reload={reload} />
-        </section>
+      {localize(
+        ['SENT', 'BIDDING'].includes(rfq.status) && plan?.status !== 'PENDING_BUYER' && (
+          <section className="stack">
+            <h2>{t('quotes.inviteMoreWorkshops')}</h2>
+            <InviteWorkshops path={path} rfq={rfq} reload={reload} />
+          </section>
+        ),
       )}
-      {!['SENT', 'BIDDING'].includes(rfq.status) && (
-        <p className="muted">Yêu cầu đang ở trạng thái {labels[rfq.status]}, không còn chia đơn.</p>
+      {localize(
+        !['SENT', 'BIDDING'].includes(rfq.status) && (
+          <p className="muted">
+            {t('quotes.requestStatusIs')} {localize(labels[rfq.status])}
+            {t('quotes.allocationIsNoLongerAvailable')}
+          </p>
+        ),
       )}
     </>
   )
 }
 
 export function AdminRfqDetail() {
+  useLanguage()
   const { id } = useParams()
   const path = '/admin/rfqs/' + id
   const state = useResource(path)
@@ -320,13 +400,15 @@ export function AdminRfqDetail() {
   const { reload } = state
   return (
     <>
-      {notice?.id === id && (
-        <p
-          role={notice.failed ? 'alert' : 'status'}
-          className={'panel' + (notice.failed ? ' error' : '')}
-        >
-          {notice.text}
-        </p>
+      {localize(
+        notice?.id === id && (
+          <p
+            role={notice.failed ? 'alert' : 'status'}
+            className={'panel' + (notice.failed ? ' error' : '')}
+          >
+            {localize(notice.text)}
+          </p>
+        ),
       )}
       <Resource state={state}>
         {(rfq) => (

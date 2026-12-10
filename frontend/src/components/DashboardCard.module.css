@@ -1,0 +1,214 @@
+.page {
+  position: relative;
+  isolation: isolate;
+  max-width: 1120px;
+  width: 100%;
+  margin-inline: auto;
+}
+.heading {
+  margin-bottom: 2rem;
+  position: relative;
+}
+.heading h1 {
+  margin-bottom: 1rem;
+}
+.wave {
+  display: block;
+  width: 180px;
+  height: 18px;
+  color: var(--primary);
+}
+.watermark {
+  position: absolute;
+  top: -1.5rem;
+  right: 0;
+  width: min(35vw, 250px);
+  color: var(--primary);
+  opacity: var(--dashboard-pattern-opacity);
+  z-index: -1;
+  pointer-events: none;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+}
+.card {
+  --card-accent: var(--dashboard-blue);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  background: var(--surface);
+  text-decoration: none;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+.card[data-tone='clay'] {
+  --card-accent: var(--dashboard-clay);
+}
+.card[data-tone='jade'] {
+  --card-accent: var(--dashboard-jade);
+}
+.card[data-tone='sand'] {
+  --card-accent: var(--dashboard-sand);
+}
+.card[data-tone='ink'] {
+  --card-accent: var(--dashboard-ink);
+}
+.card[data-tone='mist'] {
+  --card-accent: var(--dashboard-mist);
+}
+.card[data-tone='copper'] {
+  --card-accent: var(--dashboard-copper);
+}
+.visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 160px;
+  overflow: hidden;
+  color: var(--card-accent);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--card-accent) 12%, var(--surface)),
+    color-mix(in srgb, var(--card-accent) 3%, var(--bg))
+  );
+  border-bottom: 1px solid var(--border);
+}
+.visual::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--dashboard-clear), var(--dashboard-image-overlay));
+}
+.visual img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.3;
+}
+.icon {
+  width: 112px;
+  height: 112px;
+  position: relative;
+  z-index: 1;
+  transition: transform 0.3s ease;
+}
+.cornerMark {
+  position: absolute;
+  right: -32px;
+  bottom: -45px;
+  width: 150px;
+  height: 150px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.12;
+}
+.cornerMark::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1px solid currentColor;
+  border-radius: inherit;
+}
+.body {
+  padding: 1.3rem 1.4rem 2.7rem;
+  position: relative;
+  flex: 1;
+}
+.body h2 {
+  font-size: 1.18rem;
+  line-height: 1.4;
+  margin-bottom: 0.6rem;
+  color: var(--text);
+}
+.body p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  margin: 0;
+}
+.arrow {
+  position: absolute;
+  right: 1.4rem;
+  bottom: 1rem;
+  color: var(--primary);
+  font-size: 1.4rem;
+  line-height: 1;
+  opacity: 0;
+  transform: translateX(-8px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+.card:is(:hover, :focus-visible) {
+  color: var(--text);
+  text-decoration: none;
+  transform: translateY(-4px);
+  border-color: var(--primary);
+  box-shadow: var(--dashboard-card-shadow);
+}
+.card:is(:hover, :focus-visible) .icon,
+.card:is(:hover, :focus-visible) img {
+  transform: scale(1.05);
+}
+.visual img {
+  transition: transform 0.3s ease;
+}
+.card:is(:hover, :focus-visible) .arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+.card:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+@media (min-width: 640px) and (max-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .heading {
+    margin-bottom: 1.5rem;
+  }
+  .visual {
+    height: 144px;
+  }
+}
+@media (hover: none) {
+  .arrow {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .icon,
+  .visual img,
+  .arrow {
+    transition: none;
+  }
+  .card:is(:hover, :focus-visible),
+  .card:is(:hover, :focus-visible) .icon,
+  .card:is(:hover, :focus-visible) img {
+    transform: none;
+  }
+}

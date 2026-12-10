@@ -54,8 +54,8 @@
 .closedPin::before {
   content: '';
   display: block;
-  border: 2px solid white;
-  box-shadow: 0 1px 4px #0006;
+  border: 2px solid var(--pin-border);
+  box-shadow: 0 1px 4px var(--map-shadow);
   box-sizing: border-box;
 }
 

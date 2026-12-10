@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Nhập thông tin và chuẩn bị body để lưu sản phẩm.
 // Ai gọi file này: ProductEditor khi tạo hoặc sửa sản phẩm.
 import { useState } from 'react'
@@ -5,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { Button, Field } from '../components/UI.jsx'
 import { ProductSpecifications } from './ProductSpecifications.jsx'
 
-export const productStatusLabels = { HIDDEN: 'Ẩn', VISIBLE: 'Công khai' }
+export const productStatusLabels = { HIDDEN: t('products.hidden'), VISIBLE: t('common.public') }
 
 // Lưu cặp tên và giá trị theo thứ tự nhập. Báo lỗi trước khi tên trùng bị ghi đè.
 function readSpecifications(rows) {
@@ -20,6 +21,7 @@ function readSpecifications(rows) {
 
 // Dùng giá trị sản phẩm làm mặc định và giữ nội dung khi API từ chối lưu.
 export function ProductForm({ value, categories, busy, submit, errors }) {
+  useLanguage()
   const [rows, setRows] = useState(() =>
     Object.entries(value?.specifications ?? {}).map(([key, val], id) => ({ key, val, id })),
   )
@@ -52,7 +54,7 @@ export function ProductForm({ value, categories, busy, submit, errors }) {
     const data = new FormData(event.currentTarget)
     const specifications = readSpecifications(rows)
     if (!specifications) {
-      setRowError('Điền tên khác nhau cho từng thông số hoặc bỏ dòng không cần dùng.')
+      setRowError(t('products.useAUniqueNameForEachSpecificationOrRemove'))
       return
     }
     setRowError('')
@@ -71,30 +73,36 @@ export function ProductForm({ value, categories, busy, submit, errors }) {
   return (
     <form className="panel stack" onSubmit={save}>
       <fieldset disabled={busy} className="stack">
-        <legend>Thông tin sản phẩm</legend>
-        <Field label="Tên sản phẩm" error={errors.name}>
+        <legend>{t('products.productInformation')}</legend>
+        <Field label={t('products.productName')} error={localize(errors.name)}>
           {(props) => (
             <input {...props} name="name" required maxLength="255" defaultValue={value?.name} />
           )}
         </Field>
-        <Field label="Danh mục" error={errors.categoryId}>
+        <Field label={t('quotes.category')} error={localize(errors.categoryId)}>
           {(props) => (
             <select {...props} name="categoryId" required defaultValue={value?.categoryId ?? ''}>
-              <option value="">Chọn danh mục xưởng làm</option>
-              {categories.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
+              <option value="">{t('products.chooseAWorkshopCategory')}</option>
+              {localize(
+                categories.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {localize(item.name)}
+                  </option>
+                )),
+              )}
             </select>
           )}
         </Field>
-        {!categories.length && (
-          <p>
-            Hãy đăng ký danh mục trong <Link to="/nghe-nhan/ho-so">hồ sơ xưởng</Link>.
-          </p>
+        {localize(
+          !categories.length && (
+            <p>
+              {' '}
+              {t('products.registerACategoryIn')}{' '}
+              <Link to="/nghe-nhan/ho-so">{t('products.workshopProfile')}</Link>.
+            </p>
+          ),
         )}
-        <Field label="Mô tả" error={errors.description}>
+        <Field label={t('products.description')} error={localize(errors.description)}>
           {(props) => (
             <textarea
               {...props}
@@ -105,7 +113,7 @@ export function ProductForm({ value, categories, busy, submit, errors }) {
             />
           )}
         </Field>
-        <Field label="Giá (VND, để trống nếu liên hệ báo giá)" error={errors.price}>
+        <Field label={t('products.priceVndLeaveBlankForQuotation')} error={localize(errors.price)}>
           {(props) => (
             <input
               {...props}
@@ -116,32 +124,37 @@ export function ProductForm({ value, categories, busy, submit, errors }) {
             />
           )}
         </Field>
-        {value ? (
-          <Field label="Trạng thái" error={errors.status}>
-            {(props) => (
-              <select {...props} name="status" defaultValue={value.status}>
-                {Object.entries(productStatusLabels).map(([key, label]) => (
-                  <option value={key} key={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        ) : (
-          <p className="muted">Sản phẩm mới ở trạng thái Ẩn. Lưu, tải ảnh rồi chọn Công khai.</p>
+        {localize(
+          value ? (
+            <Field label={t('community.status')} error={localize(errors.status)}>
+              {(props) => (
+                <select {...props} name="status" defaultValue={value.status}>
+                  {localize(
+                    Object.entries(productStatusLabels).map(([key, label]) => (
+                      <option value={key} key={key}>
+                        {localize(label)}
+                      </option>
+                    )),
+                  )}
+                </select>
+              )}
+            </Field>
+          ) : (
+            <p className="muted">{t('products.newProductsAreHiddenSaveUploadPhotosThenChoose')}</p>
+          ),
         )}
         <ProductSpecifications
           rows={rows}
           rowError={rowError}
-          error={errors.specifications}
+          error={localize(errors.specifications)}
           addRow={addRow}
           removeRow={removeRow}
           setRow={setRow}
         />
         <div>
           <Button type="submit" disabled={busy || !categories.length}>
-            Lưu sản phẩm
+            {' '}
+            {t('products.saveProduct')}{' '}
           </Button>
         </div>
       </fieldset>

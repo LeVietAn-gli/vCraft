@@ -85,6 +85,7 @@ export function rfqService(repo) {
           buyerId,
           contactName: body.contactName ?? user.fullName,
           contactPhone: body.contactPhone ?? user.phone,
+          deliveryAddress: body.deliveryAddress || user.address || '',
         })
       })
     },

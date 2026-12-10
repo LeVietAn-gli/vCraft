@@ -1,3 +1,4 @@
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
 import { Badge, date, instant, labels } from '../buyer/BuyerUI.jsx'
@@ -7,10 +8,10 @@ import { adminRfqPath } from './AdminArea.jsx'
 
 // Nhãn phương án nhìn từ phía Ban quản lý (Buyer thấy "Chờ bạn duyệt").
 export const planLabels = {
-  DRAFT: 'Phương án nháp',
-  PENDING_BUYER: 'Chờ Buyer duyệt',
-  ACCEPTED: 'Buyer đã chấp nhận',
-  REJECTED: 'Buyer đã từ chối',
+  DRAFT: t('quotes.draftPlan'),
+  PENDING_BUYER: t('quotes.awaitingBuyerReview'),
+  ACCEPTED: t('quotes.buyerAccepted'),
+  REJECTED: t('quotes.buyerRejected2'),
 }
 const filters = [
   ['BIDDING', labels.BIDDING],
@@ -18,21 +19,24 @@ const filters = [
   ['ACCEPTED', labels.ACCEPTED],
   ['IN_PRODUCTION', labels.IN_PRODUCTION],
   ['DELIVERED', labels.DELIVERED],
-  ['all', 'Tất cả'],
+  ['all', t('community.all')],
 ]
 
 // Việc Ban quản lý cần làm tiếp với RFQ này.
 export function nextStep(rfq) {
   const plan = rfq.plans[0]
-  if (rfq.status === 'SENT') return 'Chờ xưởng báo giá'
-  if (rfq.status !== 'BIDDING') return 'Theo dõi đơn hàng'
-  if (plan?.status === 'PENDING_BUYER') return 'Chờ Buyer duyệt phương án'
-  if (plan?.status === 'DRAFT') return 'Hoàn thiện và gửi phương án'
-  if (!rfq._count.bids) return 'Chờ xưởng báo giá'
-  return plan?.status === 'REJECTED' ? 'Lập lại phương án chia đơn' : 'Lập phương án chia đơn'
+  if (rfq.status === 'SENT') return t('quotes.awaitingWorkshopQuotes')
+  if (rfq.status !== 'BIDDING') return t('quotes.trackOrder')
+  if (plan?.status === 'PENDING_BUYER') return t('quotes.awaitingBuyerApproval')
+  if (plan?.status === 'DRAFT') return t('quotes.completeAndSendThePlan')
+  if (!rfq._count.bids) return t('quotes.awaitingWorkshopQuotes')
+  return plan?.status === 'REJECTED'
+    ? t('quotes.reviseTheAllocationPlan')
+    : t('quotes.createAllocationPlan')
 }
 
 export function AdminRfqList() {
+  useLanguage()
   const [params] = useSearchParams()
   const status = params.get('status') ?? 'BIDDING'
   const query = new URLSearchParams(params)
@@ -41,58 +45,69 @@ export function AdminRfqList() {
   const state = useResource('/admin/rfqs?' + query)
   return (
     <>
-      <h1>Yêu cầu và chia đơn</h1>
-      <nav className="actions" aria-label="Lọc yêu cầu báo giá theo trạng thái">
-        {filters.map(([value, label]) => (
-          <Button
-            key={value}
-            variant="secondary"
-            to={adminRfqPath + '?status=' + value}
-            aria-current={status === value ? 'page' : undefined}
-          >
-            {label}
-          </Button>
-        ))}
+      <h1>{t('common.requestsAndAllocation')}</h1>
+      <nav className="actions" aria-label={t('quotes.filterQuoteRequestsByStatus')}>
+        {localize(
+          filters.map(([value, label]) => (
+            <Button
+              key={value}
+              variant="secondary"
+              to={adminRfqPath + '?status=' + value}
+              aria-current={status === value ? 'page' : undefined}
+            >
+              {localize(label)}
+            </Button>
+          )),
+        )}
       </nav>
       <Resource state={state}>
         {(rows) => (
           <>
-            {!rows.length && <p>Không có yêu cầu báo giá nào ở trạng thái này.</p>}
-            {rows.map((rfq) => {
-              const plan = rfq.plans[0]
-              const due = rfq.dueAt ?? rfq.requiredBy
-              return (
-                <article className="panel stack buyerCard" key={rfq.id}>
-                  <p>
-                    {rfq.code} · <Badge status={rfq.status} />
-                    {plan && (
-                      <>
-                        {' '}
-                        · <span className="buyerBadge">{planLabels[plan.status]}</span>
-                      </>
-                    )}
-                  </p>
-                  <h2>
-                    <Link to={adminRfqPath + '/' + rfq.id}>{rfq.title}</Link>
-                  </h2>
-                  <p>
-                    {rfq.buyer.fullName}
-                    {rfq.category && ' · ' + rfq.category.name} ·{' '}
-                    {rfq.quantity.toLocaleString('vi-VN')} {rfq.unit}
-                  </p>
-                  <p className="muted">
-                    Hạn báo giá {rfq.bidDeadline ? instant(rfq.bidDeadline) : '—'} · Hạn giao{' '}
-                    {rfq.dueAt ? instant(due) : date(due)}
-                  </p>
-                  <p>
-                    {rfq._count.invitations} xưởng được mời · {rfq._count.bids} báo giá
-                  </p>
-                  <p>
-                    <Link to={adminRfqPath + '/' + rfq.id}>{nextStep(rfq)}</Link>
-                  </p>
-                </article>
-              )
-            })}
+            {localize(!rows.length && <p>{t('quotes.noQuoteRequestsHaveThisStatus')}</p>)}
+            {localize(
+              rows.map((rfq) => {
+                const plan = rfq.plans[0]
+                const due = rfq.dueAt ?? rfq.requiredBy
+                return (
+                  <article className="panel stack buyerCard" key={rfq.id}>
+                    <p>
+                      {localize(rfq.code)} · <Badge status={rfq.status} />
+                      {localize(
+                        plan && (
+                          <>
+                            {localize(' ')}·{' '}
+                            <span className="buyerBadge">{localize(planLabels[plan.status])}</span>
+                          </>
+                        ),
+                      )}
+                    </p>
+                    <h2>
+                      <Link to={adminRfqPath + '/' + rfq.id}>{localize(rfq.title)}</Link>
+                    </h2>
+                    <p>
+                      {localize(rfq.buyer.fullName)}
+                      {localize(rfq.category && ' · ' + rfq.category.name)} ·{localize(' ')}
+                      {localize(rfq.quantity.toLocaleString(locale()))} {localize(rfq.unit)}
+                    </p>
+                    <p className="muted">
+                      {' '}
+                      {t('quotes.quoteDeadline')}{' '}
+                      {localize(rfq.bidDeadline ? instant(rfq.bidDeadline) : '—')}{' '}
+                      {t('quotes.deliveryDeadline')}
+                      {localize(' ')}
+                      {localize(rfq.dueAt ? instant(due) : date(due))}
+                    </p>
+                    <p>
+                      {localize(rfq._count.invitations)} {t('quotes.workshopsInvited')}{' '}
+                      {localize(rfq._count.bids)} {t('quotes.quotes')}{' '}
+                    </p>
+                    <p>
+                      <Link to={adminRfqPath + '/' + rfq.id}>{localize(nextStep(rfq))}</Link>
+                    </p>
+                  </article>
+                )
+              }),
+            )}
             <Pagination
               meta={state.meta}
               toPage={(page) => {

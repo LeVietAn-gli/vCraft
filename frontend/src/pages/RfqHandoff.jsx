@@ -1,5 +1,6 @@
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Field, Resource } from '../components/UI.jsx'
@@ -12,23 +13,59 @@ const localDay = new Intl.DateTimeFormat('en-CA', {
 })
 const dateInput = (value) => (value ? localDay.format(new Date(value)) : '')
 const dateValue = (value) => (value ? new Date(value + 'T23:59:59+07:00').toISOString() : null)
-const groupedMoney = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
-const moneyInput = (value) => (value == null ? '' : groupedMoney.format(value))
-function moneyValue(value) {
-  const text = value.trim()
+const groupedMoney = () => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 })
+const moneyInput = (value) => (value == null ? '' : groupedMoney().format(value))
+function moneyValue(value, inputLocale = locale()) {
+  const text = (
+    inputLocale === 'en-US' ? value.replaceAll(',', '').replace('.', ',') : value
+  ).trim()
   if (!text) return null
   if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(text))
-    throw new Error('Nhập tiền VND, ví dụ 12.500,50.')
+    throw new Error(t('quotes.enterAnAmountInVndForExample12500'))
   return text
     .replaceAll('.', '')
     .replace(',', '.')
     .replace(/^0+(?=\d)/, '')
 }
+function temporaryDraft(key) {
+  try {
+    return JSON.parse(sessionStorage.getItem(key)) ?? {}
+  } catch {
+    return {}
+  }
+}
+
 function RequestForm({ draft, product = draft?.product, workshop = draft?.workshop }) {
+  useLanguage()
   const { user } = useAccount()
   const navigate = useNavigate()
   const categories = useResource('/public/categories')
-  const [budget, setBudget] = useState(moneyInput(draft?.budget))
+  const { pathname, search } = useLocation()
+  const draftKey = 'vcraft-rfq:' + user.id + ':' + pathname + search
+  const [saved] = useState(() => temporaryDraft(draftKey))
+  const [budget, setBudget] = useState(saved.budget ?? moneyInput(draft?.budget))
+  const [budgetLocale, setBudgetLocale] = useState(locale)
+  const currentLocale = locale()
+  if (budgetLocale !== currentLocale) {
+    try {
+      const canonical = moneyValue(budget, budgetLocale)
+      setBudget(
+        canonical === null
+          ? ''
+          : new Intl.NumberFormat(currentLocale, { maximumFractionDigits: 2 }).format(canonical),
+      )
+      setBudgetLocale(currentLocale)
+    } catch {
+      /* Keep an unfinished amount in its original format. */
+    }
+  }
+  function rememberFields(form) {
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(Object.fromEntries(new FormData(form))))
+    } catch {
+      /* A saved server draft is still available when browser storage is restricted. */
+    }
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function save(event) {
@@ -44,7 +81,7 @@ function RequestForm({ draft, product = draft?.product, workshop = draft?.worksh
         quantity: Number(fields.get('quantity')),
         categoryId: fields.get('categoryId') || null,
         dueAt: dateValue(fields.get('dueAt')),
-        budget: moneyValue(budget),
+        budget: moneyValue(budget, budgetLocale),
       }
       if (!draft) {
         data.productSlug = product?.slug ?? null
@@ -54,6 +91,11 @@ function RequestForm({ draft, product = draft?.product, workshop = draft?.worksh
         method: draft ? 'PATCH' : 'POST',
         body: data,
       })
+      try {
+        sessionStorage.removeItem(draftKey)
+      } catch {
+        /* optional browser storage */
+      }
       navigate('/buyer/rfqs/' + created.id, { replace: true })
     } catch (error) {
       setError(error.message)
@@ -62,34 +104,45 @@ function RequestForm({ draft, product = draft?.product, workshop = draft?.worksh
     }
   }
   return (
-    <form className="panel stack buyerForm" onSubmit={save}>
+    <form
+      className="panel stack buyerForm"
+      onSubmit={save}
+      onChange={(event) => rememberFields(event.currentTarget)}
+    >
       <p className="results-note">
-        {user.fullName} · {user.email}
+        {localize(user.fullName)} · {localize(user.email)}
       </p>
-      {(product || workshop) && (
-        <p>Tham khảo {[product?.name, workshop?.name].filter(Boolean).join(' · ')}</p>
+      {localize(
+        (product || workshop) && (
+          <p>
+            {t('quotes.reference')}{' '}
+            {localize([product?.name, workshop?.name].filter(Boolean).join(' · '))}
+          </p>
+        ),
       )}
-      {error && <p role="alert">{error}</p>}
-      <Field label="Tên yêu cầu">
+      {localize(error && <p role="alert">{localize(error)}</p>)}
+      <Field label={t('quotes.requestTitle')}>
         {(props) => (
           <input
             name="title"
             {...props}
-            defaultValue={draft?.title || (product ? 'Đặt mua ' + product.name : '')}
+            defaultValue={
+              saved.title ?? (draft?.title || (product ? t('quotes.purchase') + product.name : ''))
+            }
             minLength={3}
             maxLength={160}
             required
-            placeholder="5.000 cốc in logo"
+            placeholder={t('quotes.text5000LogoPrintedCups')}
           />
         )}
       </Field>
       <div className="buyerInfo">
-        <Field label="Số lượng">
+        <Field label={t('quotes.quantity')}>
           {(props) => (
             <input
               name="quantity"
               {...props}
-              defaultValue={draft?.quantity}
+              defaultValue={saved.quantity ?? draft?.quantity}
               type="number"
               min="1"
               max="1000000"
@@ -100,40 +153,43 @@ function RequestForm({ draft, product = draft?.product, workshop = draft?.worksh
         </Field>
         <Resource state={categories}>
           {(data) => (
-            <Field label="Danh mục">
+            <Field label={t('quotes.category')}>
               {(props) => (
                 <select
                   name="categoryId"
                   {...props}
                   defaultValue={
-                    draft?.categoryId ||
-                    data.find((entry) => entry.slug === product?.category?.slug)?.id ||
-                    ''
+                    saved.categoryId ??
+                    (draft?.categoryId ||
+                      data.find((entry) => entry.slug === product?.category?.slug)?.id ||
+                      '')
                   }
                 >
-                  <option value="">Chọn danh mục</option>
-                  {data.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
+                  <option value="">{t('quotes.selectACategory')}</option>
+                  {localize(
+                    data.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {localize(entry.name)}
+                      </option>
+                    )),
+                  )}
                 </select>
               )}
             </Field>
           )}
         </Resource>
-        <Field label="Hạn giao (giờ Việt Nam)">
+        <Field label={t('quotes.deliveryDeadlineVietnamTime')}>
           {(props) => (
             <input
               name="dueAt"
               {...props}
               type="date"
               min={dateInput(new Date())}
-              defaultValue={dateInput(draft?.dueAt)}
+              defaultValue={saved.dueAt ?? dateInput(draft?.dueAt)}
             />
           )}
         </Field>
-        <Field label="Ngân sách dự kiến (VND)">
+        <Field label={t('quotes.estimatedBudgetVnd')}>
           {(props) => (
             <input
               name="budget"
@@ -153,23 +209,26 @@ function RequestForm({ draft, product = draft?.product, workshop = draft?.worksh
           )}
         </Field>
       </div>
-      <Field label="Yêu cầu chi tiết">
+      <Field label={t('quotes.requestDetails')}>
         {(props) => (
           <textarea
             name="description"
             {...props}
-            defaultValue={draft?.description}
+            defaultValue={saved.description ?? draft?.description}
             required
             minLength={3}
             maxLength={5000}
             rows="5"
-            placeholder="Mô tả mẫu gốm, vị trí in logo, đóng gói và yêu cầu giao hàng."
+            placeholder={t(
+              'quotes.describeThePotteryLogoPlacementPackagingAndDeliveryRequirements',
+            )}
           />
         )}
       </Field>
       <div className="actions">
         <Button type="submit" disabled={busy}>
-          Lưu bản nháp
+          {' '}
+          {t('quotes.saveDraft')}{' '}
         </Button>
       </div>
     </form>
@@ -177,6 +236,7 @@ function RequestForm({ draft, product = draft?.product, workshop = draft?.worksh
 }
 
 function Reference({ slug, id }) {
+  useLanguage()
   const state = useResource('/public/products/' + encodeURIComponent(slug))
   return (
     <Resource state={state}>
@@ -184,17 +244,19 @@ function Reference({ slug, id }) {
         !id || product.id === id ? (
           <RequestForm product={product} workshop={product.workshop} />
         ) : (
-          <p role="alert">Tham chiếu sản phẩm đã thay đổi. Hãy chọn lại từ trang khám phá.</p>
+          <p role="alert">{t('quotes.theProductReferenceHasChangedPleaseSelectItAgain')}</p>
         )
       }
     </Resource>
   )
 }
 function WorkshopReference({ slug }) {
+  useLanguage()
   const state = useResource('/public/workshops/' + encodeURIComponent(slug))
   return <Resource state={state}>{(workshop) => <RequestForm workshop={workshop} />}</Resource>
 }
 function Edit({ id }) {
+  useLanguage()
   const state = useResource('/buyer/rfqs/' + encodeURIComponent(id))
   return (
     <Resource state={state}>
@@ -202,29 +264,32 @@ function Edit({ id }) {
         rfq.status === 'DRAFT' ? (
           <RequestForm key={rfq.id} draft={rfq} />
         ) : (
-          <p>RFQ đã gửi, bản nháp đã khóa chỉnh sửa.</p>
+          <p>{t('quotes.rfqSentTheDraftIsNowLockedForEditing')}</p>
         )
       }
     </Resource>
   )
 }
 export function RfqHandoff() {
+  useLanguage()
   const { id } = useParams()
   const [query] = useSearchParams()
   const slug = query.get('san-pham') || query.get('productSlug'),
     ref = query.get('referenceProductId')
   return (
     <div className="narrow stack">
-      <Link to={rfqPath}>Yêu cầu của tôi</Link>
-      <h1>{id ? 'Chỉnh sửa yêu cầu' : 'Tạo yêu cầu báo giá'}</h1>
-      {id ? (
-        <Edit id={id} />
-      ) : slug ? (
-        <Reference slug={slug} id={ref} />
-      ) : query.get('xuong') ? (
-        <WorkshopReference slug={query.get('xuong')} />
-      ) : (
-        <RequestForm />
+      <Link to={rfqPath}>{t('quotes.myRequests')}</Link>
+      <h1>{localize(id ? t('quotes.editRequest') : t('quotes.createAQuoteRequest'))}</h1>
+      {localize(
+        id ? (
+          <Edit id={id} />
+        ) : slug ? (
+          <Reference slug={slug} id={ref} />
+        ) : query.get('xuong') ? (
+          <WorkshopReference slug={query.get('xuong')} />
+        ) : (
+          <RequestForm />
+        ),
       )}
     </div>
   )
