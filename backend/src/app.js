@@ -30,6 +30,7 @@ export function createApp({
   supplementalRoutes,
 }) {
   const app = express()
+  app.set('trust proxy', 1)
   app.disable('x-powered-by')
   if (trustProxy) app.set('trust proxy', trustProxy)
   app.use((_req, res, next) => {
