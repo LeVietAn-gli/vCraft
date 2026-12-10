@@ -1,3 +1,4 @@
+import { ROUTES } from '../routing/paths.js'
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Camera, CircleDot, Paintbrush, Check } from 'lucide-react'
@@ -16,7 +17,7 @@ import {
 import styles from './MilestoneJournal.module.css'
 
 const icons = { forming: CircleDot, painting: Paintbrush, inspection: Check, other: Camera }
-const base = '/nghe-nhan/anh-nhat-ky'
+const base = ROUTES.artisan.journal
 
 function MilestoneCard({ item }) {
   const [failed, setFailed] = useState(null)
@@ -127,7 +128,7 @@ function JournalEmpty({ filtered, clear }) {
           {t('products.clearFilters')}
         </Button>
       ) : (
-        <Button to="/nghe-nhan/lo-san-xuat">{t('auth.productionBatches')}</Button>
+        <Button to={ROUTES.artisan.batches}>{t('auth.productionBatches')}</Button>
       )}
     </div>
   )

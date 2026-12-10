@@ -77,7 +77,12 @@ export function SubNav({ items, labelKey }) {
           {items.map(({ to, labelKey: key, icon, end = false, aliases = [] }) => {
             const target = aliases.find((path) => containsPath(pathname, path, end)) ?? to
             return (
-              <NavLink key={to} to={target} end={end} className={styles.link}>
+              <NavLink
+                key={to}
+                to={target}
+                end={end && pathname !== target + '/'}
+                className={styles.link}
+              >
                 {icon && (
                   <span className={styles.icon} aria-hidden="true">
                     {icon}

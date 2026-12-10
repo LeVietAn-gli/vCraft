@@ -1,3 +1,4 @@
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -46,115 +47,125 @@ export function AdminNewsList() {
   const type = params.get('type') ?? ''
   const filtered = ['type', 'status'].some((key) => params.get(key))
   return (
-    <>
+    <FilteredPage>
       <div className="actions">
         <h1>{t('common.communityNews')}</h1>
         <Button to={adminNewsPath + '/tao'}>{t('community.writeANewPost')}</Button>
       </div>
-      <nav className="actions" aria-label={t('community.filterByTopic')}>
-        {localize(
-          typeTabs.map(([value, label]) => (
-            <Button
-              key={value}
-              variant="secondary"
-              to={listPath(withFilters(params, { type: value }))}
-              aria-current={type === value ? 'page' : undefined}
-            >
-              {localize(label)}
-            </Button>
-          )),
-        )}
-      </nav>
-      <div className={styles.filter}>
-        <Field label={t('community.status')}>
-          {(props) => (
-            <select
-              {...props}
-              value={params.get('status') ?? ''}
-              onChange={(e) => setParams(withFilters(params, { status: e.target.value }))}
-            >
-              {localize(
-                statusFilters.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {localize(label)}
-                  </option>
-                )),
-              )}
-            </select>
+      <FilterBar>
+        <nav className="actions" aria-label={t('community.filterByTopic')}>
+          {localize(
+            typeTabs.map(([value, label]) => (
+              <Button
+                key={value}
+                variant="secondary"
+                to={listPath(withFilters(params, { type: value }))}
+                aria-current={type === value ? 'page' : undefined}
+              >
+                {localize(label)}
+              </Button>
+            )),
           )}
-        </Field>
-      </div>
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {localize(
-              state.meta && (
-                <p className="muted" role="status">
-                  {localize(state.meta.total.toLocaleString(locale()))} {t('community.posts')}{' '}
-                </p>
-              ),
+        </nav>
+        <div className={styles.filter}>
+          <Field label={t('community.status')}>
+            {(props) => (
+              <select
+                {...props}
+                value={params.get('status') ?? ''}
+                onChange={(e) => setParams(withFilters(params, { status: e.target.value }))}
+              >
+                {localize(
+                  statusFilters.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {localize(label)}
+                    </option>
+                  )),
+                )}
+              </select>
             )}
-            {localize(
-              !rows.length && (
-                <div className="panel stack">
-                  <p>
-                    {localize(
-                      filtered ? t('community.noPostsMatchTheFilters') : t('community.noPostsYet'),
-                    )}
+          </Field>
+        </div>
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(rows) => (
+            <>
+              {localize(
+                state.meta && (
+                  <p className="muted" role="status">
+                    {localize(state.meta.total.toLocaleString(locale()))}{' '}
+                    {t('community.posts')}{' '}
                   </p>
-                  <p>
-                    {localize(
-                      filtered ? (
-                        <Link to={adminNewsPath}>{t('products.clearFilters')}</Link>
-                      ) : (
-                        <Link to={adminNewsPath + '/tao'}>{t('community.writeTheFirstPost')}</Link>
-                      ),
-                    )}
-                  </p>
-                </div>
-              ),
-            )}
-            {localize(
-              rows.map((post) => (
-                <article className={'panel ' + styles.card} key={post.id}>
-                  <Picture
-                    src={post.images[0]?.thumbUrl}
-                    alt={localize(post.images[0]?.altText)}
-                    loading="lazy"
-                    width="400"
-                    height="300"
-                  />
-                  <div className="stack">
+                ),
+              )}
+              {localize(
+                !rows.length && (
+                  <div className="panel stack">
                     <p>
-                      {localize(newsLabels[post.type])} · <StatusBadge published={post.published} />
-                    </p>
-                    <h2>
-                      <Link to={adminNewsPath + '/' + post.id}>{localize(post.title)}</Link>
-                    </h2>
-                    <p className="muted">
                       {localize(
-                        post.published
-                          ? t('community.publishedAt') + instant(post.publishedAt)
-                          : t('community.lastEdited') + instant(post.updatedAt),
+                        filtered
+                          ? t('community.noPostsMatchTheFilters')
+                          : t('community.noPostsYet'),
                       )}
-                      {localize(' ')}· {localize(post.author.fullName)}
+                    </p>
+                    <p>
+                      {localize(
+                        filtered ? (
+                          <Link to={adminNewsPath}>{t('products.clearFilters')}</Link>
+                        ) : (
+                          <Link to={adminNewsPath + '/tao'}>
+                            {t('community.writeTheFirstPost')}
+                          </Link>
+                        ),
+                      )}
                     </p>
                   </div>
-                </article>
-              )),
-            )}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => {
-                const next = new URLSearchParams(params)
-                next.set('page', page)
-                return listPath(next)
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+                ),
+              )}
+              {localize(
+                rows.map((post) => (
+                  <article className={'panel ' + styles.card} key={post.id}>
+                    <Picture
+                      src={post.images[0]?.thumbUrl}
+                      alt={localize(post.images[0]?.altText)}
+                      loading="lazy"
+                      width="400"
+                      height="300"
+                    />
+                    <div className="stack">
+                      <p>
+                        {localize(newsLabels[post.type])} ·{' '}
+                        <StatusBadge published={post.published} />
+                      </p>
+                      <h2>
+                        <Link to={adminNewsPath + '/' + post.id}>{localize(post.title)}</Link>
+                      </h2>
+                      <p className="muted">
+                        {localize(
+                          post.published
+                            ? t('community.publishedAt') + instant(post.publishedAt)
+                            : t('community.lastEdited') + instant(post.updatedAt),
+                        )}
+                        {localize(' ')}· {localize(post.author.fullName)}
+                      </p>
+                    </div>
+                  </article>
+                )),
+              )}
+              <Pagination
+                meta={state.meta}
+                toPage={(page) => {
+                  const next = new URLSearchParams(params)
+                  next.set('page', page)
+                  return listPath(next)
+                }}
+              />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }
 

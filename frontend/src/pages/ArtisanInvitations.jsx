@@ -1,3 +1,4 @@
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -16,67 +17,71 @@ export function ArtisanInvitationList() {
   const [params, setParams] = useSearchParams()
   const state = useResource('/invitations?' + params)
   return (
-    <>
+    <FilteredPage>
       <h1>{t('common.quoteInvitations')}</h1>
-      <Field label={t('quotes.filterInvitationsByStatus')}>
-        {(props) => (
-          <select
-            {...props}
-            value={params.get('status') ?? ''}
-            onChange={(event) =>
-              setParams(event.target.value ? { status: event.target.value } : {})
-            }
-          >
-            <option value="">{t('quotes.allStatuses')}</option>
-            {localize(
-              statuses.map((status) => (
-                <option key={status} value={status}>
-                  {localize(status === 'INVITED' ? t('quotes.new') : labels[status])}
-                </option>
-              )),
-            )}
-          </select>
-        )}
-      </Field>
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {localize(!rows.length && <p>{t('quotes.noMatchingInvitations')}</p>)}
-            {localize(
-              rows.map(({ id, status, rfq }) => (
-                <article className="panel stack" key={id}>
-                  <p>
-                    {localize(rfq.code)} ·{localize(' ')}
-                    {localize(
-                      status === 'INVITED' ? (
-                        <span className="buyerBadge">{t('quotes.new')}</span>
-                      ) : (
-                        <Badge status={status} />
-                      ),
-                    )}
-                  </p>
-                  <h2>
-                    <Link to={invitationPath + '/' + id}>{localize(rfq.title)}</Link>
-                  </h2>
-                  <p>
-                    {localize(rfq.quantity)} {localize(rfq.unit)} {t('quotes.quoteDeadline2')}{' '}
-                    {localize(instant(rfq.bidDeadline))}
-                  </p>
-                </article>
-              )),
-            )}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => {
-                const next = new URLSearchParams(params)
-                next.set('page', page)
-                return invitationPath + '?' + next
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+      <FilterBar>
+        <Field label={t('quotes.filterInvitationsByStatus')}>
+          {(props) => (
+            <select
+              {...props}
+              value={params.get('status') ?? ''}
+              onChange={(event) =>
+                setParams(event.target.value ? { status: event.target.value } : {})
+              }
+            >
+              <option value="">{t('quotes.allStatuses')}</option>
+              {localize(
+                statuses.map((status) => (
+                  <option key={status} value={status}>
+                    {localize(status === 'INVITED' ? t('quotes.new') : labels[status])}
+                  </option>
+                )),
+              )}
+            </select>
+          )}
+        </Field>
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(rows) => (
+            <>
+              {localize(!rows.length && <p>{t('quotes.noMatchingInvitations')}</p>)}
+              {localize(
+                rows.map(({ id, status, rfq }) => (
+                  <article className="panel stack" key={id}>
+                    <p>
+                      {localize(rfq.code)} ·{localize(' ')}
+                      {localize(
+                        status === 'INVITED' ? (
+                          <span className="buyerBadge">{t('quotes.new')}</span>
+                        ) : (
+                          <Badge status={status} />
+                        ),
+                      )}
+                    </p>
+                    <h2>
+                      <Link to={invitationPath + '/' + id}>{localize(rfq.title)}</Link>
+                    </h2>
+                    <p>
+                      {localize(rfq.quantity)} {localize(rfq.unit)} {t('quotes.quoteDeadline2')}{' '}
+                      {localize(instant(rfq.bidDeadline))}
+                    </p>
+                  </article>
+                )),
+              )}
+              <Pagination
+                meta={state.meta}
+                toPage={(page) => {
+                  const next = new URLSearchParams(params)
+                  next.set('page', page)
+                  return invitationPath + '?' + next
+                }}
+              />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }
 

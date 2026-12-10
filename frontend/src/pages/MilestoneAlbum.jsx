@@ -1,3 +1,4 @@
+import { ROUTES } from '../routing/paths.js'
 import { MilestoneJournal } from '../components/MilestoneJournal.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
@@ -8,7 +9,7 @@ import { MediaUpload } from '../components/MediaUpload.jsx'
 import { Button, Dialog, Picture, Resource } from '../components/UI.jsx'
 import styles from './Products.module.css'
 
-const base = '/nghe-nhan/anh-nhat-ky'
+const base = ROUTES.artisan.journal
 
 export function MilestoneIndex() {
   useLanguage()
@@ -118,7 +119,7 @@ export function MilestoneAlbum() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const batchId = params.get('batchId')
-  const back = batchId ? '/nghe-nhan/lo-san-xuat/' + encodeURIComponent(batchId) : base
+  const back = batchId ? ROUTES.artisan.batches + '/' + encodeURIComponent(batchId) : base
   const path = '/me/milestones/' + encodeURIComponent(id) + '/images'
   const state = useResource(path)
   return (

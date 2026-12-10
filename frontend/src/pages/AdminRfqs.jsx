@@ -1,3 +1,4 @@
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -45,9 +46,9 @@ export function AdminRfqList() {
   else query.set('status', status)
   const state = useResource('/admin/rfqs?' + query)
   return (
-    <>
+    <FilteredPage>
       <h1>{t('common.requestsAndAllocation')}</h1>
-      <nav className="actions" aria-label={t('quotes.filterQuoteRequestsByStatus')}>
+      <FilterBar as="nav" aria-label={t('quotes.filterQuoteRequestsByStatus')}>
         {localize(
           filters.map(([value, label]) => (
             <Button
@@ -60,66 +61,70 @@ export function AdminRfqList() {
             </Button>
           )),
         )}
-      </nav>
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {localize(!rows.length && <p>{t('quotes.noQuoteRequestsHaveThisStatus')}</p>)}
-            {localize(
-              rows.map((rfq) => {
-                const plan = rfq.plans[0]
-                const due = rfq.dueAt ?? rfq.requiredBy
-                return (
-                  <article className="panel stack buyerCard" key={rfq.id}>
-                    <p>
-                      {localize(rfq.code)} · <Badge status={rfq.status} />
-                      {localize(
-                        plan && (
-                          <>
-                            {localize(' ')}·{' '}
-                            <span className="buyerBadge">{localize(planLabels[plan.status])}</span>
-                          </>
-                        ),
-                      )}
-                    </p>
-                    <h2>
-                      <Link to={adminRfqPath + '/' + rfq.id}>{localize(rfq.title)}</Link>
-                    </h2>
-                    <p>
-                      {localize(rfq.buyer.fullName)}
-                      {localize(rfq.category && ' · ' + rfq.category.name)} ·{localize(' ')}
-                      {localize(rfq.quantity.toLocaleString(locale()))} {localize(rfq.unit)}
-                    </p>
-                    <p className="muted">
-                      {' '}
-                      {t('quotes.quoteDeadline')}{' '}
-                      {localize(rfq.bidDeadline ? instant(rfq.bidDeadline) : '—')}{' '}
-                      {t('quotes.deliveryDeadline')}
-                      {localize(' ')}
-                      {localize(rfq.dueAt ? instant(due) : date(due))}
-                    </p>
-                    <p>
-                      {localize(rfq._count.invitations)} {t('quotes.workshopsInvited')}{' '}
-                      {localize(rfq._count.bids)} {t('quotes.quotes')}{' '}
-                    </p>
-                    <p>
-                      <Link to={adminRfqPath + '/' + rfq.id}>{localize(nextStep(rfq))}</Link>
-                    </p>
-                  </article>
-                )
-              }),
-            )}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => {
-                const next = new URLSearchParams(params)
-                next.set('page', page)
-                return adminRfqPath + '?' + next
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(rows) => (
+            <>
+              {localize(!rows.length && <p>{t('quotes.noQuoteRequestsHaveThisStatus')}</p>)}
+              {localize(
+                rows.map((rfq) => {
+                  const plan = rfq.plans[0]
+                  const due = rfq.dueAt ?? rfq.requiredBy
+                  return (
+                    <article className="panel stack buyerCard" key={rfq.id}>
+                      <p>
+                        {localize(rfq.code)} · <Badge status={rfq.status} />
+                        {localize(
+                          plan && (
+                            <>
+                              {localize(' ')}·{' '}
+                              <span className="buyerBadge">
+                                {localize(planLabels[plan.status])}
+                              </span>
+                            </>
+                          ),
+                        )}
+                      </p>
+                      <h2>
+                        <Link to={adminRfqPath + '/' + rfq.id}>{localize(rfq.title)}</Link>
+                      </h2>
+                      <p>
+                        {localize(rfq.buyer.fullName)}
+                        {localize(rfq.category && ' · ' + rfq.category.name)} ·{localize(' ')}
+                        {localize(rfq.quantity.toLocaleString(locale()))} {localize(rfq.unit)}
+                      </p>
+                      <p className="muted">
+                        {' '}
+                        {t('quotes.quoteDeadline')}{' '}
+                        {localize(rfq.bidDeadline ? instant(rfq.bidDeadline) : '—')}{' '}
+                        {t('quotes.deliveryDeadline')}
+                        {localize(' ')}
+                        {localize(rfq.dueAt ? instant(due) : date(due))}
+                      </p>
+                      <p>
+                        {localize(rfq._count.invitations)} {t('quotes.workshopsInvited')}{' '}
+                        {localize(rfq._count.bids)} {t('quotes.quotes')}{' '}
+                      </p>
+                      <p>
+                        <Link to={adminRfqPath + '/' + rfq.id}>{localize(nextStep(rfq))}</Link>
+                      </p>
+                    </article>
+                  )
+                }),
+              )}
+              <Pagination
+                meta={state.meta}
+                toPage={(page) => {
+                  const next = new URLSearchParams(params)
+                  next.set('page', page)
+                  return adminRfqPath + '?' + next
+                }}
+              />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }

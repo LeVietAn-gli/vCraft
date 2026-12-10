@@ -1,3 +1,4 @@
+import { ROUTES } from '../routing/paths.js'
 import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Tải dữ liệu, lưu hoặc xóa sản phẩm và điều phối form với album.
 // Ai gọi file này: Các route tạo và sửa sản phẩm trong main.jsx.
@@ -10,7 +11,7 @@ import { ProductAlbum } from './ProductAlbum.jsx'
 import { ProductForm } from './ProductForm.jsx'
 
 const endpoint = '/me/products'
-const editorPath = '/nghe-nhan/san-pham'
+const editorPath = ROUTES.artisan.products
 
 // Quản lý trạng thái chung của sản phẩm và thông báo lỗi theo vùng thao tác.
 function ProductWorkspace({ initial, workshop }) {

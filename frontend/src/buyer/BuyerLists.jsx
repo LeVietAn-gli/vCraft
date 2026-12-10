@@ -1,3 +1,4 @@
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -115,7 +116,7 @@ export function BuyerList({ orders = false }) {
   if (!query.has('pageSize') && !query.has('limit')) query.set('pageSize', '12')
   const state = useResource((orders ? '/buyer/orders?' : '/buyer/rfqs?') + query)
   return (
-    <>
+    <FilteredPage>
       <header className="actions">
         <h1>{localize(orders ? t('quotes.myOrders') : t('quotes.myQuoteRequests'))}</h1>
         {localize(!orders && <Button to="/buyer/moi">{t('quotes.createAQuoteRequest')}</Button>)}
@@ -123,93 +124,97 @@ export function BuyerList({ orders = false }) {
       {localize(
         !orders && locationState?.notice && <p role="status">{localize(locationState.notice)}</p>,
       )}
-      {localize(
-        orders ? (
-          <Field label={t('quotes.filterByStatus')}>
-            {(props) => (
-              <select
-                {...props}
-                value={params.get('status') || ''}
-                onChange={(e) => setParams(e.target.value ? { status: e.target.value } : {})}
-              >
-                <option value="">{t('quotes.allStatuses')}</option>
-                {localize(
-                  orderStates.map((s) => (
-                    <option key={s} value={s}>
-                      {localize(labels[s])}
-                    </option>
-                  )),
-                )}
-              </select>
-            )}
-          </Field>
-        ) : (
-          <RfqFilters params={params} setParams={setParams} />
-        ),
-      )}
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {localize(
-              !orders && (
-                <p role="status">
-                  {localize(state.meta.total)} {t('buyerUpgrade.requests')}
-                </p>
-              ),
-            )}
-            {localize(
-              !rows.length && (
-                <p>
+      <FilterBar>
+        {localize(
+          orders ? (
+            <Field label={t('quotes.filterByStatus')}>
+              {(props) => (
+                <select
+                  {...props}
+                  value={params.get('status') || ''}
+                  onChange={(e) => setParams(e.target.value ? { status: e.target.value } : {})}
+                >
+                  <option value="">{t('quotes.allStatuses')}</option>
                   {localize(
-                    orders ? t('quotes.noMatchingOrders') : t('quotes.noMatchingQuoteRequests'),
+                    orderStates.map((s) => (
+                      <option key={s} value={s}>
+                        {localize(labels[s])}
+                      </option>
+                    )),
                   )}
-                </p>
-              ),
-            )}
-            {localize(
-              rows.map((row) => (
-                <article className="panel buyerCard" key={row.id}>
-                  <p>
-                    {localize(row.code)} · <Badge status={row.status} />
+                </select>
+              )}
+            </Field>
+          ) : (
+            <RfqFilters params={params} setParams={setParams} />
+          ),
+        )}
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(rows) => (
+            <>
+              {localize(
+                !orders && (
+                  <p role="status">
+                    {localize(state.meta.total)} {t('buyerUpgrade.requests')}
                   </p>
-                  {localize(
-                    !orders && (
-                      <p>
-                        {t('buyerUpgrade.deliveryDeadline')} {localize(date(row.requiredBy))}
-                      </p>
-                    ),
-                  )}
-                  <h2>
-                    <Link to={path + '/' + row.id}>{localize(row.title || row.rfq.title)}</Link>
-                  </h2>
+                ),
+              )}
+              {localize(
+                !rows.length && (
                   <p>
                     {localize(
-                      orders
-                        ? currency(row.totalAmount)
-                        : row.quantity.toLocaleString(locale()) + ' ' + row.unit,
+                      orders ? t('quotes.noMatchingOrders') : t('quotes.noMatchingQuoteRequests'),
                     )}
                   </p>
-                  {localize(
-                    !orders && (
-                      <Link to={row.order ? orderPath + '/' + row.order.id : path + '/' + row.id}>
-                        {localize(nextStep(row))}
-                      </Link>
-                    ),
-                  )}
-                </article>
-              )),
-            )}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => {
-                const next = new URLSearchParams(params)
-                next.set('page', page)
-                return path + '?' + next
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+                ),
+              )}
+              {localize(
+                rows.map((row) => (
+                  <article className="panel buyerCard" key={row.id}>
+                    <p>
+                      {localize(row.code)} · <Badge status={row.status} />
+                    </p>
+                    {localize(
+                      !orders && (
+                        <p>
+                          {t('buyerUpgrade.deliveryDeadline')} {localize(date(row.requiredBy))}
+                        </p>
+                      ),
+                    )}
+                    <h2>
+                      <Link to={path + '/' + row.id}>{localize(row.title || row.rfq.title)}</Link>
+                    </h2>
+                    <p>
+                      {localize(
+                        orders
+                          ? currency(row.totalAmount)
+                          : row.quantity.toLocaleString(locale()) + ' ' + row.unit,
+                      )}
+                    </p>
+                    {localize(
+                      !orders && (
+                        <Link to={row.order ? orderPath + '/' + row.order.id : path + '/' + row.id}>
+                          {localize(nextStep(row))}
+                        </Link>
+                      ),
+                    )}
+                  </article>
+                )),
+              )}
+              <Pagination
+                meta={state.meta}
+                toPage={(page) => {
+                  const next = new URLSearchParams(params)
+                  next.set('page', page)
+                  return path + '?' + next
+                }}
+              />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }

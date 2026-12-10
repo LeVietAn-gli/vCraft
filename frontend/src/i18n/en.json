@@ -609,7 +609,10 @@
     "vcraftVietnameseCraftsmanshipSharedWithTheWorld": "vCraft · Vietnamese craftsmanship, shared with the world",
     "managementMenu": "Management menu",
     "openMenu": "Open menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "artisanArea": "Artisan area",
+    "buyerArea": "Buyer area",
+    "adminArea": "Admin area"
   },
   "community": {
     "all": "All",

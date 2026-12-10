@@ -1,6 +1,6 @@
 import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Mở màn hình tạo hoặc sửa lô và nhật ký của xưởng.
-// Ai gọi file này: Router nghệ nhân tại /nghe-nhan/lo-san-xuat.
+// Ai gọi file này: Router nghệ nhân tại /artisan/lo-san-xuat.
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'

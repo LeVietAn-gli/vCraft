@@ -1,3 +1,4 @@
+import { ROUTES } from '../routing/paths.js'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -18,7 +19,7 @@ export default function DemoLogin() {
         method: 'POST',
         body: Object.fromEntries(new FormData(event.currentTarget)),
       })
-      navigate(data.role === 'ARTISAN' ? '/nghe-nhan/ho-so' : '/')
+      navigate(data.role === 'ARTISAN' ? ROUTES.artisan.profile : '/')
     } catch (error) {
       setError(error.message)
     } finally {

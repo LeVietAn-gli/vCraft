@@ -1,3 +1,4 @@
+import { ROUTES } from '../routing/paths.js'
 export const buyerTabs = [
   { to: '/buyer', labelKey: 'common.overview', end: true },
   {
@@ -19,12 +20,12 @@ export const adminTabs = [
 ]
 
 export const artisanTabs = [
-  { to: '/nghe-nhan', labelKey: 'common.overview', end: true },
-  { to: '/nghe-nhan/ho-so', labelKey: 'common.workshopProfile' },
-  { to: '/nghe-nhan/san-pham', labelKey: 'auth.manageProducts' },
-  { to: '/nghe-nhan/lo-san-xuat', labelKey: 'common.productionBatchesAndQrCodes' },
-  { to: '/nghe-nhan/anh-nhat-ky', labelKey: 'common.journalPhotos' },
-  { to: '/nghe-nhan/loi-moi', labelKey: 'common.quoteInvitations' },
-  { to: '/nghe-nhan/nhan-rfq', labelKey: 'common.quotePreferences' },
-  { to: '/nghe-nhan/nhiem-vu', labelKey: 'common.productionTasks' },
+  { to: ROUTES.artisan.root, labelKey: 'common.overview', end: true },
+  { to: ROUTES.artisan.profile, labelKey: 'common.workshopProfile' },
+  { to: ROUTES.artisan.products, labelKey: 'auth.manageProducts' },
+  { to: ROUTES.artisan.batches, labelKey: 'common.productionBatchesAndQrCodes' },
+  { to: ROUTES.artisan.journal, labelKey: 'common.journalPhotos' },
+  { to: ROUTES.artisan.invitations, labelKey: 'common.quoteInvitations' },
+  { to: ROUTES.artisan.intake, labelKey: 'common.quotePreferences' },
+  { to: ROUTES.artisan.tasks, labelKey: 'common.productionTasks' },
 ]

@@ -609,7 +609,10 @@
     "vcraftVietnameseCraftsmanshipSharedWithTheWorld": "vCraft · Tinh hoa làng nghề, muôn phương lan tỏa",
     "managementMenu": "Menu quản lý",
     "openMenu": "Mở menu",
-    "closeMenu": "Đóng menu"
+    "closeMenu": "Đóng menu",
+    "artisanArea": "Khu vực nghệ nhân",
+    "buyerArea": "Khu vực người mua",
+    "adminArea": "Khu vực quản trị"
   },
   "community": {
     "all": "Tất cả",

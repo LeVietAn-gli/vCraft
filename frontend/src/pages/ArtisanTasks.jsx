@@ -1,3 +1,4 @@
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -20,58 +21,62 @@ export function ArtisanTaskList() {
   const [params, setParams] = useSearchParams()
   const state = useResource('/tasks?' + params)
   return (
-    <>
+    <FilteredPage>
       <h1>{t('common.productionTasks')}</h1>
-      <Field label={t('quotes.filterByStatus')}>
-        {(props) => (
-          <select
-            {...props}
-            value={params.get('status') ?? ''}
-            onChange={(event) =>
-              setParams(event.target.value ? { status: event.target.value } : {})
-            }
-          >
-            <option value="">{t('quotes.allStatuses')}</option>
-            {localize(
-              taskStates.map((status) => (
-                <option key={status} value={status}>
-                  {localize(labels[status])}
-                </option>
-              )),
-            )}
-          </select>
-        )}
-      </Field>
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {localize(!rows.length && <p>{t('quotes.noMatchingTasks')}</p>)}
-            {localize(
-              rows.map((task) => (
-                <article key={task.id} className="panel stack">
-                  <p>
-                    {localize(task.order.code)} · <Badge status={task.status} />{' '}
-                    {t('quotes.deliveryDeadline')} {localize(date(task.dueDate))}
-                  </p>
-                  <h2>
-                    <Link to={taskPath + '/' + task.id}>{localize(task.order.rfq.title)}</Link>
-                  </h2>
-                  <Progress {...progressOf(task)} />
-                </article>
-              )),
-            )}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => {
-                const next = new URLSearchParams(params)
-                next.set('page', page)
-                return taskPath + '?' + next
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+      <FilterBar>
+        <Field label={t('quotes.filterByStatus')}>
+          {(props) => (
+            <select
+              {...props}
+              value={params.get('status') ?? ''}
+              onChange={(event) =>
+                setParams(event.target.value ? { status: event.target.value } : {})
+              }
+            >
+              <option value="">{t('quotes.allStatuses')}</option>
+              {localize(
+                taskStates.map((status) => (
+                  <option key={status} value={status}>
+                    {localize(labels[status])}
+                  </option>
+                )),
+              )}
+            </select>
+          )}
+        </Field>
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(rows) => (
+            <>
+              {localize(!rows.length && <p>{t('quotes.noMatchingTasks')}</p>)}
+              {localize(
+                rows.map((task) => (
+                  <article key={task.id} className="panel stack">
+                    <p>
+                      {localize(task.order.code)} · <Badge status={task.status} />{' '}
+                      {t('quotes.deliveryDeadline')} {localize(date(task.dueDate))}
+                    </p>
+                    <h2>
+                      <Link to={taskPath + '/' + task.id}>{localize(task.order.rfq.title)}</Link>
+                    </h2>
+                    <Progress {...progressOf(task)} />
+                  </article>
+                )),
+              )}
+              <Pagination
+                meta={state.meta}
+                toPage={(page) => {
+                  const next = new URLSearchParams(params)
+                  next.set('page', page)
+                  return taskPath + '?' + next
+                }}
+              />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }
 

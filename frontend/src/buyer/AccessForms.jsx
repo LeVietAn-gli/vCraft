@@ -1,3 +1,5 @@
+import { canonicalArtisanPath } from '../routing/legacyArtisan.js'
+import { ROUTES } from '../routing/paths.js'
 import { localize, useLanguage } from '../i18n/index.js'
 import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -8,13 +10,16 @@ import { Button, Field } from '../components/UI.jsx'
 import { useAccount } from './Account.jsx'
 import { Turnstile } from './Turnstile.jsx'
 
-const roots = { BUYER: '/buyer', ARTISAN: '/nghe-nhan', ADMIN: '/admin' }
+const roots = { BUYER: '/buyer', ARTISAN: ROUTES.artisan.root, ADMIN: '/admin' }
 
 function destination(role, next) {
   const root = roots[role]
-  if (!root || !next?.startsWith('/')) return '/'
+  if (!root) return '/'
+  if (!next) return role === 'ARTISAN' ? ROUTES.artisan.root : '/'
+  if (!next.startsWith('/')) return '/'
   try {
     const url = new URL(next, window.location.origin)
+    if (role === 'ARTISAN') url.pathname = canonicalArtisanPath(url.pathname)
     if (
       url.origin === window.location.origin &&
       (url.pathname === root || url.pathname.startsWith(root + '/'))
@@ -188,7 +193,12 @@ export function AccountForm({ register = false, demo = false }) {
           )}
         </p>
         <Link
-          to={'/dang-nhap' + (role === 'ARTISAN' ? '?next=%2Fnghe-nhan%2Fho-so' : returnQuery)}
+          to={
+            '/dang-nhap' +
+            (role === 'ARTISAN'
+              ? '?' + new URLSearchParams({ next: ROUTES.artisan.profile })
+              : returnQuery)
+          }
           state={{ registeredEmail }}
         >
           {localize(t('auth.signIn'))}

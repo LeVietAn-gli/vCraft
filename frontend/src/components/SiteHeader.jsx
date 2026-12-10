@@ -16,9 +16,6 @@ export default function SiteHeader() {
 
   function escape(event) {
     if (event.key !== 'Escape') return
-    event.currentTarget
-      .querySelectorAll('details[open]')
-      .forEach((details) => details.removeAttribute('open'))
     close()
     toggle.current?.focus()
   }

@@ -5,11 +5,13 @@
   z-index: 20;
 }
 .nav {
+  position: relative;
   width: min(100% - 3rem, 100rem);
   margin-inline: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: nowrap;
   gap: clamp(1rem, 1.8vw, 2rem);
   padding-block: 1rem;
 }
@@ -34,7 +36,6 @@
 }
 .mainLinks,
 .tools,
-.roleLinks,
 .sessionLinks,
 .preferenceControls {
   display: flex;
@@ -49,10 +50,10 @@
 .tools {
   margin-left: auto;
   position: relative;
+  flex-shrink: 0;
 }
 .nav a,
-.nav button,
-.nav summary {
+.nav button {
   white-space: nowrap;
 }
 .nav a {
@@ -83,14 +84,14 @@
 .nav .quoteLink {
   color: var(--color-terra);
 }
-.roleLinks,
+.areaLink,
 .sessionLinks {
   font-size: 0.875rem;
 }
 .control,
 .mobileToggle,
 .logout,
-.management summary {
+.areaLink {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -111,49 +112,21 @@
 }
 .control:hover,
 .logout:hover,
-.management summary:hover {
+.nav .areaLink:hover {
   border-color: var(--primary);
+  color: var(--primary);
 }
-.nav :is(a, button, summary):focus-visible {
+.nav .areaLink[aria-current='page'] {
+  background: var(--bg);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.nav :is(a, button):focus-visible {
   outline: 3px solid var(--color-terra);
   outline-offset: 4px;
 }
-.management,
 .mobileToggle {
   display: none;
-}
-.management {
-  position: relative;
-}
-.management summary {
-  list-style: none;
-  gap: 0.4rem;
-  font-weight: 600;
-}
-.management summary::-webkit-details-marker {
-  display: none;
-}
-.management[open] summary svg {
-  transform: rotate(180deg);
-}
-.dropdown {
-  display: grid;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.65rem);
-  min-width: 16rem;
-  padding: 0.5rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  box-shadow: var(--shadow);
-}
-.dropdown a {
-  padding: 0.65rem 0.8rem;
-  border-radius: 0.4rem;
-}
-.dropdown a:hover {
-  background: var(--bg);
 }
 .error {
   position: absolute;
@@ -174,10 +147,9 @@
   .mainLinks {
     font-size: 0.875rem;
   }
-  .roleLinks,
+  .areaLink,
   .sessionLinks {
     font-size: 0.8125rem;
-    gap: 10px;
   }
   .nav,
   .content {
@@ -191,28 +163,27 @@
   }
 }
 @media (min-width: 900px) and (max-width: 1199px) {
-  .roleLinks {
-    display: none;
+  .mainLinks,
+  .areaLink,
+  .sessionLinks {
+    font-size: 0.8125rem;
   }
-  .management {
-    display: block;
-  }
-  .mainLinks {
-    font-size: 0.875rem;
-    gap: 12px;
+  .mainLinks,
+  .tools,
+  .preferenceControls {
+    gap: 8px;
   }
   .nav,
   .content {
-    gap: 16px;
+    gap: 12px;
   }
   .logo img {
-    width: 120px;
+    width: 100px;
   }
 }
 @media (max-width: 899px) {
   .nav {
     width: calc(100% - 2rem);
-    flex-wrap: wrap;
     padding-block: 0.75rem;
   }
   .logo img {
@@ -225,19 +196,28 @@
   }
   .content {
     display: none;
-    flex: 0 0 100%;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    max-height: calc(100vh - 80px);
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0 0 0.75rem 0.75rem;
+    box-shadow: var(--shadow);
   }
   .content[data-open='true'] {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 1.25rem;
-    padding-block: 0.75rem;
-    border-top: 1px solid var(--border);
+    padding: 1rem;
   }
   .mainLinks,
   .tools,
-  .roleLinks,
   .sessionLinks {
     align-items: stretch;
     flex-direction: column;
@@ -247,15 +227,14 @@
     margin: 0;
   }
   .mainLinks a,
-  .roleLinks a,
   .sessionLinks a {
     padding: 0.5rem 0;
   }
   .tools {
     margin: 0;
   }
-  .roleLinks {
-    display: flex;
+  .areaLink {
+    justify-content: flex-start;
   }
   .preferenceControls {
     padding-block: 0.5rem;
@@ -266,17 +245,13 @@
   .logout {
     min-width: 8rem;
   }
-  .management {
-    display: none;
-  }
   .error {
     position: static;
     margin: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mainLinks > a::after,
-  .management summary svg {
+  .mainLinks > a::after {
     transition: none;
   }
 }

@@ -1,3 +1,4 @@
+import { ROUTES } from '../routing/paths.js'
 import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Thêm, sửa, xóa và đổi thứ tự mốc theo lô.
 // Ai gọi file này: BatchEditor khi lô đã có ID.
@@ -30,7 +31,7 @@ function MilestoneActions({ entry, index, busy, edit, moveUp, askDelete, batchId
         </Button>
         <Button
           variant="secondary"
-          to={'/nghe-nhan/anh-nhat-ky/' + entry.id + '?batchId=' + batchId}
+          to={ROUTES.artisan.journal + '/' + entry.id + '?batchId=' + batchId}
         >
           {' '}
           {t('common.evidencePhotos')}{' '}

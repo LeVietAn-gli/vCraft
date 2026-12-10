@@ -1,7 +1,6 @@
 import { SubNav } from '../components/SubNav.jsx'
 import { buyerTabs } from '../components/roleNavigation.js'
 import subNavStyles from '../components/SubNav.module.css'
-import { ChevronDown } from 'lucide-react'
 import headerStyles from '../components/Header.module.css'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { createContext, useContext, useEffect, useState } from 'react'
@@ -10,7 +9,7 @@ import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Resource } from '../components/UI.jsx'
 import { usePreferences } from '../components/Preferences.jsx'
-import { adminPath } from '../pages/AdminArea.jsx'
+import { roleAreaLinks } from '../components/roleAreaLinks.js'
 
 const Account = createContext(null)
 export const useAccount = () => useContext(Account)
@@ -115,26 +114,9 @@ export function AccountMenu({ children, closeMenu }) {
   const { user, reload } = useAccount()
   const [error, setError] = useState('')
   const navigate = useNavigate()
-  const roleLinks =
-    user?.role === 'ARTISAN'
-      ? [
-          ['/nghe-nhan', t('auth.workshopArea')],
-          ['/nghe-nhan/san-pham', t('auth.manageProducts')],
-          ['/nghe-nhan/lo-san-xuat', t('auth.productionBatches')],
-          ['/nghe-nhan/nhiem-vu', t('auth.tasks')],
-        ]
-      : user?.role === 'ADMIN'
-        ? [[adminPath, t('auth.adminArea')]]
-        : user?.role === 'BUYER'
-          ? [
-              ['/buyer/profile', t('auth.profile')],
-              ['/buyer/notifications', t('buyerUpgrade.notifications')],
-              ['/buyer/orders', t('auth.orders')],
-            ]
-          : []
+  const area = roleAreaLinks[user?.role]
 
-  function visit(event) {
-    event.currentTarget.closest('details')?.removeAttribute('open')
+  function visit() {
     closeMenu?.()
   }
 
@@ -150,25 +132,12 @@ export function AccountMenu({ children, closeMenu }) {
     }
   }
 
-  const links = roleLinks.map(([path, title]) => (
-    <Link key={path} to={path} onClick={visit}>
-      {title}
-    </Link>
-  ))
-
   return (
     <>
-      {roleLinks.length > 0 && (
-        <>
-          <div className={headerStyles.roleLinks}>{links}</div>
-          <details className={headerStyles.management}>
-            <summary>
-              {t('nav.managementMenu')}
-              <ChevronDown size={16} aria-hidden="true" />
-            </summary>
-            <div className={headerStyles.dropdown}>{links}</div>
-          </details>
-        </>
+      {area && (
+        <NavLink className={headerStyles.areaLink} to={area.to} onClick={visit}>
+          {t(area.labelKey)}
+        </NavLink>
       )}
       <div className={headerStyles.preferenceControls}>{children}</div>
       <div className={headerStyles.sessionLinks}>

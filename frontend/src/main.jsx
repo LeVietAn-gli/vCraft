@@ -1,3 +1,6 @@
+import { RedirectPrefix } from './routing/RedirectPrefix.jsx'
+import { LEGACY_ARTISAN_PREFIX } from './routing/legacyArtisan.js'
+import { ROUTES } from './routing/paths.js'
 import { ArtisanLayout } from './pages/ArtisanLayout.jsx'
 import { BuyerDashboard, BuyerNotifications } from './buyer/BuyerHome.jsx'
 import { BuyerProfile } from './buyer/BuyerProfile.jsx'
@@ -77,21 +80,25 @@ function App() {
               onInputCapture={(event) => event.target.setCustomValidity?.('')}
             >
               <Routes>
+                <Route
+                  path={LEGACY_ARTISAN_PREFIX + '/*'}
+                  element={<RedirectPrefix from={LEGACY_ARTISAN_PREFIX} to={ROUTES.artisan.root} />}
+                />
                 <Route path="/" element={<Home />} />
                 <Route path={communityPath} element={<CommunityNews />} />
                 <Route path={communityPath + '/:id'} element={<CommunityPost />} />
                 <Route path="/kham-pha" element={<Catalog />} />
                 <Route path="/san-pham/:slug" element={<ProductDetail />} />
                 <Route element={<ArtisanLayout />}>
-                  <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />
-                  <Route path="/nghe-nhan/san-pham/tao" element={<ProductEditor />} />
-                  <Route path="/nghe-nhan/san-pham/:id" element={<ProductEditor />} />
+                  <Route path={ROUTES.artisan.products} element={<ProductManager />} />
+                  <Route path={ROUTES.artisan.products + '/tao'} element={<ProductEditor />} />
+                  <Route path={ROUTES.artisan.products + '/:id'} element={<ProductEditor />} />
                   <Route path={batchPath} element={<BatchList />} />
                   <Route path={batchPath + '/tao'} element={<BatchEditor />} />
                   <Route path={batchPath + '/:id'} element={<BatchEditor />} />
                   <Route path={batchPath + '/:id/qr'} element={<BatchQr />} />
-                  <Route path="/nghe-nhan/anh-nhat-ky" element={<MilestoneIndex />} />
-                  <Route path="/nghe-nhan/anh-nhat-ky/:id" element={<MilestoneAlbum />} />
+                  <Route path={ROUTES.artisan.journal} element={<MilestoneIndex />} />
+                  <Route path={ROUTES.artisan.journal + '/:id'} element={<MilestoneAlbum />} />
                   <Route element={<RoleArea role="ARTISAN" title={t('auth.workshopArea')} />}>
                     <Route path={artisanPath} element={<ArtisanHome />} />
                     <Route path={artisanPath + '/nhan-rfq'} element={<ArtisanIntake />} />
@@ -100,7 +107,7 @@ function App() {
                     <Route path={taskPath} element={<ArtisanTaskList />} />
                     <Route path={taskPath + '/:id'} element={<ArtisanTaskDetail />} />
                   </Route>
-                  <Route path="/nghe-nhan/ho-so" element={<WorkshopEditor />} />
+                  <Route path={ROUTES.artisan.profile} element={<WorkshopEditor />} />
                 </Route>
                 <Route
                   path={adminPath}

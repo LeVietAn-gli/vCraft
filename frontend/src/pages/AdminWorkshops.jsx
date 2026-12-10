@@ -1,3 +1,4 @@
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -171,9 +172,9 @@ export function AdminWorkshopList() {
   const status = params.get('status') ?? 'PENDING'
   const state = useResource('/admin/workshops?' + params)
   return (
-    <>
+    <FilteredPage>
       <h1>{t('craftVillage.reviewWorkshopProfiles')}</h1>
-      <nav className="actions" aria-label={t('craftVillage.filterProfileStatus')}>
+      <FilterBar as="nav" aria-label={t('craftVillage.filterProfileStatus')}>
         {localize(
           Object.entries(workshopStates).map(([value, label]) => (
             <Button
@@ -186,47 +187,49 @@ export function AdminWorkshopList() {
             </Button>
           )),
         )}
-      </nav>
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {localize(!rows.length && <p>{t('craftVillage.noProfilesHaveThisStatus')}</p>)}
-            {localize(
-              rows.map((row) => (
-                <article className="panel buyerCard" key={row.id}>
-                  <p>
-                    <StatusBadge status={row.status} />
-                  </p>
-                  <h2>
-                    <Link to={adminWorkshopPath + '/' + row.id}>{localize(row.name)}</Link>
-                  </h2>
-                  <p>
-                    {localize(row.owner.fullName)} · {localize(row.address)}
-                  </p>
-                  <p className="muted">
-                    {localize(
-                      row.categories.map((category) => category.name).join(', ') ||
-                        t('craftVillage.noCategorySelected'),
-                    )}
-                    {localize(' ')}· {localize(row._count.images)} {t('craftVillage.photos')}{' '}
-                    {localize(row._count.certificates)} {t('craftVillage.certificates')}{' '}
-                  </p>
-                  <Review workshop={row} />
-                </article>
-              )),
-            )}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => {
-                const next = new URLSearchParams(params)
-                next.set('page', page)
-                return adminWorkshopPath + '?' + next
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(rows) => (
+            <>
+              {localize(!rows.length && <p>{t('craftVillage.noProfilesHaveThisStatus')}</p>)}
+              {localize(
+                rows.map((row) => (
+                  <article className="panel buyerCard" key={row.id}>
+                    <p>
+                      <StatusBadge status={row.status} />
+                    </p>
+                    <h2>
+                      <Link to={adminWorkshopPath + '/' + row.id}>{localize(row.name)}</Link>
+                    </h2>
+                    <p>
+                      {localize(row.owner.fullName)} · {localize(row.address)}
+                    </p>
+                    <p className="muted">
+                      {localize(
+                        row.categories.map((category) => category.name).join(', ') ||
+                          t('craftVillage.noCategorySelected'),
+                      )}
+                      {localize(' ')}· {localize(row._count.images)} {t('craftVillage.photos')}{' '}
+                      {localize(row._count.certificates)} {t('craftVillage.certificates')}{' '}
+                    </p>
+                    <Review workshop={row} />
+                  </article>
+                )),
+              )}
+              <Pagination
+                meta={state.meta}
+                toPage={(page) => {
+                  const next = new URLSearchParams(params)
+                  next.set('page', page)
+                  return adminWorkshopPath + '?' + next
+                }}
+              />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }
 

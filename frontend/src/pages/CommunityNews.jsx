@@ -1,3 +1,4 @@
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -64,7 +65,7 @@ export function CommunityNews() {
   const type = newsLabels[params.get('type')] ? params.get('type') : ''
   const state = useResource('/public/news?pageSize=12&' + params)
   return (
-    <section className="container section stack">
+    <FilteredPage className="container section">
       <header className="stack">
         <h1>{t('common.communityNews')}</h1>
         <p className="muted">
@@ -72,7 +73,7 @@ export function CommunityNews() {
           {t('community.villageInformationIncludingMaterialPricesPowerOutagesAndSupport')}{' '}
         </p>
       </header>
-      <nav className="actions" aria-label={t('community.filterByTopic')}>
+      <FilterBar as="nav" aria-label={t('community.filterByTopic')}>
         {localize(
           tabs.map(([value, label]) => (
             <Button
@@ -85,26 +86,30 @@ export function CommunityNews() {
             </Button>
           )),
         )}
-      </nav>
-      <Resource state={state}>
-        {(posts) => (
-          <>
-            {localize(
-              posts.length ? (
-                <NewsGrid posts={posts} />
-              ) : (
-                <p className="panel">
-                  {localize(
-                    type ? t('community.noNewsInThisTopicYet') : t('community.noCommunityNewsYet'),
-                  )}
-                </p>
-              ),
-            )}
-            <Pagination meta={state.meta} toPage={(page) => listPath(type, page)} />
-          </>
-        )}
-      </Resource>
-    </section>
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(posts) => (
+            <>
+              {localize(
+                posts.length ? (
+                  <NewsGrid posts={posts} />
+                ) : (
+                  <p className="panel">
+                    {localize(
+                      type
+                        ? t('community.noNewsInThisTopicYet')
+                        : t('community.noCommunityNewsYet'),
+                    )}
+                  </p>
+                ),
+              )}
+              <Pagination meta={state.meta} toPage={(page) => listPath(type, page)} />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }
 

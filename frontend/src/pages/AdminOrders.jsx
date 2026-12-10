@@ -1,3 +1,4 @@
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -114,92 +115,96 @@ export function AdminOrderList() {
   const state = useResource('/orders?' + params)
   const filtered = ['status', 'q', 'workshopId'].some((key) => params.get(key))
   return (
-    <>
+    <FilteredPage>
       <h1>{t('quotes.villageOrders')}</h1>
-      <Filters params={params} setParams={setParams} />
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {localize(
-              state.meta && (
-                <p className="muted" role="status">
-                  {localize(amount(state.meta.total))} {t('quotes.orders')}{' '}
-                </p>
-              ),
-            )}
-            {localize(
-              !rows.length && (
-                <div className="panel stack">
-                  <p>
-                    {localize(
-                      filtered
-                        ? t('quotes.noOrdersMatchTheFilters')
-                        : t('quotes.theVillageHasNoOrdersYet'),
-                    )}
+      <FilterBar>
+        <Filters params={params} setParams={setParams} />
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(rows) => (
+            <>
+              {localize(
+                state.meta && (
+                  <p className="muted" role="status">
+                    {localize(amount(state.meta.total))} {t('quotes.orders')}{' '}
                   </p>
-                  {localize(
-                    filtered && (
-                      <p>
-                        <Link to={adminOrderPath}>{t('products.clearFilters')}</Link>
-                      </p>
-                    ),
-                  )}
-                </div>
-              ),
-            )}
-            {localize(
-              rows.map((order) => (
-                <article className="panel stack buyerCard" key={order.id}>
-                  <p>
-                    {localize(order.code)} · <Badge status={order.status} />
+                ),
+              )}
+              {localize(
+                !rows.length && (
+                  <div className="panel stack">
+                    <p>
+                      {localize(
+                        filtered
+                          ? t('quotes.noOrdersMatchTheFilters')
+                          : t('quotes.theVillageHasNoOrdersYet'),
+                      )}
+                    </p>
                     {localize(
-                      order.overdue && (
-                        <>
-                          {localize(' ')}· <Late />
-                        </>
+                      filtered && (
+                        <p>
+                          <Link to={adminOrderPath}>{t('products.clearFilters')}</Link>
+                        </p>
                       ),
                     )}
-                  </p>
-                  <h2>
-                    <Link to={adminOrderPath + '/' + order.id}>{localize(order.rfq.title)}</Link>
-                  </h2>
-                  <p>
-                    {localize(order.buyer.fullName)} · {localize(order.rfq.code)} ·{' '}
-                    {localize(currency(order.totalAmount))}
-                  </p>
-                  <Progress {...order.progress} unit={localize(order.rfq.unit)} />
-                  <ul
-                    className={styles.tasks}
-                    aria-label={localize(t('quotes.workshopsForOrder') + order.code)}
-                  >
-                    {localize(
-                      order.tasks.map((task) => (
-                        <li key={task.id}>
-                          <strong>{localize(task.workshop.name)}</strong>:{' '}
-                          {localize(amount(task.completedQuantity))}/
-                          {localize(amount(task.quantity))} {localize(order.rfq.unit)} ·{' '}
-                          {localize(labels[task.status])} {t('quotes.deadline')}
-                          {localize(' ')}
-                          {localize(date(task.dueDate))}
-                        </li>
-                      )),
-                    )}
-                  </ul>
-                </article>
-              )),
-            )}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => {
-                const next = new URLSearchParams(params)
-                next.set('page', page)
-                return listPath(next)
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+                  </div>
+                ),
+              )}
+              {localize(
+                rows.map((order) => (
+                  <article className="panel stack buyerCard" key={order.id}>
+                    <p>
+                      {localize(order.code)} · <Badge status={order.status} />
+                      {localize(
+                        order.overdue && (
+                          <>
+                            {localize(' ')}· <Late />
+                          </>
+                        ),
+                      )}
+                    </p>
+                    <h2>
+                      <Link to={adminOrderPath + '/' + order.id}>{localize(order.rfq.title)}</Link>
+                    </h2>
+                    <p>
+                      {localize(order.buyer.fullName)} · {localize(order.rfq.code)} ·{' '}
+                      {localize(currency(order.totalAmount))}
+                    </p>
+                    <Progress {...order.progress} unit={localize(order.rfq.unit)} />
+                    <ul
+                      className={styles.tasks}
+                      aria-label={localize(t('quotes.workshopsForOrder') + order.code)}
+                    >
+                      {localize(
+                        order.tasks.map((task) => (
+                          <li key={task.id}>
+                            <strong>{localize(task.workshop.name)}</strong>:{' '}
+                            {localize(amount(task.completedQuantity))}/
+                            {localize(amount(task.quantity))} {localize(order.rfq.unit)} ·{' '}
+                            {localize(labels[task.status])} {t('quotes.deadline')}
+                            {localize(' ')}
+                            {localize(date(task.dueDate))}
+                          </li>
+                        )),
+                      )}
+                    </ul>
+                  </article>
+                )),
+              )}
+              <Pagination
+                meta={state.meta}
+                toPage={(page) => {
+                  const next = new URLSearchParams(params)
+                  next.set('page', page)
+                  return listPath(next)
+                }}
+              />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }
 

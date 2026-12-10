@@ -1,7 +1,8 @@
+import { ROUTES } from '../routing/paths.js'
 import { t, useLanguage } from '../i18n/index.js'
 import { DashboardPage } from '../components/DashboardCard.jsx'
 
-export const artisanPath = '/nghe-nhan'
+export const artisanPath = ROUTES.artisan.root
 export const invitationPath = artisanPath + '/loi-moi'
 export const taskPath = artisanPath + '/nhiem-vu'
 
