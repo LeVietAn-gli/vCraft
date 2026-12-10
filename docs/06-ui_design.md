@@ -192,7 +192,7 @@ CSS thuần không dùng được biến trong media query, nên các giá trị
 
 | Vai trò | Menu khu vực quản lý |
 |---------|---------------------|
-| Buyer | Yêu cầu báo giá · Đơn hàng |
+| Buyer | Yêu cầu báo giá · Đơn hàng. Trong khu vực Buyer có thêm Tổng quan, Thông báo và Hồ sơ cá nhân. |
 | Artisan | Hồ sơ xưởng · Sản phẩm · Lô sản xuất · Lời mời báo giá · Nhiệm vụ sản xuất |
 | Admin | Tổng quan · Duyệt xưởng · Yêu cầu và chia đơn · Đơn toàn làng · Tin cộng đồng · Danh mục |
 
@@ -302,10 +302,13 @@ Hero ảnh xưởng → tên, địa chỉ, badge "Đón khách tham quan" kèm 
 
 | Trang | Nội dung chính |
 |-------|----------------|
-| Danh sách RFQ | Tab lọc theo trạng thái; mỗi RFQ là một thẻ gồm mã, tiêu đề, số lượng, badge và **"Việc cần làm tiếp"** (ví dụ "Có phương án chờ duyệt", "Xác nhận nhận hàng") (N1-T3-01) |
-| Form RFQ | Chia nhóm trường: Sản phẩm → Số lượng & thời hạn → Liên hệ & giao hàng. Tự điền thông tin liên hệ; nếu tạo từ sản phẩm thì hiển thị sản phẩm tham khảo; có nút "Lưu nháp" và "Gửi yêu cầu" |
-| Chi tiết RFQ | `StatusStepper` ở đầu trang → thông tin yêu cầu → xưởng được mời → **bảng so sánh báo giá** → khối **phương án chờ duyệt** (bảng xưởng / số lượng / đơn giá / thành tiền / hạn, có tổng; nút "Chấp nhận" mở `ConfirmDialog` nhắc lại tổng tiền; nút "Từ chối" mở dialog có ô lý do tùy chọn) |
-| Đơn hàng | Thanh tiến độ toàn đơn; tiến độ từng xưởng; nút "Xác nhận đã nhận hàng" chỉ xuất hiện khi đơn `READY` |
+| Tổng quan `/buyer` | Số lượng RFQ, đơn và phương án. Nhóm việc cần xử lý, yêu cầu gần đây và đơn đang thực hiện. |
+| Danh sách RFQ `/buyer/rfqs` | Tìm theo mã hoặc tên, lọc trạng thái và ngày tạo, sắp xếp, phân trang. Bộ lọc lưu trên URL. |
+| Tạo hoặc sửa RFQ | Sản phẩm, số lượng và thời hạn, liên hệ giao hàng. Tự điền liên hệ, gắn sản phẩm hoặc xưởng tham khảo, đưa focus đến trường lỗi. Có thao tác lưu nháp và gửi. |
+| Chi tiết RFQ | Trạng thái, thông tin yêu cầu, ảnh mẫu, lời mời, so sánh báo giá, ngân sách và lịch sử phương án. Nháp có thể xóa hoặc sao chép. RFQ đã gửi có thể chỉnh liên hệ khi còn ở `SENT` hoặc `BIDDING`. |
+| Đơn hàng `/buyer/orders` | Tiến độ sản xuất và bàn giao tách riêng. Chi tiết có mốc từng xưởng và bản in. Nút xác nhận chỉ bật khi đơn `READY` và tất cả xưởng đã bàn giao. |
+| Thông báo `/buyer/notifications` | Báo giá, phương án, mốc sản xuất và thời hạn sắp tới. Có nút cập nhật. |
+| Hồ sơ `/buyer/profile` | Sửa họ tên và số điện thoại, xem email, đổi mật khẩu và đăng nhập lại. |
 
 ### 8.8. Khu vực Artisan
 

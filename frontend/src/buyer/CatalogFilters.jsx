@@ -6,19 +6,22 @@ import { Input } from './BuyerUI.jsx'
 
 function SearchForm({ params, apply, categories }) {
   const initialWorkshop = params.get('workshop') || ''
-  const [term, setTerm] = useState(initialWorkshop),
+  const [term, setTerm] = useState(null),
     [lookup, setLookup] = useState('')
   const [chosen, setChosen] = useState(initialWorkshop),
     [error, setError] = useState('')
   useEffect(() => {
-    const timer = setTimeout(() => setLookup(chosen ? '' : term.trim()), 250)
+    const timer = setTimeout(() => setLookup(chosen ? '' : (term ?? '').trim()), 250)
     return () => clearTimeout(timer)
   }, [term, chosen])
   const [categoryTerm, setCategoryTerm] = useState(
     categories.find(({ id }) => id === params.get('categoryId'))?.name || '',
   )
-  const hints = useResource('/public/suggestions?' + new URLSearchParams({ q: lookup }))
+  const hintsQuery = new URLSearchParams({ q: lookup })
+  if (initialWorkshop) hintsQuery.set('workshop', initialWorkshop)
+  const hints = useResource('/public/suggestions?' + hintsQuery)
   const workshopHints = hints.data?.workshops ?? []
+  const workshopName = term ?? hints.data?.selectedWorkshop?.name ?? ''
   function submit(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -36,14 +39,14 @@ function SearchForm({ params, apply, categories }) {
       }
       next.set('categoryId', selected.id)
     }
-    const names = workshopHints.filter((w) => w.name === term)
+    const names = workshopHints.filter((w) => w.name === workshopName)
     const match =
-      workshopHints.find((w) => w.slug === term) ?? (names.length === 1 ? names[0] : null)
-    if (term && !chosen && !match) {
+      workshopHints.find((w) => w.slug === workshopName) ?? (names.length === 1 ? names[0] : null)
+    if (workshopName && !chosen && !match) {
       setError('Chọn một xưởng trong danh sách gợi ý.')
       return
     }
-    if (term) next.set('workshop', chosen || match.slug)
+    if (chosen || match) next.set('workshop', chosen || match.slug)
     if (
       next.has('minPrice') &&
       next.has('maxPrice') &&
@@ -72,31 +75,42 @@ function SearchForm({ params, apply, categories }) {
         </Field>
         <datalist id="buyer-category-hints">
           {categories.map((category) => (
-            <option key={category.id} value={category.id} label={category.name} />
+            <option key={category.id} value={category.name} />
           ))}
         </datalist>
         <Field label="Tìm xưởng">
           {(props) => (
             <input
               {...props}
-              list="buyer-workshop-hints"
               maxLength={100}
               autoComplete="off"
-              value={term}
+              value={workshopName}
               onChange={(e) => {
                 setTerm(e.target.value)
-                setChosen(workshopHints.find((w) => w.slug === e.target.value)?.slug || '')
+                setChosen('')
               }}
             />
           )}
         </Field>
-        <datalist id="buyer-workshop-hints">
-          {workshopHints.map((w) => (
-            <option key={w.slug} value={w.slug} label={w.name}>
-              {w.name}
-            </option>
-          ))}
-        </datalist>
+        {!chosen && lookup && lookup === workshopName.trim() && workshopHints.length > 0 && (
+          <div className="stack" aria-label="Xưởng gợi ý">
+            {workshopHints.map((w) => (
+              <Button
+                key={w.slug}
+                variant="secondary"
+                onClick={() => {
+                  setTerm(w.name)
+                  setChosen(w.slug)
+                  setError('')
+                }}
+              >
+                {w.name}
+                {workshopHints.some((other) => other.slug !== w.slug && other.name === w.name) &&
+                  ' · ' + w.slug}
+              </Button>
+            ))}
+          </div>
+        )}
         <Input
           label="Giá từ (VND)"
           type="number"
@@ -126,7 +140,7 @@ function SearchForm({ params, apply, categories }) {
           )}
         </Field>
       </div>
-      {term && hints.error && (
+      {workshopName && hints.error && (
         <p className="error" role="alert">
           {hints.error.message}{' '}
           <button type="button" onClick={hints.reload}>

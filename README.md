@@ -7,7 +7,7 @@ vCraft là nền tảng triển lãm số và kết nối mua sỉ cho làng g�
 | Vai trò | Chức năng |
 | --- | --- |
 | **Khách** | Khám phá và lọc sản phẩm, xem hồ sơ xưởng, tìm xưởng đón khách trên bản đồ, đọc tin cộng đồng và truy xuất lô sản xuất. |
-| **Buyer** | Tạo yêu cầu báo giá (RFQ), xem báo giá, chấp nhận hoặc từ chối phương án, theo dõi đơn và xác nhận nhận hàng. |
+| **Buyer** | Quản lý RFQ và ảnh mẫu, so sánh báo giá, theo dõi lịch sử phương án, xem tiến độ sản xuất và bàn giao, in phiếu và xác nhận nhận hàng. |
 | **Artisan** | Đăng ký xưởng để chờ duyệt, quản lý sản phẩm và ảnh, lập nhật ký sản xuất theo lô, tạo QR, gửi báo giá và bàn giao nhiệm vụ sản xuất. |
 | **Admin** | Duyệt hoặc từ chối hồ sơ xưởng, lập và gửi phương án chia đơn, theo dõi đơn toàn làng và quản lý tin cộng đồng. |
 
@@ -104,35 +104,50 @@ Mở địa chỉ `APP_PUBLIC_URL` trên điện thoại để kiểm tra kết 
 Chuẩn bị tài khoản `buyer1@vcraft.local` và một bộ seed mà `RFQ-DEMO-02` còn chờ duyệt. Thao tác chấp nhận và xác nhận nhận hàng sẽ lưu quyết định. Khi tập nhiều lần trên cùng dữ liệu, có thể mở hộp thoại rồi đóng trước bước xác nhận.
 
 1. Mở một sản phẩm từ **Khám phá**, chọn **Yêu cầu báo giá**, chỉ ra sản phẩm tham khảo và liên hệ được tự điền. Nhập số lượng, chọn hạn báo giá trước ngày cần hàng, lưu nháp rồi gửi. Mở chi tiết và chỉ ra các xưởng được mời.
-2. Chuyển sang yêu cầu mẫu **RFQ-DEMO-02 · Bộ chén làm quà tặng** để trình diễn giai đoạn đã có báo giá. Đối chiếu **100 chiếc × 45.000 đồng = 4.500.000 đồng** với tổng tiền trong hộp thoại. Xác nhận đặt hàng, mở đơn vừa tạo và chỉ ra nhiệm vụ của xưởng.
-3. Mở đơn mẫu **Bát gốm cho cửa hàng** của `RFQ-DEMO-03`. Đơn này đã ở trạng thái chờ nhận. Xác nhận đã nhận đủ hàng, tải lại trang và chỉ ra thời điểm nhận được lưu.
+2. Chuyển sang yêu cầu mẫu **RFQ-DEMO-02 · Chén trà Thủy Vân cho buổi gặp đối tác** để trình diễn giai đoạn đã có báo giá. Đối chiếu **100 chiếc × 45.000 đồng = 4.500.000 đồng** với tổng tiền trong hộp thoại. Xác nhận đặt hàng, mở đơn vừa tạo và chỉ ra nhiệm vụ của xưởng.
+3. Mở đơn mẫu **Bát cơm cho cửa hàng Bếp Mộc** của `RFQ-DEMO-03`. Đơn này đã ở trạng thái chờ nhận. Xác nhận đã nhận đủ hàng, tải lại trang và chỉ ra thời điểm nhận được lưu.
 
 | Câu hỏi vấn đáp | Cách giải thích và chỉ mã nguồn |
 |---|---|
 | Làm sao biết đúng chủ RFQ? | Middleware đọc tài khoản từ phiên. API dùng ID tài khoản đó để truy vấn đồng thời theo `buyerId` và ID của RFQ. Nếu Buyer khác mở cùng đường dẫn, API trả 404. Xem `requireBuyer` trong [auth.js](backend/src/modules/auth/auth.js) và `ownedRfq` trong [buyer.repository.js](backend/src/modules/buyer/buyer.repository.js). |
-| Hai tab cùng chấp nhận thì tạo mấy đơn? | Một đơn. `lockPlan` khóa dòng phương án bằng `FOR UPDATE`. Yêu cầu thứ hai chờ yêu cầu đầu hoàn tất, đọc trạng thái đã chấp nhận rồi trả lại đơn cũ với `alreadyProcessed: true`. Xem [buyer.repository.js](backend/src/modules/buyer/buyer.repository.js) và [orders.service.js](backend/src/modules/buyer/orders.service.js). |
+| Hai tab cùng chấp nhận thì tạo mấy đơn? | Một đơn. `lockPlan` khóa dòng RFQ bằng `FOR UPDATE OF r`. Yêu cầu thứ hai chờ yêu cầu đầu hoàn tất rồi trả lại đơn đã tạo. Xem [buyer.repository.js](backend/src/modules/buyer/buyer.repository.js) và [orders.service.js](backend/src/modules/buyer/orders.service.js). |
 | Nếu tạo đơn thành công nhưng ghi nhiệm vụ bị lỗi thì sao? | Việc đổi trạng thái, tạo đơn, tạo nhiệm vụ và chốt báo giá nằm trong cùng giao dịch. Lỗi khi ghi nhiệm vụ làm giao dịch rollback, nên Buyer vẫn có thể xử lý phương án đang chờ duyệt. Xem `acceptInTransaction` trong [orders.service.js](backend/src/modules/buyer/orders.service.js). |
 
 ## Kiểm thử
 
-Chạy từ thư mục gốc:
+Chạy từ thư mục gốc. Ví dụ PowerShell dưới đây dùng database kiểm thử mới cho mỗi lượt và khôi phục hai biến môi trường khi kết thúc.
 
-```bash
+```powershell
+npm run db:generate
 npm run lint
-npm exec -- prettier --check backend frontend package.json docker-compose.yml
 npm run build
+docker compose up -d --wait db
+if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL chưa sẵn sàng' }
+
+$testDb = 'vcraft_test_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+docker compose exec -T db createdb -U vcraft $testDb
+if ($LASTEXITCODE -ne 0) { throw 'Không tạo được database kiểm thử' }
+
+$previousDatabaseUrl = $env:DATABASE_URL
+$previousTestUrl = $env:VCRAFT_TEST_DATABASE_URL
+try {
+    $env:VCRAFT_TEST_DATABASE_URL = "postgresql://vcraft:vcraft@127.0.0.1:5432/$testDb"
+    $env:DATABASE_URL = $env:VCRAFT_TEST_DATABASE_URL
+    npm run db:migrate
+    if ($LASTEXITCODE -ne 0) { throw 'Migration kiểm thử thất bại' }
+    npm test
+    if ($LASTEXITCODE -ne 0) { throw 'Bộ kiểm thử thất bại' }
+    node --test backend/test/buyer.test.js
+    if ($LASTEXITCODE -ne 0) { throw 'Kiểm thử Buyer thất bại' }
+} finally {
+    $env:DATABASE_URL = $previousDatabaseUrl
+    $env:VCRAFT_TEST_DATABASE_URL = $previousTestUrl
+}
 ```
 
-Bộ kiểm thử tích hợp dùng PostgreSQL và cần database riêng đã áp dụng migration. Tạo `vcraft_test` một lần nếu database này chưa tồn tại:
+URL trên dùng thông số mặc định trong Compose. Nếu đổi cổng, cập nhật URL tương ứng. Các ca tích hợp sẽ bị bỏ qua nếu chạy `npm test` mà thiếu `VCRAFT_TEST_DATABASE_URL`. Test tự tạo dữ liệu riêng và không cần seed.
 
-```bash
-docker compose exec -T db createdb -U vcraft vcraft_test
-export VCRAFT_TEST_DATABASE_URL=postgresql://vcraft:vcraft@127.0.0.1:5432/vcraft_test
-DATABASE_URL="$VCRAFT_TEST_DATABASE_URL" npm run db:migrate
-npm test
-```
-
-Nếu đã đổi cổng PostgreSQL, cập nhật URL kiểm thử tương ứng.
+[Báo cáo nghiệm thu Buyer](docs/BUYER_FINAL_REPORT.md) ghi kết quả kiểm thử, luồng demo ba vai trò và các mục còn chờ.
 
 ## Tài liệu và nguồn dữ liệu
 

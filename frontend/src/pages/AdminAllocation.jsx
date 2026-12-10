@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { DataTable } from '../buyer/BuyerDetails.jsx'
+import { RfqImages } from '../buyer/RfqImages.jsx'
 import { Badge, currency, date, instant, labels } from '../buyer/BuyerUI.jsx'
 import { Button, Field, Resource } from '../components/UI.jsx'
 import { adminRfqPath } from './AdminArea.jsx'
@@ -285,6 +286,7 @@ function Detail({ rfq, path, notify, reload }) {
         </p>
       </header>
       <Overview rfq={rfq} />
+      <RfqImages rfqId={rfq.id} />
       {plan && (plan.status !== 'DRAFT' || !editable) && <PlanSummary rfq={rfq} plan={plan} />}
       <div className={styles.columns}>
         <Bids rfq={rfq} />

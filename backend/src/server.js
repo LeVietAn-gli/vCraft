@@ -26,10 +26,9 @@ if (demo && !config.SESSION_SECRET)
 if (demo && config.HOST !== '127.0.0.1') throw new Error('Chạy đăng nhập demo trên 127.0.0.1.')
 const database = connectDatabase(config.DATABASE_URL)
 const repository = workshopRepository(database)
-const media = createMedia(
-  resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR),
-  config.MAX_UPLOAD_MB,
-)
+const uploadDirectory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
+const media = createMedia(uploadDirectory, config.MAX_UPLOAD_MB)
+const rfqMedia = createMedia(resolve(uploadDirectory, '.rfq'), config.MAX_UPLOAD_MB)
 const app = createApp({
   repository,
   products: productRepository(database),
@@ -40,7 +39,7 @@ const app = createApp({
   origin: config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL,
   frontend: fileURLToPath(new URL('../../frontend/dist/', import.meta.url)),
   supplementalRoutes: [
-    buyerRoutes(database),
+    buyerRoutes(database, rfqMedia),
     adminRoutes(database),
     newsRoutes(database, media),
     rfqWorkflowRoutes(database, requireArtisan),

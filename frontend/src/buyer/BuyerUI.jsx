@@ -38,7 +38,8 @@ export const currency = (value) =>
   }).format(value)
 export const date = (value) =>
   value ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' }).format(new Date(value)) : '—'
-export const instant = (value) => new Date(value).toLocaleString('vi-VN')
+export const instant = (value) =>
+  new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
 export function Input({ label, name, errors = {}, ...props }) {
   return (
     <Field label={label} error={errors[name]}>
@@ -49,10 +50,10 @@ export function Input({ label, name, errors = {}, ...props }) {
 export function Badge({ status }) {
   return <span className="buyerBadge">{labels[status] || status}</span>
 }
-export function Progress({ completedQuantity, quantity, unit }) {
+export function Progress({ completedQuantity, quantity, unit, label = 'Tiến độ hoàn thành' }) {
   return (
     <div>
-      <progress aria-label="Tiến độ hoàn thành" max={quantity || 1} value={completedQuantity} />
+      <progress aria-label={label} max={quantity || 1} value={completedQuantity} />
       <p>
         {completedQuantity.toLocaleString('vi-VN')} / {quantity.toLocaleString('vi-VN')} {unit}
       </p>

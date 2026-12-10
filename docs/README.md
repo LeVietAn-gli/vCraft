@@ -11,3 +11,4 @@
 | [07 — Cài đặt và chạy dự án](07-setup.md) | Hướng dẫn từng bước để khởi động frontend, backend, PostgreSQL và seed dữ liệu |
 | [08 — Quy trình làm việc nhóm](08-team_workflow.md) | Phân công, thứ tự làm việc, quy tắc branch/review cho nhóm 3 người |
 | [Tiến độ Buyer](N1-Buyer-cap-nhat.md) | Các mục N1 đã triển khai, kết quả kiểm tra và phần chờ tích hợp |
+| [Báo cáo nghiệm thu Buyer](BUYER_FINAL_REPORT.md) | Checklist B01–B25, kết quả, giới hạn và hướng dẫn demo |

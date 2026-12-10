@@ -14,14 +14,9 @@ import { AdminRfqList } from './pages/AdminRfqs.jsx'
 import { AdminOrderDetail, AdminOrderList } from './pages/AdminOrders.jsx'
 import Home from './pages/Home.jsx'
 import WorkshopEditor from './pages/WorkshopEditor.jsx'
-import {
-  AccountForm,
-  AccountMenu,
-  AccountProvider,
-  BuyerArea,
-  BuyerDashboard,
-  RoleArea,
-} from './buyer/Account.jsx'
+import { AccountForm, AccountMenu, AccountProvider, BuyerArea, RoleArea } from './buyer/Account.jsx'
+import { BuyerDashboard, BuyerNotifications } from './buyer/BuyerHome.jsx'
+import { BuyerProfile } from './buyer/BuyerProfile.jsx'
 import { BuyerList } from './buyer/BuyerLists.jsx'
 import { RfqDetail, OrderDetail } from './buyer/BuyerDetails.jsx'
 import './buyer/Buyer.css'
@@ -109,6 +104,8 @@ createRoot(document.getElementById('root')).render(
           </Route>
           <Route path="/buyer" element={<BuyerArea />}>
             <Route index element={<BuyerDashboard />} />
+            <Route path="profile" element={<BuyerProfile />} />
+            <Route path="notifications" element={<BuyerNotifications />} />
             <Route path="moi" element={<RfqHandoff />} />
             <Route path="rfqs" element={<BuyerList />} />
             <Route path="rfqs/:id" element={<RfqDetail />} />

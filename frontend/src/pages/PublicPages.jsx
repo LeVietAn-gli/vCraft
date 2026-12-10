@@ -98,10 +98,12 @@ export function Workshop() {
 export function Trace() {
   const { maLo } = useParams()
   const state = useResource('/public/batches/' + encodeURIComponent(maLo))
-  if (state.error?.status === 404)
+  if ([400, 404].includes(state.error?.status))
     return (
       <div className="container narrow section">
-        <h1>Không tìm thấy lô sản xuất</h1>
+        <h1>
+          {state.error.status === 400 ? 'Mã truy xuất không hợp lệ' : 'Không tìm thấy lô sản xuất'}
+        </h1>
         <p>Kiểm tra lại mã trên nhãn sản phẩm hoặc liên hệ xưởng cung cấp.</p>
         <Link to="/">Về trang chủ</Link>
       </div>

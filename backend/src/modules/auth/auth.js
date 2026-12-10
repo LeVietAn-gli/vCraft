@@ -1,5 +1,5 @@
 import { phone } from './phone.js'
-import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import session from 'express-session'
 import connectPgSimple from 'connect-pg-simple'
@@ -9,13 +9,28 @@ import { AppError, validate } from '../../errors.js'
 
 const email = z.string().trim().toLowerCase().max(255).pipe(z.email())
 const credentials = z.strictObject({ email, password: z.string().min(1).max(128) })
+const newPassword = z
+  .string()
+  .min(12, 'Mật khẩu cần ít nhất 12 ký tự.')
+  .max(72, 'Mật khẩu tối đa 72 ký tự.')
+  .refine((value) => Buffer.byteLength(value) <= 72, 'Mật khẩu tối đa 72 byte.')
+const buyerProfile = z.strictObject({
+  fullName: z.string().trim().min(2, 'Nhập ít nhất 2 ký tự.').max(120),
+  phone: phone.nullable(),
+})
+const passwordChange = z
+  .strictObject({
+    currentPassword: credentials.shape.password,
+    newPassword,
+    confirmPassword: z.string().max(72),
+  })
+  .refine(({ newPassword, confirmPassword }) => newPassword === confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Hai mật khẩu mới chưa khớp.',
+  })
 const registration = credentials
   .extend({
-    password: z
-      .string()
-      .min(12)
-      .max(72)
-      .refine((value) => Buffer.byteLength(value) <= 72, 'Mật khẩu tối đa 72 byte.'),
+    password: newPassword,
     fullName: z.string().trim().min(2).max(120),
     phone: phone.optional(),
     role: z.enum(['BUYER', 'ARTISAN']).default('BUYER'),
@@ -60,9 +75,11 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
     ...(demoPassword ? {} : { NOT: { email: { endsWith: '@vcraft.local' } } }),
   }
   const demoBytes = demoPassword ? Buffer.from(demoPassword) : null
+  const credentialVersion = (hash) => createHmac('sha256', secret).update(hash).digest('hex')
   const PgStore = connectPgSimple(session)
   const store = new PgStore({ conString: connectionString, tableName: 'session' })
   app.use(
+    ['/api', '/uploads'],
     session({
       name: cookieName,
       secret,
@@ -71,15 +88,24 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
       saveUninitialized: false,
       cookie: { httpOnly: true, sameSite: 'lax', secure, maxAge: 86400000 },
     }),
+    async (req, _res, next) => {
+      if (req.session.userId) {
+        const account = await db.user.findFirst({
+          where: { id: req.session.userId, ...activeAccounts },
+          select: { ...profile, passwordHash: true },
+        })
+        if (account) {
+          const { passwordHash, ...user } = account
+          if (
+            !req.session.credentialVersion ||
+            req.session.credentialVersion === credentialVersion(passwordHash)
+          )
+            req.user = user
+        }
+      }
+      next()
+    },
   )
-  app.use(async (req, _res, next) => {
-    if (req.session.userId)
-      req.user = await db.user.findFirst({
-        where: { id: req.session.userId, ...activeAccounts },
-        select: profile,
-      })
-    next()
-  })
   app.use('/api/auth', (_req, res, next) => {
     res.set('Cache-Control', 'private, no-store')
     next()
@@ -88,6 +114,67 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
     if (!req.user) throw loginRequired()
     res.json({ data: req.user })
   })
+  app.patch('/api/auth/buyer/profile', requireBuyer, validate(buyerProfile), async (req, res) => {
+    const user = await db.user.update({
+      where: { id: req.user.id },
+      data: req.validated.body,
+      select: profile,
+    })
+    res.json({ data: user })
+  })
+  const passwordLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 5,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error: {
+        code: 'TOO_MANY_ATTEMPTS',
+        message: 'Thử mật khẩu quá nhiều lần. Vui lòng thử lại sau.',
+      },
+    },
+  })
+  app.post(
+    '/api/auth/buyer/password',
+    requireBuyer,
+    passwordLimiter,
+    validate(passwordChange),
+    async (req, res) => {
+      if (req.user.email.endsWith('@vcraft.local'))
+        throw new AppError(403, 'DEMO_ACCOUNT', 'Tài khoản demo dùng mật khẩu do nhóm cấu hình.')
+      const { currentPassword, newPassword } = req.validated.body
+      const { id } = req.user
+      const { passwordHash } = await db.user.findUniqueOrThrow({
+        where: { id },
+        select: { passwordHash: true },
+      })
+      if (
+        Buffer.byteLength(currentPassword) > 72 ||
+        !(await bcrypt.compare(currentPassword, passwordHash))
+      )
+        throw new AppError(400, 'INVALID_CURRENT_PASSWORD', 'Mật khẩu hiện tại chưa đúng.', [
+          { field: 'currentPassword', message: 'Mật khẩu hiện tại chưa đúng.' },
+        ])
+      const replacement = await bcrypt.hash(newPassword, 12)
+      await db.$transaction(async (tx) => {
+        const { count } = await tx.user.updateMany({
+          where: { id, passwordHash },
+          data: { passwordHash: replacement },
+        })
+        if (count !== 1)
+          throw new AppError(409, 'PASSWORD_CHANGED', 'Mật khẩu đã thay đổi. Hãy đăng nhập lại.')
+        await tx.session.deleteMany({ where: { sess: { path: ['userId'], equals: id } } })
+      })
+      await new Promise((resolve, reject) =>
+        req.session.destroy((error) => (error ? reject(error) : resolve())),
+      )
+      res
+        .clearCookie(cookieName, { path: '/', httpOnly: true, sameSite: 'lax', secure })
+        .sendStatus(204)
+    },
+  )
   app.post('/api/auth/register', validate(registration), async (req, res) => {
     const { password, workshopName, workshopAddress, ...account } = req.validated.body
     if (account.email.endsWith('@vcraft.local'))
@@ -150,6 +237,8 @@ export function installAuth(app, { db, connectionString, secret, secure, demoPas
       req.session.regenerate((error) => (error ? reject(error) : resolve())),
     )
     req.session.userId = account.id
+    if (account.role === 'BUYER' && !legacyDemo)
+      req.session.credentialVersion = credentialVersion(account.passwordHash)
     await new Promise((resolve, reject) =>
       req.session.save((error) => (error ? reject(error) : resolve())),
     )

@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Badge, currency, date, instant, labels } from '../buyer/BuyerUI.jsx'
+import { RfqImages } from '../buyer/RfqImages.jsx'
 import { Pagination } from '../components/Pagination.jsx'
 import { Button, Field, Resource } from '../components/UI.jsx'
 import { invitationPath } from './ArtisanArea.jsx'
@@ -308,6 +309,7 @@ function Invitation({ initial, onSaved }) {
           </div>
         )}
       </section>
+      <RfqImages rfqId={rfq.id} />
       <BidForm
         key={[bid?.updatedAt, bid?.lockedAt, rfq.status].join('|')}
         rfq={rfq}

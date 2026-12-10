@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Field, Resource } from '../components/UI.jsx'
 import { adminPath } from '../pages/AdminArea.jsx'
+import { PasswordField } from './PasswordField.jsx'
 
 const Account = createContext(null)
 export const useAccount = () => useContext(Account)
@@ -19,24 +20,6 @@ export function AccountProvider({ children }) {
   return <Account.Provider value={{ user: state.data, state, reload }}>{children}</Account.Provider>
 }
 
-export function BuyerDashboard() {
-  const { user } = useAccount()
-  return (
-    <section className="stack">
-      <h1>Người mua</h1>
-      <p>
-        {user.fullName} · {user.email}
-      </p>
-      <div className="actions">
-        <Button to="/buyer/rfqs">Yêu cầu báo giá</Button>
-        <Button variant="secondary" to="/buyer/orders">
-          Đơn mua buôn
-        </Button>
-      </div>
-    </section>
-  )
-}
-
 export function BuyerArea() {
   const { state, user } = useAccount()
   const location = useLocation()
@@ -48,7 +31,18 @@ export function BuyerArea() {
       <Resource state={state}>
         {() =>
           user.role === 'BUYER' ? (
-            <Outlet />
+            <>
+              <nav className="buyerNav actions" aria-label="Khu vực người mua">
+                <NavLink to="/buyer" end>
+                  Tổng quan
+                </NavLink>
+                <NavLink to="/buyer/rfqs">Yêu cầu báo giá</NavLink>
+                <NavLink to="/buyer/orders">Đơn hàng</NavLink>
+                <NavLink to="/buyer/notifications">Thông báo</NavLink>
+                <NavLink to="/buyer/profile">Hồ sơ cá nhân</NavLink>
+              </nav>
+              <Outlet />
+            </>
           ) : (
             <section>
               <h1>Khu vực người mua</h1>
@@ -160,8 +154,16 @@ export function AccountForm({ register = false, demo = false }) {
   }
   async function submit(event) {
     event.preventDefault()
+    if (busy) return
     const form = event.currentTarget
     const body = Object.fromEntries(new FormData(form))
+    if (register && body.password !== body.confirmPassword) {
+      setFields({ confirmPassword: 'Hai mật khẩu chưa khớp.' })
+      setError('Kiểm tra lại trường được đánh dấu.')
+      form.elements.confirmPassword.focus()
+      return
+    }
+    delete body.confirmPassword
     if (!body.phone) delete body.phone
     setFields({})
     setBusy(true)
@@ -217,6 +219,7 @@ export function AccountForm({ register = false, demo = false }) {
       {!register && state?.registeredEmail && (
         <p role="status">Tài khoản đã được tạo. Vui lòng đăng nhập để tiếp tục.</p>
       )}
+      {state?.notice && <p role="status">{state.notice}</p>}
       <form onSubmit={submit} className="panel stack">
         {register && (
           <>
@@ -282,18 +285,24 @@ export function AccountForm({ register = false, demo = false }) {
             />
           )}
         </Field>
-        <Field label="Mật khẩu" error={fields.password}>
-          {(props) => (
-            <input
-              {...props}
-              name="password"
-              type="password"
-              minLength={register ? 12 : 1}
-              autoComplete={register ? 'new-password' : 'current-password'}
-              required
-            />
-          )}
-        </Field>
+        <PasswordField
+          label="Mật khẩu"
+          error={fields.password}
+          name="password"
+          minLength={register ? 12 : 1}
+          maxLength={register ? 72 : 128}
+          autoComplete={register ? 'new-password' : 'current-password'}
+        />
+        {register && (
+          <PasswordField
+            label="Xác nhận mật khẩu"
+            error={fields.confirmPassword}
+            name="confirmPassword"
+            minLength={12}
+            maxLength={72}
+            autoComplete="new-password"
+          />
+        )}
         {error && (
           <p role="alert" className="error">
             {error}

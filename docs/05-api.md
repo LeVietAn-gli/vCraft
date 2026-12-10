@@ -243,6 +243,21 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
 | GET | `/api/rfqs/:id` | B Chủ, AD, A có lời mời | N1 |
 | PATCH | `/api/rfqs/:id` | B Chủ | N1 |
 | POST | `/api/rfqs/:id/send` | B Chủ | N1 + N3 |
+| GET | `/api/buyer/rfqs` | B (của mình) | N1 |
+| POST | `/api/buyer/rfqs` | B | N1 |
+| GET | `/api/buyer/rfqs/:id` | B Chủ | N1 |
+| PATCH | `/api/buyer/rfqs/:id` | B Chủ | N1 |
+| DELETE | `/api/buyer/rfqs/:id` | B Chủ, nháp chưa có dữ liệu phụ thuộc | N1 |
+| POST | `/api/buyer/rfqs/:id/copy` | B Chủ | N1 |
+| POST | `/api/buyer/rfqs/:id/send` | B Chủ | N1 |
+| GET | `/api/buyer/rfqs/:id/plans` | B Chủ, chỉ phương án đã gửi | N1 |
+| GET | `/api/buyer/orders/:id` | B Chủ | N1 |
+| GET | `/api/buyer/dashboard` | B | N1 |
+| GET | `/api/buyer/notifications` | B | N1 |
+| GET | `/api/rfqs/:id/images` | B Chủ, AD, A có lời mời | N1 |
+| GET | `/api/rfqs/:id/images/:imageId/content` | B Chủ, AD, A có lời mời | N1 |
+| POST | `/api/rfqs/:id/images` | B Chủ, RFQ nháp | N1 |
+| DELETE | `/api/rfqs/:id/images/:imageId` | B Chủ, RFQ nháp | N1 |
 | GET | `/api/invitations?status=&page=` | A | N3 |
 | GET | `/api/invitations/:id` | A Chủ | N3 |
 | PUT | `/api/rfqs/:id/bids/mine` | A có lời mời | N3 |
@@ -260,6 +275,18 @@ API không trả `id` nội bộ, `updatedById` hay dữ liệu đơn hàng. Ch�
 | GET | `/api/tasks?status=&page=` | A | N2 |
 | GET | `/api/tasks/:id` | A Chủ | N2 |
 | PATCH | `/api/tasks/:id/progress` | A Chủ | N2 |
+
+`GET /api/buyer/rfqs` tìm theo mã hoặc tiêu đề bằng `q`, lọc theo `status` và ngày tạo `from`/`to` (YYYY-MM-DD, giờ Việt Nam, tính cả hai ngày). `sort` nhận `newest`, `oldest` hoặc `delivery` (hạn giao gần nhất, nháp chưa có hạn ở cuối). Phân trang bằng `page` và `pageSize`. Tổng số kết quả nằm ở `meta.total`.
+
+Trong `SENT` và `BIDDING`, PATCH chỉ nhận `contactName`, `contactPhone` và `deliveryAddress`. DELETE trả 204 khi xóa thành công, 404 nếu không sở hữu RFQ, hoặc 409 nếu yêu cầu đã gửi hay có dữ liệu phụ thuộc. Sao chép trả 201 với một nháp mới, giữ tham chiếu còn hợp lệ và loại các hạn đã hết.
+
+Chi tiết RFQ Buyer có `workflow` trong `SENT`/`BIDDING`, gồm tình trạng ghép xưởng, hết hạn báo giá, tổng số lượng cam kết và lý do phương án không còn hợp lệ (nếu có). Khi không tự ghép được xưởng, đường gửi Buyer vẫn chuyển yêu cầu sang `SENT` để Admin bổ sung lời mời. Đường gửi cũ trả 422 và giữ nháp.
+
+Chi tiết RFQ bổ sung `budgetAnalysis` khi có ngân sách và phương án. `difference` là giá trị chênh lệch tuyệt đối, `overBudget` cho biết đã vượt ngân sách và `usedPercent` là `null` nếu ngân sách bằng 0. Endpoint `/plans` chỉ trả phương án có thời điểm gửi và không ở `DRAFT`. Chi tiết đơn Buyer bổ sung `handoverProgress`, `canReceive`, `deliveryWarning` và trạng thái hạn theo từng nhiệm vụ.
+
+Ảnh mẫu nhận multipart `images` và mô tả tùy chọn `altText[]`, tối đa 10 ảnh trên mỗi RFQ. Endpoint nội dung nhận `thumbnail=1` để trả ảnh thu nhỏ. Admin và Artisan chỉ đọc sau khi RFQ đã gửi, riêng Artisan cần lời mời và xưởng phải còn được duyệt. Xóa ảnh hoặc xóa cả bản nháp sẽ dọn tệp sau khi giao dịch được ghi nhận.
+
+`PATCH /api/auth/buyer/profile` cập nhật `fullName` và `phone` (`null` để bỏ số điện thoại). `POST /api/auth/buyer/password` nhận `currentPassword`, `newPassword` và `confirmPassword`. Thành công trả 204 và yêu cầu đăng nhập lại trên mọi phiên Buyer.
 
 ```jsonc
 // POST /api/rfqs   (contactName/contactPhone bỏ trống → server tự điền từ User)
