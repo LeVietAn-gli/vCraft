@@ -1,4 +1,6 @@
 :root {
+  --subnav-clear: transparent;
+  --subnav-hover-line: color-mix(in srgb, var(--primary) 35%, transparent);
   color-scheme: light;
   --color-ink: #231f1c;
   --color-ink-soft: #5c544d;

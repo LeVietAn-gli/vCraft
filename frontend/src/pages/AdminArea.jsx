@@ -1,8 +1,11 @@
+import { SubNav } from '../components/SubNav.jsx'
+import { adminTabs } from '../components/roleNavigation.js'
+import subNavStyles from '../components/SubNav.module.css'
 import { useResource } from '../api/useResource.js'
 import { Resource } from '../components/UI.jsx'
 import { DashboardPage } from '../components/DashboardCard.jsx'
-import { t, localize, useLanguage, locale } from '../i18n/index.js'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { t, useLanguage, locale } from '../i18n/index.js'
+import { Link, Outlet } from 'react-router-dom'
 import styles from './AdminArea.module.css'
 
 export const adminPath = '/admin'
@@ -11,28 +14,14 @@ export const adminRfqPath = adminPath + '/yeu-cau'
 export const adminOrderPath = adminPath + '/don-hang'
 export const adminNewsPath = adminPath + '/tin-cong-dong'
 
-const sections = [
-  [adminPath, t('common.overview')],
-  [adminWorkshopPath, t('common.reviewWorkshops')],
-  [adminRfqPath, t('common.requestsAndAllocation')],
-  [adminOrderPath, t('common.villageOrders')],
-  [adminNewsPath, t('common.communityNews')],
-]
-
 export function AdminLayout() {
   useLanguage()
   return (
     <>
-      <nav className={styles.menu} aria-label={t('auth.adminArea')}>
-        {localize(
-          sections.map(([path, title]) => (
-            <NavLink key={path} to={path} end={path === adminPath} className={styles.link}>
-              {localize(title)}
-            </NavLink>
-          )),
-        )}
-      </nav>
-      <Outlet />
+      <SubNav items={adminTabs} labelKey="auth.adminArea" />
+      <div className={subNavStyles.content}>
+        <Outlet />
+      </div>
     </>
   )
 }

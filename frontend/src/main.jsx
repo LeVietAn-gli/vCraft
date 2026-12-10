@@ -1,3 +1,4 @@
+import { ArtisanLayout } from './pages/ArtisanLayout.jsx'
 import { BuyerDashboard, BuyerNotifications } from './buyer/BuyerHome.jsx'
 import { BuyerProfile } from './buyer/BuyerProfile.jsx'
 import SiteHeader from './components/SiteHeader.jsx'
@@ -81,22 +82,25 @@ function App() {
                 <Route path={communityPath + '/:id'} element={<CommunityPost />} />
                 <Route path="/kham-pha" element={<Catalog />} />
                 <Route path="/san-pham/:slug" element={<ProductDetail />} />
-                <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />
-                <Route path="/nghe-nhan/san-pham/tao" element={<ProductEditor />} />
-                <Route path="/nghe-nhan/san-pham/:id" element={<ProductEditor />} />
-                <Route path={batchPath} element={<BatchList />} />
-                <Route path={batchPath + '/tao'} element={<BatchEditor />} />
-                <Route path={batchPath + '/:id'} element={<BatchEditor />} />
-                <Route path={batchPath + '/:id/qr'} element={<BatchQr />} />
-                <Route path="/nghe-nhan/anh-nhat-ky" element={<MilestoneIndex />} />
-                <Route path="/nghe-nhan/anh-nhat-ky/:id" element={<MilestoneAlbum />} />
-                <Route element={<RoleArea role="ARTISAN" title={t('auth.workshopArea')} />}>
-                  <Route path={artisanPath} element={<ArtisanHome />} />
-                  <Route path={artisanPath + '/nhan-rfq'} element={<ArtisanIntake />} />
-                  <Route path={invitationPath} element={<ArtisanInvitationList />} />
-                  <Route path={invitationPath + '/:id'} element={<ArtisanInvitationDetail />} />
-                  <Route path={taskPath} element={<ArtisanTaskList />} />
-                  <Route path={taskPath + '/:id'} element={<ArtisanTaskDetail />} />
+                <Route element={<ArtisanLayout />}>
+                  <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />
+                  <Route path="/nghe-nhan/san-pham/tao" element={<ProductEditor />} />
+                  <Route path="/nghe-nhan/san-pham/:id" element={<ProductEditor />} />
+                  <Route path={batchPath} element={<BatchList />} />
+                  <Route path={batchPath + '/tao'} element={<BatchEditor />} />
+                  <Route path={batchPath + '/:id'} element={<BatchEditor />} />
+                  <Route path={batchPath + '/:id/qr'} element={<BatchQr />} />
+                  <Route path="/nghe-nhan/anh-nhat-ky" element={<MilestoneIndex />} />
+                  <Route path="/nghe-nhan/anh-nhat-ky/:id" element={<MilestoneAlbum />} />
+                  <Route element={<RoleArea role="ARTISAN" title={t('auth.workshopArea')} />}>
+                    <Route path={artisanPath} element={<ArtisanHome />} />
+                    <Route path={artisanPath + '/nhan-rfq'} element={<ArtisanIntake />} />
+                    <Route path={invitationPath} element={<ArtisanInvitationList />} />
+                    <Route path={invitationPath + '/:id'} element={<ArtisanInvitationDetail />} />
+                    <Route path={taskPath} element={<ArtisanTaskList />} />
+                    <Route path={taskPath + '/:id'} element={<ArtisanTaskDetail />} />
+                  </Route>
+                  <Route path="/nghe-nhan/ho-so" element={<WorkshopEditor />} />
                 </Route>
                 <Route
                   path={adminPath}
@@ -138,7 +142,6 @@ function App() {
                 <Route path="/lang-nghe" element={<Village />} />
                 <Route path="/xuong/:slug" element={<Workshop />} />
                 <Route path="/truy-xuat/:maLo" element={<Trace />} />
-                <Route path="/nghe-nhan/ho-so" element={<WorkshopEditor />} />
                 <Route path="/dang-nhap" element={<AccountForm key="login" />} />
                 <Route path="/dang-nhap/demo" element={<AccountForm key="demo" demo />} />
                 <Route path="/dang-ky" element={<AccountForm key="register" register />} />

@@ -1,3 +1,6 @@
+import { SubNav } from '../components/SubNav.jsx'
+import { buyerTabs } from '../components/roleNavigation.js'
+import subNavStyles from '../components/SubNav.module.css'
 import { ChevronDown } from 'lucide-react'
 import headerStyles from '../components/Header.module.css'
 import { t, localize, useLanguage } from '../i18n/index.js'
@@ -56,21 +59,15 @@ export function BuyerArea() {
   if (state.error?.status === 401)
     return <Navigate replace to={'/dang-nhap?' + new URLSearchParams({ next })} />
   return (
-    <div className="container section stack">
+    <div className={subNavStyles.shell}>
       <Resource state={state}>
         {() =>
           user.role === 'BUYER' ? (
             <>
-              <nav className="buyerNav actions" aria-label={t('auth.buyerArea')}>
-                <NavLink to="/buyer" end>
-                  {t('common.overview')}
-                </NavLink>
-                <NavLink to="/buyer/rfqs">{t('auth.quoteRequests')}</NavLink>
-                <NavLink to="/buyer/orders">{t('auth.orders')}</NavLink>
-                <NavLink to="/buyer/notifications">{t('buyerUpgrade.notifications')}</NavLink>
-                <NavLink to="/buyer/profile">{t('buyerUpgrade.personalProfile')}</NavLink>
-              </nav>
-              <Outlet />
+              <SubNav items={buyerTabs} labelKey="auth.buyerArea" />
+              <div className={subNavStyles.content}>
+                <Outlet />
+              </div>
             </>
           ) : (
             <section>
@@ -94,7 +91,7 @@ export function RoleArea({ role, title }) {
   const login = '/dang-nhap?' + new URLSearchParams({ next: pathname + search + hash })
   if (state.error?.status === 401) return <Navigate replace to={login} />
   return (
-    <div className="container section stack">
+    <div className={role === 'ADMIN' ? subNavStyles.shell : 'container section stack'}>
       <Resource state={state}>
         {() =>
           user.role === role ? (
