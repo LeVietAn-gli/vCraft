@@ -1,5 +1,5 @@
 import { AppError } from '../../errors.js'
-import { transition } from '../buyer/rfq.service.js'
+import { activeRfqStatuses, transition } from '../buyer/rfq.service.js'
 import { publicFields } from '../workshops/workshops.repository.js'
 
 const owner = { select: { fullName: true, email: true, phone: true } }
@@ -65,6 +65,15 @@ export function adminRepository(db) {
     return workshop(id)
   }
   return {
+    // Đơn READY đã xong sản xuất, chỉ còn chờ Buyer xác nhận nên không tính.
+    async dashboard() {
+      const [pendingWorkshops, activeRfqs, ordersInProduction] = await Promise.all([
+        db.workshop.count({ where: { status: 'PENDING' } }),
+        db.rfq.count({ where: { status: { in: activeRfqStatuses } } }),
+        db.order.count({ where: { status: 'IN_PRODUCTION' } }),
+      ])
+      return { pendingWorkshops, activeRfqs, ordersInProduction }
+    },
     async listWorkshops({ status, page, limit }) {
       const where = { status }
       // Pending profiles are reviewed first-come first-served; reviewed ones show the latest first.

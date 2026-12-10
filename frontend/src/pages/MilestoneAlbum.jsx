@@ -1,3 +1,4 @@
+import { MilestoneJournal } from '../components/MilestoneJournal.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -15,25 +16,7 @@ export function MilestoneIndex() {
   return (
     <div className="container narrow section stack">
       <h1>{t('common.productionJournalPhotos')}</h1>
-      <Resource state={state}>
-        {(items) =>
-          items.length ? (
-            <ul>
-              {localize(
-                items.map(({ id, title, batch }) => (
-                  <li key={id}>
-                    <Link to={base + '/' + id}>
-                      {localize(batch.name)} · {localize(title)}
-                    </Link>
-                  </li>
-                )),
-              )}
-            </ul>
-          ) : (
-            <p>{t('common.theWorkshopHasNoProductionMilestonesYet')}</p>
-          )
-        }
-      </Resource>
+      <MilestoneJournal state={state} />
     </div>
   )
 }

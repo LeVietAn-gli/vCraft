@@ -1,6 +1,8 @@
+import { useResource } from '../api/useResource.js'
+import { Resource } from '../components/UI.jsx'
 import { DashboardPage } from '../components/DashboardCard.jsx'
-import { t, localize, useLanguage } from '../i18n/index.js'
-import { NavLink, Outlet } from 'react-router-dom'
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import styles from './AdminArea.module.css'
 
 export const adminPath = '/admin'
@@ -37,6 +39,16 @@ export function AdminLayout() {
 
 export function AdminHome() {
   useLanguage()
+  const state = useResource('/admin/dashboard')
+  const stats = [
+    ['pendingWorkshops', 'adminDashboard.pendingWorkshops', adminWorkshopPath + '?status=PENDING'],
+    ['activeRfqs', 'adminDashboard.activeRfqs', adminRfqPath + '?status=ACTIVE'],
+    [
+      'ordersInProduction',
+      'adminDashboard.ordersInProduction',
+      adminOrderPath + '?status=IN_PRODUCTION',
+    ],
+  ]
   const items = [
     {
       to: adminWorkshopPath,
@@ -73,6 +85,27 @@ export function AdminHome() {
       title={t('common.craftVillageManagement')}
       label={t('common.managementTasks')}
       items={items}
-    />
+    >
+      <Resource state={state}>
+        {(data) => (
+          <ul className={styles.stats} aria-label={t('adminDashboard.overview')}>
+            {stats.map(([key, title, path]) => (
+              <li key={key}>
+                <Link className={styles.stat} to={path}>
+                  <span className={styles.value}>
+                    {new Intl.NumberFormat(locale()).format(data[key])}
+                  </span>
+                  <span className={styles.label}>{t(title)}</span>
+                  <span className="muted">
+                    {t(data[key] ? 'adminDashboard.viewList' : 'adminDashboard.noPending')}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Resource>
+      <h2 className={styles.jobs}>{t('adminDashboard.tasks')}</h2>
+    </DashboardPage>
   )
 }

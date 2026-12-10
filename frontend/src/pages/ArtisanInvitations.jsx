@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Badge, currency, date, instant, labels } from '../buyer/BuyerUI.jsx'
+import { RfqImages } from '../buyer/RfqImages.jsx'
 import { Pagination } from '../components/Pagination.jsx'
 import { Button, Field, Resource } from '../components/UI.jsx'
 import { invitationPath } from './ArtisanArea.jsx'
@@ -192,11 +193,7 @@ function BidForm({ rfq, bid, onSaved }) {
           <form className="stack" onSubmit={submit}>
             <Field
               label={localize(
-                t('quotes.quantityOfferedMaximum') +
-                  localize(rfq.quantity) +
-                  ' ' +
-                  localize(rfq.unit) +
-                  ')',
+                t('quotes.quantityOfferedMaximum') + rfq.quantity + ' ' + rfq.unit + ')',
               )}
               error={localize(fields.quantityOffered)}
             >
@@ -367,6 +364,7 @@ function Invitation({ initial, onSaved }) {
           ),
         )}
       </section>
+      <RfqImages rfqId={rfq.id} />
       <BidForm
         key={[bid?.updatedAt, bid?.lockedAt, rfq.status].join('|')}
         rfq={rfq}

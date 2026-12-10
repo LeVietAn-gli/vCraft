@@ -5,6 +5,9 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { mkdtemp, readdir, rmdir } from 'node:fs/promises'
+import sharp from 'sharp'
 import test from 'node:test'
 import { invitationRoutes } from '../src/modules/invitations/invitations.routes.js'
 import { taskRoutes } from '../src/modules/tasks/tasks.routes.js'
@@ -46,7 +49,13 @@ test('RFQ kiểm tra dữ liệu đầu vào và cập nhật từng trường',
   assert.deepEqual(patch.parse({ contactName: '  Test  ' }), { contactName: 'Test' })
   assert.equal(patch.safeParse({}).success, false)
   assert.throws(() => checkDates({ ...value, bidDeadline: '2020-01-01T00:00:00Z' }))
-  assert.throws(() => checkDates({ ...value, requiredBy: value.bidDeadline.slice(0, 10) }))
+  const now = new Date('2030-01-01T00:00:00Z')
+  const evening = '2030-01-01T19:00:00+07:00'
+  assert.doesNotThrow(() => checkDates({ requiredBy: '2030-01-01', bidDeadline: evening }, now))
+  assert.throws(() =>
+    checkDates({ requiredBy: '2030-01-01', bidDeadline: '2030-01-02T00:00:00+07:00' }, now),
+  )
+  assert.throws(() => checkDates({ dueAt: evening, bidDeadline: evening }, now))
 })
 
 const url = process.env.VCRAFT_TEST_DATABASE_URL
@@ -54,13 +63,15 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
   const db = connectDatabase(url)
   const tag = randomUUID(),
     origin = 'http://buyer.test'
+  const privateDirectory = await mkdtemp(join(tmpdir(), 'vcraft-rfq-test-'))
+  const rfqMedia = createMedia(privateDirectory, 1)
   let store
   const server = createApp({
     repository: workshopRepository(db),
     media: createMedia(tmpdir(), 1),
     origin,
     supplementalRoutes: [
-      buyerRoutes(db),
+      buyerRoutes(db, rfqMedia),
       rfqWorkflowRoutes(db, requireArtisan),
       bidRoutes(db, requireArtisan),
       taskRoutes(db, requireArtisan),
@@ -78,6 +89,11 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
   t.after(async () => {
     await new Promise((resolve) => server.close(resolve))
     await store.close()
+    for (const name of await readdir(privateDirectory)) {
+      if (name === '.staging') await rmdir(join(privateDirectory, name))
+      else await rfqMedia.clean(['/uploads/' + name])
+    }
+    await rmdir(privateDirectory)
     await db.order.deleteMany({ where: { rfqId: { in: rfqs } } })
     await db.allocationPlan.deleteMany({ where: { rfqId: { in: rfqs } } })
     await db.bid.deleteMany({ where: { rfqId: { in: rfqs } } })
@@ -276,6 +292,7 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       assert.equal(detail.data.budget, '1500.50')
       assert.equal((await call('POST', path + '/send', b.cookie)).data.status, 'SENT')
       assert.equal((await call('POST', path + '/send', b.cookie)).data.status, 'SENT')
+      assert.equal((await call('GET', path, b.cookie)).data.workflow.noMatchingWorkshops, true)
       assert.equal((await call('PATCH', path, b.cookie, { title: 'Đổi tên đơn' })).status, 409)
       await db.rfq.delete({ where: { id: saved.data.id } })
     },
@@ -305,20 +322,52 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     assert.equal(created.data.contactPhone, '0900000000')
     assert.equal((await call('GET', '/rfqs/' + id, b.cookie)).status, 404)
     assert.equal((await call('PATCH', '/rfqs/' + id, b.cookie, { title: 'Đổi tên' })).status, 404)
+    assert.equal(
+      (await call('PATCH', '/buyer/rfqs/' + id, b.cookie, { contactName: 'Người khác' })).status,
+      404,
+    )
+    assert.equal((await call('POST', '/buyer/rfqs/' + id + '/copy', b.cookie)).status, 404)
+    assert.equal((await call('DELETE', '/buyer/rfqs/' + id, b.cookie)).status, 404)
     assert.equal((await call('POST', '/rfqs/' + id + '/send', a.cookie)).status, 422)
     assert.equal((await call('GET', '/rfqs/' + id, a.cookie)).data.status, 'DRAFT')
     assert.equal(
       (await call('PATCH', '/rfqs/' + id, a.cookie, { categoryId: category })).status,
       200,
     )
-    assert.equal((await call('POST', '/rfqs/' + id + '/send', a.cookie)).data.invitedCount, 2)
-    assert.equal((await call('POST', '/rfqs/' + id + '/send', a.cookie)).status, 409)
+    const sent = await Promise.all(
+      [1, 2].map(() => call('POST', '/rfqs/' + id + '/send', a.cookie)),
+    )
+    assert.deepEqual(sent.map(({ status }) => status).sort(), [200, 409])
+    assert.equal(sent.find(({ status }) => status === 200).data.invitedCount, 2)
+    assert.equal(await db.rfqInvitation.count({ where: { rfqId: id } }), 2)
     assert.equal((await call('PATCH', '/rfqs/' + id, a.cookie, { quantity: 42 })).status, 409)
     assert.equal(
       (await call('PATCH', '/rfqs/' + id, a.cookie, { deliveryAddress: 'Huế' })).status,
       200,
     )
     assert.equal((await call('GET', '/rfqs?status=SENT', b.cookie)).data.length, 0)
+  })
+  await t.test('RFQ cũ sửa được dù hết hạn, gửi lại sau khi cập nhật hạn báo giá', async () => {
+    const dueAt = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    const created = await call('POST', '/buyer/rfqs', b.cookie, {
+      ...sample(empty),
+      requiredBy: undefined,
+      bidDeadline: new Date(Date.now() - day).toISOString(),
+      dueAt,
+    })
+    assert.equal(created.status, 201)
+    rfqs.push(created.data.id)
+    const path = '/buyer/rfqs/' + created.data.id
+    assert.equal((await call('PATCH', path, b.cookie, { title: 'Sửa yêu cầu cũ' })).status, 200)
+    for (const sendPath of [path, '/rfqs/' + created.data.id]) {
+      const response = await call('POST', sendPath + '/send', b.cookie)
+      assert.equal(response.status, 400)
+      assert.equal(response.error.details[0].field, 'bidDeadline')
+    }
+    assert.equal((await call('PATCH', path, b.cookie, { bidDeadline: null })).status, 200)
+    assert.equal((await call('POST', path + '/send', b.cookie)).data.status, 'SENT')
+    const detail = (await call('GET', path, b.cookie)).data
+    assert.ok(detail.sentAt < detail.bidDeadline && detail.bidDeadline < dueAt)
   })
   await t.test('Phân trang RFQ theo trạng thái và theo đúng Buyer', async () => {
     const ownDrafts = []
@@ -360,18 +409,18 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     assert.equal(reopened.data.viewedAt, opened.data.viewedAt)
     assert.equal((await call('GET', '/invitations?status=INVITED', artisan.cookie)).meta.total, 0)
   })
-  async function offer() {
-    await db.rfq.update({ where: { id }, data: { status: 'BIDDING' } })
+  async function offer(rfqId = id) {
+    await db.rfq.update({ where: { id: rfqId }, data: { status: 'BIDDING' } })
     const items = []
     for (const [workshopId, quantity] of [
       [studio.id, 60],
       [second.id, 40],
     ]) {
       const bid = await db.bid.upsert({
-        where: { rfqId_workshopId: { rfqId: id, workshopId } },
+        where: { rfqId_workshopId: { rfqId, workshopId } },
         update: { lockedAt: new Date() },
         create: {
-          rfqId: id,
+          rfqId,
           workshopId,
           quantityOffered: quantity,
           unitPrice: '12.34',
@@ -388,10 +437,10 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
         dueDate: new Date(Date.now() + day),
       })
     }
-    await db.rfqInvitation.updateMany({ where: { rfqId: id }, data: { status: 'BID_SUBMITTED' } })
+    await db.rfqInvitation.updateMany({ where: { rfqId }, data: { status: 'BID_SUBMITTED' } })
     return db.allocationPlan.create({
       data: {
-        rfqId: id,
+        rfqId,
         createdById: admin.id,
         status: 'PENDING_BUYER',
         sentAt: new Date(),
@@ -457,11 +506,18 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       data: { dueDate: new Date(Date.now() - 2 * day) },
     })
     try {
+      const detail = (await call('GET', '/buyer/rfqs/' + id, a.cookie)).data
+      assert.match(detail.workflow.planIssue, /Hạn hoàn thành/)
+      assert.equal(Object.hasOwn(detail.plan.items[0], 'bid'), false)
+      assert.equal(Object.hasOwn(detail.plan.items[0].workshop, 'owner'), false)
       const response = await call('POST', '/buyer/rfqs/' + id + '/accept', a.cookie, {
         planId: plan.id,
       })
       assert.equal(response.status, 409)
       assert.equal(response.error.code, 'PLAN_STALE')
+      const legacy = await call('POST', '/plans/' + plan.id + '/accept', a.cookie)
+      assert.equal(legacy.status, 409)
+      assert.equal(legacy.error.code, 'PLAN_STALE')
       assert.equal(await db.order.count({ where: { rfqId: id } }), 0)
     } finally {
       await db.allocationPlanItem.update({
@@ -470,6 +526,32 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       })
     }
   })
+  await t.test(
+    'Cả hai API duyệt chặn xưởng chưa duyệt hoặc chủ xưởng ngừng hoạt động',
+    async () => {
+      const mutations = [
+        () => db.workshop.update({ where: { id: studio.id }, data: { status: 'PENDING' } }),
+        () => db.user.update({ where: { id: artisan.id }, data: { status: 'INACTIVE' } }),
+      ]
+      for (const change of mutations) {
+        await change()
+        try {
+          const legacy = await call('POST', '/plans/' + plan.id + '/accept', a.cookie)
+          const buyer = await call('POST', '/buyer/rfqs/' + id + '/accept', a.cookie, {
+            planId: plan.id,
+          })
+          for (const response of [legacy, buyer]) {
+            assert.equal(response.status, 409)
+            assert.equal(response.error.code, 'PLAN_STALE')
+          }
+          assert.equal(await db.order.count({ where: { rfqId: id } }), 0)
+        } finally {
+          await db.workshop.update({ where: { id: studio.id }, data: { status: 'APPROVED' } })
+          await db.user.update({ where: { id: artisan.id }, data: { status: 'ACTIVE' } })
+        }
+      }
+    },
+  )
   await t.test('Buyer chỉ duyệt được phương án còn khớp với báo giá đã khóa', async () => {
     const bid = await db.bid.findUniqueOrThrow({
       where: { rfqId_workshopId: { rfqId: id, workshopId: studio.id } },
@@ -520,6 +602,24 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       'PENDING_BUYER',
     )
   })
+  await t.test('Duyệt và từ chối đồng thời chỉ ghi một quyết định', async () => {
+    const created = await call('POST', '/buyer/rfqs', b.cookie, sample(category))
+    assert.equal(created.status, 201)
+    const rfqId = created.data.id
+    rfqs.push(rfqId)
+    assert.equal((await call('POST', '/buyer/rfqs/' + rfqId + '/send', b.cookie)).status, 200)
+    const offered = await offer(rfqId)
+    const [accepted, rejected] = await Promise.all([
+      call('POST', '/plans/' + offered.id + '/accept', b.cookie),
+      call('POST', '/buyer/rfqs/' + rfqId + '/reject', b.cookie, { planId: offered.id }),
+    ])
+    const won = accepted.status === 201
+    assert.deepEqual([accepted.status, rejected.status], won ? [201, 409] : [409, 200])
+    const decided = await db.allocationPlan.findUniqueOrThrow({ where: { id: offered.id } })
+    assert.equal(decided.status, won ? 'ACCEPTED' : 'REJECTED')
+    assert.equal(await db.order.count({ where: { rfqId } }), won ? 1 : 0)
+    assert.equal(await db.productionTask.count({ where: { order: { rfqId } } }), won ? 2 : 0)
+  })
   await t.test('Hai lần duyệt đồng thời tạo đúng một đơn và một bộ nhiệm vụ', async () => {
     const responses = await Promise.all(
       [1, 2].map(() => call('POST', '/plans/' + plan.id + '/accept', a.cookie)),
@@ -538,8 +638,12 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     )
     assert.equal((await call('GET', '/tasks', a.cookie)).status, 403)
     assert.equal((await call('GET', '/tasks', admin.cookie)).status, 403)
-    const [firstTask] = (await call('GET', '/tasks?status=ASSIGNED', artisan.cookie)).data
-    const [secondTask] = (await call('GET', '/tasks?status=ASSIGNED', secondArtisan.cookie)).data
+    const assignedTask = async (cookie) =>
+      (await call('GET', '/tasks?status=ASSIGNED', cookie)).data.find(
+        (task) => task.order.code === order.code,
+      )
+    const firstTask = await assignedTask(artisan.cookie)
+    const secondTask = await assignedTask(secondArtisan.cookie)
     const firstPath = '/tasks/' + firstTask.id
     const secondPath = '/tasks/' + secondTask.id
     assert.equal((await call('GET', secondPath, artisan.cookie)).status, 404)
@@ -618,13 +722,16 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       (await call('POST', '/buyer/orders/' + order.id + '/receive', artisan.cookie)).status,
       403,
     )
-    assert.equal(
-      (await call('POST', '/buyer/orders/' + order.id + '/receive', a.cookie)).data.status,
-      'DELIVERED',
-    )
-    const repeated = await call('POST', '/buyer/orders/' + order.id + '/receive', a.cookie)
-    assert.equal(repeated.status, 200)
-    assert.equal(repeated.data.id, order.id)
+    const received = await Promise.all([
+      call('POST', '/buyer/orders/' + order.id + '/receive', a.cookie),
+      call('POST', '/orders/' + order.id + '/confirm-received', a.cookie),
+    ])
+    for (const response of received) {
+      assert.equal(response.status, 200)
+      assert.equal(response.data.status, 'DELIVERED')
+      assert.equal(response.data.id, order.id)
+    }
+    assert.equal(received[0].data.deliveredAt, received[1].data.receivedAt)
     assert.equal((await call('GET', '/rfqs/' + id, a.cookie)).data.status, 'DELIVERED')
     assert.equal((await call('POST', '/auth/logout', a.cookie)).status, 204)
     assert.equal((await call('GET', '/auth/me', a.cookie)).status, 401)
@@ -637,6 +744,7 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       categoryId: category,
       workshopSlug: studio.slug,
       dueAt: new Date(Date.now() + 9 * day).toISOString(),
+      budget: '3000.00',
     })
     assert.equal(created.status, 201)
     const workflowId = created.data.id
@@ -679,8 +787,21 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     assert.equal(saved.status, 200)
     assert.equal(Number(saved.data.totalAmount), 4000.5)
     assert.equal((await call('GET', buyerPath, b.cookie)).data.plan, null)
+    assert.deepEqual((await call('GET', buyerPath + '/plans', b.cookie)).data, [])
     const offer = { planId: saved.data.id }
-    assert.equal((await call('POST', adminPath + '/offer', admin.cookie, offer)).status, 200)
+    const [changedQuote, sentPlan] = await Promise.all([
+      call('PUT', bidPath, artisan.cookie, { ...quote, unitPrice: '2100.25' }),
+      call('POST', adminPath + '/offer', admin.cookie, offer),
+    ])
+    if (sentPlan.status === 200) {
+      assert.equal(changedQuote.status, 409)
+    } else {
+      assert.equal(changedQuote.status, 200)
+      assert.equal(sentPlan.status, 409)
+      assert.equal((await call('GET', buyerPath, b.cookie)).data.plan, null)
+      assert.equal((await call('PUT', bidPath, artisan.cookie, quote)).status, 200)
+      assert.equal((await call('POST', adminPath + '/offer', admin.cookie, offer)).status, 200)
+    }
     assert.equal((await call('PUT', bidPath, artisan.cookie, quote)).status, 409)
     assert.equal(
       (await call('GET', buyerPath, b.cookie)).data.plan.allocations[0].completionAt,
@@ -697,7 +818,42 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     const revisedOffer = { planId: revised.data.id }
     assert.notEqual(revisedOffer.planId, offer.planId)
     assert.equal((await call('POST', adminPath + '/offer', admin.cookie, revisedOffer)).status, 200)
+    const history = (await call('GET', buyerPath + '/plans', b.cookie)).data
+    assert.deepEqual(
+      history.map(({ id }) => id),
+      [revisedOffer.planId, offer.planId],
+    )
+    assert.equal(history[1].rejectReason, 'Xin chia lại')
+    assert.equal((await call('GET', buyerPath + '/plans', admin.cookie)).status, 403)
+    const comparison = (await call('GET', buyerPath, b.cookie)).data
+    assert.deepEqual(comparison.budgetAnalysis, {
+      amount: '3000.00',
+      difference: '1000.50',
+      overBudget: true,
+      usedPercent: '133.35',
+    })
+    assert.equal(comparison.workflow.committedQuantity, 2)
+    const dashboard = await call('GET', '/buyer/dashboard', b.cookie)
+    assert.equal(dashboard.status, 200)
+    assert.equal(dashboard.data.counts.pending, 1)
+    assert.ok(dashboard.data.pendingRfqs.some(({ id }) => id === workflowId))
     assert.equal((await call('POST', buyerPath + '/accept', b.cookie, offer)).status, 409)
+    await db.bid.update({
+      where: { id: bid.data.id },
+      data: { completionAt: new Date(Date.parse(completionAt) + 60 * 1000) },
+    })
+    try {
+      for (const [path, body] of [
+        ['/plans/' + revised.data.id + '/accept', undefined],
+        [buyerPath + '/accept', revisedOffer],
+      ]) {
+        const stale = await call('POST', path, b.cookie, body)
+        assert.equal(stale.status, 409)
+        assert.equal(stale.error.code, 'PLAN_STALE')
+      }
+    } finally {
+      await db.bid.update({ where: { id: bid.data.id }, data: { completionAt } })
+    }
     const accepted = await call('POST', buyerPath + '/accept', b.cookie, revisedOffer)
     assert.equal(accepted.status, 200)
     const orderPath = '/buyer/orders/' + accepted.data.id
@@ -717,17 +873,172 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       'COMPLETED',
     )
     assert.equal((await call('POST', orderPath + '/receive', b.cookie)).status, 409)
+    const produced = (await call('GET', orderPath, b.cookie)).data
+    assert.deepEqual(produced.progress, { quantity: 2, completedQuantity: 2 })
+    assert.deepEqual(produced.handoverProgress, { quantity: 2, completedQuantity: 0 })
+    assert.equal(produced.canReceive, false)
+    assert.equal(produced.tasks[0].lineTotal, '4000.50')
+    assert.equal(produced.tasks[0].completionAt, completionAt)
     assert.equal(
       (await call('PATCH', taskPath, artisan.cookie, { event: 'HAND_OVER' })).data.status,
       'HANDED_OVER',
     )
-    assert.equal((await call('GET', orderPath, b.cookie)).data.status, 'READY')
+    const ready = (await call('GET', orderPath, b.cookie)).data
+    assert.equal(ready.status, 'READY')
+    assert.equal(ready.canReceive, true)
+    assert.equal(ready.handoverProgress.completedQuantity, 2)
+    assert.equal(ready.tasks[0].handoverTiming, 'ON_TIME')
+    const notifications = await call('GET', '/buyer/notifications', b.cookie)
+    assert.equal(notifications.status, 200)
+    const orderEvents = notifications.data.events.filter(({ order }) => order?.id === ready.id)
+    assert.deepEqual(
+      new Set(orderEvents.map(({ kind }) => kind)),
+      new Set(['ORDER_READY', 'TASK_HANDED_OVER', 'TASK_COMPLETED', 'PRODUCTION_STARTED']),
+    )
+    assert.equal((await call('GET', '/buyer/notifications', admin.cookie)).status, 403)
     const received = await call('POST', orderPath + '/receive', b.cookie)
     assert.equal(received.data.status, 'DELIVERED')
     assert.equal(
       (await call('POST', orderPath + '/receive', b.cookie)).data.deliveredAt,
       received.data.deliveredAt,
     )
+  })
+  await t.test(
+    'Buyer sửa liên hệ sau gửi, giữ dữ liệu đã khóa và tôn trọng quyền sở hữu',
+    async () => {
+      const created = await call('POST', '/buyer/rfqs', b.cookie, {
+        ...sample(category),
+        unit: 'bộ',
+        contactPhone: null,
+        deliveryAddress: 'Địa chỉ ban đầu',
+      })
+      assert.equal(created.status, 201)
+      const path = '/buyer/rfqs/' + created.data.id
+      rfqs.push(created.data.id)
+      assert.equal(created.data.contactPhone, null)
+      assert.equal(
+        (await call('PATCH', path, b.cookie, { title: 'Tên nháp đã sửa' })).data.unit,
+        'bộ',
+      )
+      assert.equal((await call('POST', path + '/send', b.cookie)).status, 200)
+      assert.equal(
+        (await call('PATCH', path, admin.cookie, { contactName: 'Người khác' })).status,
+        403,
+      )
+      const edited = await call('PATCH', path, b.cookie, { contactName: 'Tên người nhận mới' })
+      assert.equal(edited.status, 200)
+      assert.equal(edited.data.contactName, 'Tên người nhận mới')
+      assert.equal(edited.data.deliveryAddress, 'Địa chỉ ban đầu')
+      assert.equal(edited.data.unit, 'bộ')
+      const locked = await call('PATCH', path, b.cookie, {
+        contactName: 'Không được lưu',
+        productSlug: 'khong-ton-tai',
+      })
+      assert.equal(locked.status, 409)
+      assert.equal((await call('GET', path, b.cookie)).data.contactName, 'Tên người nhận mới')
+      assert.equal((await call('DELETE', path, b.cookie)).status, 409)
+      await db.rfq.update({ where: { id: created.data.id }, data: { status: 'ACCEPTED' } })
+      assert.equal((await call('PATCH', path, b.cookie, { contactName: 'Đã khóa' })).status, 409)
+    },
+  )
+  await t.test('Sao chép RFQ hết hạn tạo nháp riêng, tìm và xóa theo đúng Buyer', async () => {
+    const title = 'RFQ sao chép ' + tag
+    const original = await call('POST', '/buyer/rfqs', b.cookie, {
+      ...sample(category),
+      title,
+      workshopSlug: studio.slug,
+      bidDeadline: new Date(Date.now() - 2 * day).toISOString(),
+      requiredBy: new Date(Date.now() - day).toISOString().slice(0, 10),
+    })
+    assert.equal(original.status, 201)
+    rfqs.push(original.data.id)
+    const path = '/buyer/rfqs/' + original.data.id
+    assert.equal((await call('POST', path + '/copy', admin.cookie)).status, 403)
+    const copy = await call('POST', path + '/copy', b.cookie)
+    assert.equal(copy.status, 201)
+    rfqs.push(copy.data.id)
+    assert.notEqual(copy.data.code, original.data.code)
+    assert.equal(copy.data.status, 'DRAFT')
+    assert.equal(copy.data.bidDeadline, null)
+    assert.equal(copy.data.dueAt, null)
+    assert.equal(copy.data.referenceWorkshopSlug, studio.slug)
+    const detail = await call('GET', '/buyer/rfqs/' + copy.data.id, b.cookie)
+    assert.deepEqual(detail.data.invitations, [])
+    assert.equal(detail.data.plan, null)
+    const search = '/buyer/rfqs?q=' + encodeURIComponent(title.toUpperCase())
+    const matches = await call('GET', search + '&sort=oldest&pageSize=1', b.cookie)
+    assert.equal(matches.meta.total, 2)
+    assert.equal(matches.data[0].id, original.data.id)
+    const today = new Intl.DateTimeFormat('en-CA', {
+      dateStyle: 'short',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(new Date())
+    assert.equal(
+      (await call('GET', search + '&from=' + today + '&to=' + today + '&sort=delivery', b.cookie))
+        .meta.total,
+      2,
+    )
+    assert.equal(
+      (await call('GET', search + '&from=2030-02-01&to=2030-01-01', b.cookie)).status,
+      400,
+    )
+    assert.equal((await call('GET', '/buyer/rfqs?q=' + copy.data.code, b.cookie)).meta.total, 1)
+    assert.equal((await call('DELETE', '/buyer/rfqs/' + copy.data.id, b.cookie)).status, 204)
+    assert.equal((await call('GET', search, b.cookie)).meta.total, 1)
+  })
+  await t.test('Gửi và xóa nháp đồng thời chỉ cho một thao tác thành công', async () => {
+    const created = await call('POST', '/buyer/rfqs', b.cookie, sample(category))
+    assert.equal(created.status, 201)
+    rfqs.push(created.data.id)
+    const path = '/buyer/rfqs/' + created.data.id
+    const [send, remove] = await Promise.all([
+      call('POST', path + '/send', b.cookie),
+      call('DELETE', path, b.cookie),
+    ])
+    assert.deepEqual([send.status, remove.status], send.status === 200 ? [200, 409] : [404, 204])
+    const invitations = await db.rfqInvitation.count({ where: { rfqId: created.data.id } })
+    assert.ok(send.status === 200 ? invitations > 0 : invitations === 0)
+  })
+  await t.test('Tham chiếu sản phẩm giữ đúng danh mục, bỏ sản phẩm ẩn khi sao chép', async () => {
+    const product = await db.product.create({
+      data: {
+        workshopId: studio.id,
+        categoryId: category,
+        name: 'Mẫu gốm',
+        slug: 'mau-' + tag,
+        status: 'VISIBLE',
+      },
+    })
+    let path
+    try {
+      const created = await call('POST', '/buyer/rfqs', b.cookie, {
+        ...sample(undefined),
+        productSlug: product.slug,
+        workshopSlug: studio.slug,
+      })
+      assert.equal(created.status, 201)
+      rfqs.push(created.data.id)
+      path = '/buyer/rfqs/' + created.data.id
+      assert.equal(created.data.referenceProductId, product.id)
+      assert.equal(created.data.categoryId, category)
+      const mismatch = await call('PATCH', path, b.cookie, { categoryId: empty })
+      assert.equal(mismatch.status, 400)
+      assert.equal(mismatch.error.details[0].field, 'productSlug')
+      await db.product.update({ where: { id: product.id }, data: { status: 'HIDDEN' } })
+      const copy = await call('POST', path + '/copy', b.cookie)
+      assert.equal(copy.status, 201)
+      rfqs.push(copy.data.id)
+      assert.equal(copy.data.referenceProductId, null)
+      assert.equal(copy.data.referenceWorkshopSlug, studio.slug)
+      await db.rfqInvitation.create({ data: { rfqId: created.data.id, workshopId: studio.id } })
+      assert.equal((await call('DELETE', path, b.cookie)).status, 409)
+    } finally {
+      await db.rfq.updateMany({
+        where: { referenceProductId: product.id },
+        data: { referenceProductId: null },
+      })
+      await db.product.delete({ where: { id: product.id } })
+    }
   })
   await t.test('API gợi ý và phân trang tin cộng đồng', async () => {
     const hints = await call('GET', '/public/suggestions?category=gom' + tag)
@@ -747,6 +1058,66 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
       await db.news.deleteMany({ where: { authorId: admin.id, title: tag } })
     }
   })
+  await t.test('Ảnh RFQ riêng tư, giới hạn theo quyền và khóa sau khi gửi', async () => {
+    const created = await call('POST', '/buyer/rfqs', b.cookie, sample(empty))
+    assert.equal(created.status, 201)
+    rfqs.push(created.data.id)
+    const path = '/rfqs/' + created.data.id + '/images'
+    const base = 'http://127.0.0.1:' + server.address().port
+    const png = await sharp({ create: { width: 12, height: 12, channels: 3, background: '#fff' } })
+      .png()
+      .toBuffer()
+    const imageRequest = (url, cookie) =>
+      fetch(base + url, { headers: cookie ? { Cookie: cookie } : {} })
+    const upload = (bytes, target = path, count = 1) => {
+      const body = new FormData()
+      for (let index = 0; index < count; index++)
+        body.append('images', new Blob([bytes], { type: 'image/png' }), 'sample.png')
+      return fetch(base + '/api' + target, {
+        method: 'POST',
+        body,
+        headers: { Cookie: b.cookie, Origin: origin },
+      })
+    }
+    assert.equal((await upload('not a PNG')).status, 415)
+    const added = await upload(png)
+    assert.equal(added.status, 201)
+    const [image] = (await added.json()).data
+    assert.equal(
+      (await imageRequest(image.thumbUrl, b.cookie)).headers.get('content-type'),
+      'image/webp',
+    )
+    assert.equal((await imageRequest(image.imageUrl)).status, 401)
+    const outsider = await account('BuyerOther')
+    assert.equal((await imageRequest(image.imageUrl, outsider.cookie)).status, 404)
+    assert.equal((await imageRequest(image.imageUrl, admin.cookie)).status, 404)
+    assert.equal((await imageRequest(image.imageUrl, artisan.cookie)).status, 404)
+    const beforeLimit = await readdir(privateDirectory)
+    const limited = await upload(png, path, 10)
+    assert.equal(limited.status, 409)
+    assert.equal((await limited.json()).error.code, 'RFQ_IMAGE_LIMIT')
+    assert.deepEqual(await readdir(privateDirectory), beforeLimit)
+    const stored = await db.rfqImage.findUniqueOrThrow({ where: { id: image.id } })
+    assert.equal((await imageRequest(stored.imageUrl)).status, 404)
+    assert.equal(
+      (await call('POST', '/buyer/rfqs/' + created.data.id + '/send', b.cookie)).status,
+      200,
+    )
+    assert.equal((await imageRequest(image.imageUrl, admin.cookie)).status, 200)
+    assert.equal((await imageRequest(image.imageUrl, artisan.cookie)).status, 404)
+    await db.rfqInvitation.create({ data: { rfqId: created.data.id, workshopId: studio.id } })
+    assert.equal((await imageRequest(image.imageUrl, artisan.cookie)).status, 200)
+    assert.equal((await imageRequest(image.imageUrl, secondArtisan.cookie)).status, 404)
+    assert.equal((await call('DELETE', path + '/' + image.id, b.cookie)).status, 409)
+    const before = await readdir(privateDirectory)
+    assert.equal((await upload(png)).status, 409)
+    assert.deepEqual(await readdir(privateDirectory), before)
+    const draft = await call('POST', '/buyer/rfqs', b.cookie, sample(empty))
+    rfqs.push(draft.data.id)
+    assert.equal((await upload(png, '/rfqs/' + draft.data.id + '/images')).status, 201)
+    assert.equal((await call('DELETE', '/buyer/rfqs/' + draft.data.id, b.cookie)).status, 204)
+    assert.deepEqual(await readdir(privateDirectory), before)
+  })
   await t.test('Origin thiếu hoặc khác origin ứng dụng không thể đăng xuất Buyer', async () => {
     for (const originHeader of [null, 'http://elsewhere.test']) {
       const denied = await call('POST', '/auth/logout', b.cookie, undefined, originHeader)
@@ -756,6 +1127,53 @@ test('Buyer, Artisan và Admin qua HTTP và PostgreSQL', { skip: !url }, async (
     }
     assert.equal((await call('POST', '/auth/logout', b.cookie)).status, 204)
   })
+  await t.test(
+    'Hồ sơ Buyer không cho đổi vai trò và đổi mật khẩu thu hồi các phiên cũ',
+    async () => {
+      const buyer = await account('HoSo')
+      const old = (await call('GET', '/auth/me', buyer.cookie)).data
+      const creds = { email: old.email, password }
+      const second = (await call('POST', '/auth/login', null, creds)).cookie.split(';')[0]
+      const profilePath = '/auth/buyer/profile'
+      assert.equal(
+        (
+          await call('PATCH', profilePath, buyer.cookie, {
+            fullName: 'Tên mới',
+            phone: '0912345678',
+            role: 'ADMIN',
+          })
+        ).status,
+        400,
+      )
+      const edited = await call('PATCH', profilePath, buyer.cookie, {
+        fullName: 'Tên mới',
+        phone: '0912345678',
+      })
+      assert.equal(edited.status, 200)
+      assert.equal(edited.data.role, 'BUYER')
+      assert.equal(Object.hasOwn(edited.data, 'passwordHash'), false)
+      const draft = await call('POST', '/buyer/rfqs', buyer.cookie, sample(empty))
+      rfqs.push(draft.data.id)
+      assert.equal(draft.data.contactName, 'Tên mới')
+      assert.equal(draft.data.contactPhone, '0912345678')
+      const next = randomUUID()
+      const body = { currentPassword: password, newPassword: next, confirmPassword: next }
+      const path = '/auth/buyer/password'
+      assert.equal((await call('POST', path, buyer.cookie, body, null)).status, 403)
+      assert.equal(
+        (await call('POST', path, buyer.cookie, { ...body, currentPassword: 'sai' })).error.code,
+        'INVALID_CURRENT_PASSWORD',
+      )
+      assert.equal((await call('POST', path, buyer.cookie, body)).status, 204)
+      for (const cookie of [buyer.cookie, second])
+        assert.equal((await call('GET', '/auth/me', cookie)).status, 401)
+      assert.equal(
+        (await call('POST', '/auth/login', null, { ...creds, password: next })).status,
+        200,
+      )
+      assert.equal((await call('GET', '/auth/me', artisan.cookie)).status, 200)
+    },
+  )
   await t.test('Giới hạn đăng nhập sai trả đúng mã lỗi và không cấp phiên', async () => {
     const email = 'An-' + tag + '@example.test'
     for (let attempt = 1; attempt <= 10; attempt++) {

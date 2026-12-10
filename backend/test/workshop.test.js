@@ -552,6 +552,31 @@ test('N2 tuần 1–5: API, quyền, upload và ràng buộc PostgreSQL', { skip
     assert.equal(response.status, 201)
     const { data } = await response.json()
     assert.equal(data.length, 2)
+    await database.milestoneImage.update({
+      where: { id: data[0].id },
+      data: { createdAt: new Date('2025-01-01T00:00:00Z') },
+    })
+    await database.milestoneImage.update({
+      where: { id: data[1].id },
+      data: { createdAt: new Date('2026-01-01T00:00:00Z') },
+    })
+    const { data: listed } = await (await send('/api/me/milestones', { cookie: owner })).json()
+    const summary = listed.find((entry) => entry.id === milestone.id)
+    assert.equal(summary.batch.id, batch.id)
+    assert.equal(summary.batch.name, batch.name)
+    assert.equal(summary._count.images, 2)
+    assert.equal(summary.images.length, 1)
+    assert.equal(summary.images[0].id, data[1].id)
+    assert.equal(summary.images[0].createdAt, '2026-01-01T00:00:00.000Z')
+    assert.ok(summary.updatedAt)
+    const { data: foreignList } = await (
+      await send('/api/me/milestones', { cookie: anotherOwner })
+    ).json()
+    assert.equal(
+      foreignList.some((entry) => entry.id === milestone.id),
+      false,
+    )
+    assert.equal((await send('/api/me/milestones', { cookie: waiting })).status, 403)
     assert.equal((await send(data[0].imageUrl)).status, 404)
     assert.equal((await send(data[0].imageUrl, { cookie: owner })).status, 200)
     await database.productionBatch.update({ where: { id: batch.id }, data: { isPublic: true } })

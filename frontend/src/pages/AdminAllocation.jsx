@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { DataTable } from '../buyer/BuyerDetails.jsx'
+import { RfqImages } from '../buyer/RfqImages.jsx'
 import { Badge, currency, date, instant, labels } from '../buyer/BuyerUI.jsx'
 import { Button, Field, Resource } from '../components/UI.jsx'
 import { adminRfqPath } from './AdminArea.jsx'
@@ -66,7 +67,7 @@ function Bids({ rfq }) {
                   {localize(bid.workshop.name)}
                   {localize(bid.notes && <span className="muted"> · {localize(bid.notes)}</span>)}
                 </>,
-                bid.quantity.toLocaleString(locale()) + ' ' + localize(rfq.unit),
+                bid.quantity.toLocaleString(locale()) + ' ' + rfq.unit,
                 currency(bid.unitPrice),
                 bid.completionAt ? instant(bid.completionAt) : bid.leadTimeDays + t('quotes.days'),
                 currency(bid.lineTotal),
@@ -118,7 +119,7 @@ function PlanSummary({ rfq, plan }) {
           id: item.id,
           cells: [
             item.workshop.name,
-            item.quantity.toLocaleString(locale()) + ' ' + localize(rfq.unit),
+            item.quantity.toLocaleString(locale()) + ' ' + rfq.unit,
             currency(item.unitPrice),
             currency(item.lineTotal),
           ],
@@ -182,12 +183,8 @@ function Allocation({ rfq, plan, path, notify }) {
     gap === 0
       ? t('quotes.fullyAllocated')
       : gap > 0
-        ? t('quotes.remaining') + gap.toLocaleString(locale()) + ' ' + localize(rfq.unit) + '.'
-        : t('quotes.overallocatedBy') +
-          (-gap).toLocaleString(locale()) +
-          ' ' +
-          localize(rfq.unit) +
-          '.'
+        ? t('quotes.remaining') + gap.toLocaleString(locale()) + ' ' + rfq.unit + '.'
+        : t('quotes.overallocatedBy') + (-gap).toLocaleString(locale()) + ' ' + rfq.unit + '.'
   const unchanged =
     plan?.status === 'DRAFT' &&
     rows.every(({ bid, quantity }) => quantity === (Number(saved[bid.id]) || 0))
@@ -353,6 +350,7 @@ function Detail({ rfq, path, notify, reload }) {
         </p>
       </header>
       <Overview rfq={rfq} />
+      <RfqImages rfqId={rfq.id} />
       {localize(
         plan && (plan.status !== 'DRAFT' || !editable) && <PlanSummary rfq={rfq} plan={plan} />,
       )}

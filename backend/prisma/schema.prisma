@@ -320,6 +320,7 @@ model Rfq {
   sentAt             DateTime?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
+  images             RfqImage[]
   invitations        RfqInvitation[]
   bids               Bid[]
   plans              AllocationPlan[]
@@ -478,4 +479,16 @@ model NewsImage {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([newsId, sortOrder])
+}
+
+model RfqImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  rfqId     String   @db.Uuid
+  rfq       Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  imageUrl  String   @unique
+  thumbUrl  String   @unique
+  altText   String?  @db.VarChar(300)
+  createdAt DateTime @default(now())
+
+  @@index([rfqId, createdAt])
 }

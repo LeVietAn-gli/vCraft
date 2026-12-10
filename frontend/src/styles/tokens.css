@@ -101,3 +101,14 @@
   --dashboard-image-overlay: color-mix(in srgb, var(--color-ivory) 16%, transparent);
   --dashboard-card-shadow: 0 14px 32px var(--shadow-color);
 }
+
+:root {
+  --journal-forming: var(--dashboard-clay);
+  --journal-painting: var(--dashboard-blue);
+  --journal-inspection: var(--dashboard-jade);
+  --journal-other: var(--dashboard-sand);
+  --journal-clear: transparent;
+  --journal-photo-overlay: var(--color-scrim);
+  --journal-skeleton: color-mix(in srgb, var(--text-muted) 12%, var(--surface));
+  --journal-skeleton-light: color-mix(in srgb, var(--text-muted) 4%, var(--surface));
+}

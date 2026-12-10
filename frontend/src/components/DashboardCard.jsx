@@ -32,7 +32,7 @@ export function DashboardGrid({ items, label }) {
   )
 }
 
-export function DashboardPage({ title, label, items }) {
+export function DashboardPage({ title, label, items, children }) {
   const heading = useId()
   return (
     <section className={styles.page} aria-labelledby={heading}>
@@ -41,6 +41,7 @@ export function DashboardPage({ title, label, items }) {
         <h1 id={heading}>{title}</h1>
         <CeramicPattern className={styles.wave} />
       </div>
+      {children}
       <DashboardGrid label={label} items={items} />
     </section>
   )

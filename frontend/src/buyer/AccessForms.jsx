@@ -44,26 +44,15 @@ function useForm() {
       await action(Object.fromEntries(new FormData(form)))
     } catch (e) {
       const messages = Object.fromEntries(
-        (e.details ?? []).map(({ field, message }) => [field, t(message, 'Check this field.')]),
+        (e.details ?? []).map(({ field, message }) => [field, localize(message)]),
       )
-      if (e.code === 'EMAIL_TAKEN')
-        messages.email = t(e.message, 'This email is already registered.')
+      if (e.code === 'EMAIL_TAKEN') messages.email = localize(e.message)
       setFields(messages)
       Array.from(form.elements)
         .find((input) => messages[input.name])
         ?.focus()
-      const english = {
-        UNAUTHENTICATED: 'The email or password is incorrect.',
-        CAPTCHA_REQUIRED: 'Complete the security check to continue.',
-        CAPTCHA_UNAVAILABLE: 'Security check unavailable. Try again.',
-        RESET_INVALID: 'The link has expired or has already been used.',
-        RESET_UNAVAILABLE: 'Password recovery email is unavailable.',
-        TOO_MANY_ATTEMPTS: 'Too many attempts. Try again later.',
-      }
       setError(
-        Object.keys(messages).length
-          ? t('auth.checkTheHighlightedFields')
-          : t(e.message, english[e.code] ?? 'The request could not be completed. Try again.'),
+        Object.keys(messages).length ? t('auth.checkTheHighlightedFields') : localize(e.message),
       )
       onError?.(e)
     } finally {
@@ -94,17 +83,17 @@ function Shell({ title, children }) {
   )
 }
 
-function Password({ fieldError, fresh }) {
+function Password({ fieldError, fresh, name = 'password', label }) {
   useLanguage()
   const { t } = usePreferences()
   const [visible, setVisible] = useState(false)
   return (
-    <Field label={localize(t('auth.password'))} error={localize(fieldError)}>
+    <Field label={label || t('auth.password')} error={localize(fieldError)}>
       {(props) => (
         <div className="accountPassword">
           <input
             {...props}
-            name="password"
+            name={name}
             type={visible ? 'text' : 'password'}
             required
             autoComplete={fresh ? 'new-password' : 'current-password'}
@@ -169,6 +158,12 @@ export function AccountForm({ register = false, demo = false }) {
   async function submit(body) {
     if (showCaptcha && captcha) body.captchaToken = captcha
     if (register) {
+      if (body.password !== body.confirmPassword) {
+        throw Object.assign(new Error(t('buyerUpgrade.passwordMismatch')), {
+          details: [{ field: 'confirmPassword', message: t('buyerUpgrade.passwordMismatch') }],
+        })
+      }
+      delete body.confirmPassword
       if (!body.phone) delete body.phone
       await apiFetch('/auth/register', { method: 'POST', body: { ...body, role } })
       setRegisteredEmail(body.email)
@@ -203,6 +198,7 @@ export function AccountForm({ register = false, demo = false }) {
 
   return (
     <Shell title={localize(title)}>
+      {state?.notice && <p role="status">{localize(state.notice)}</p>}
       {localize(
         state?.passwordReset && (
           <p role="status">{localize(t('auth.passwordUpdatedSignInAgain'))}</p>
@@ -302,6 +298,14 @@ export function AccountForm({ register = false, demo = false }) {
           required
         />
         <Password fieldError={f.fields.password} fresh={register} />
+        {register && (
+          <Password
+            name="confirmPassword"
+            label={t('buyerUpgrade.confirmPassword')}
+            fieldError={f.fields.confirmPassword}
+            fresh
+          />
+        )}
         {localize(
           !register && !demo && (
             <div className="accountOptions">

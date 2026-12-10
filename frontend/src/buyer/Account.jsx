@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react'
 import headerStyles from '../components/Header.module.css'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { createContext, useContext, useEffect, useState } from 'react'
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
 import { Button, Resource } from '../components/UI.jsx'
@@ -60,7 +60,18 @@ export function BuyerArea() {
       <Resource state={state}>
         {() =>
           user.role === 'BUYER' ? (
-            <Outlet />
+            <>
+              <nav className="buyerNav actions" aria-label={t('auth.buyerArea')}>
+                <NavLink to="/buyer" end>
+                  {t('common.overview')}
+                </NavLink>
+                <NavLink to="/buyer/rfqs">{t('auth.quoteRequests')}</NavLink>
+                <NavLink to="/buyer/orders">{t('auth.orders')}</NavLink>
+                <NavLink to="/buyer/notifications">{t('buyerUpgrade.notifications')}</NavLink>
+                <NavLink to="/buyer/profile">{t('buyerUpgrade.personalProfile')}</NavLink>
+              </nav>
+              <Outlet />
+            </>
           ) : (
             <section>
               <h1>{t('auth.buyerArea')}</h1>
@@ -119,7 +130,8 @@ export function AccountMenu({ children, closeMenu }) {
         ? [[adminPath, t('auth.adminArea')]]
         : user?.role === 'BUYER'
           ? [
-              ['/buyer/ho-so', t('auth.profile')],
+              ['/buyer/profile', t('auth.profile')],
+              ['/buyer/notifications', t('buyerUpgrade.notifications')],
               ['/buyer/orders', t('auth.orders')],
             ]
           : []

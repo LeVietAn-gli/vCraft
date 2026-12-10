@@ -39,7 +39,8 @@ export const currency = (value) =>
   }).format(value)
 export const date = (value) =>
   value ? new Intl.DateTimeFormat(locale(), { timeZone: 'UTC' }).format(new Date(value)) : '—'
-export const instant = (value) => new Date(value).toLocaleString(locale())
+export const instant = (value) =>
+  new Date(value).toLocaleString(locale(), { timeZone: 'Asia/Ho_Chi_Minh' })
 export function Input({ label, name, errors = {}, ...props }) {
   useLanguage()
   return (
@@ -52,15 +53,16 @@ export function Badge({ status }) {
   useLanguage()
   return <span className="buyerBadge">{localize(labels[status] || status)}</span>
 }
-export function Progress({ completedQuantity, quantity, unit }) {
+export function Progress({
+  completedQuantity,
+  quantity,
+  unit,
+  label = t('quotes.completionProgress'),
+}) {
   useLanguage()
   return (
     <div>
-      <progress
-        aria-label={t('quotes.completionProgress')}
-        max={quantity || 1}
-        value={completedQuantity}
-      />
+      <progress aria-label={localize(label)} max={quantity || 1} value={completedQuantity} />
       <p>
         {localize(completedQuantity.toLocaleString(locale()))} /{' '}
         {localize(quantity.toLocaleString(locale()))} {localize(unit)}

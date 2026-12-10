@@ -14,6 +14,7 @@ export const planLabels = {
   REJECTED: t('quotes.buyerRejected2'),
 }
 const filters = [
+  ['ACTIVE', t('adminDashboard.activeFilter')],
   ['BIDDING', labels.BIDDING],
   ['SENT', labels.SENT],
   ['ACCEPTED', labels.ACCEPTED],
@@ -38,7 +39,7 @@ export function nextStep(rfq) {
 export function AdminRfqList() {
   useLanguage()
   const [params] = useSearchParams()
-  const status = params.get('status') ?? 'BIDDING'
+  const status = params.get('status') ?? 'ACTIVE'
   const query = new URLSearchParams(params)
   if (status === 'all') query.delete('status')
   else query.set('status', status)

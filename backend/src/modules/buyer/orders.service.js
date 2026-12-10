@@ -1,5 +1,6 @@
 import { AppError } from '../../errors.js'
 import { transition } from './rfq.service.js'
+import { deliveryDeadline, storedDay, vietnamDay } from './buyer.dates.js'
 
 function checkRfq(plan, rfqId) {
   if (rfqId && plan.rfqId !== rfqId)
@@ -13,7 +14,7 @@ function pending(plan) {
   if (plan.rfq.status !== 'BIDDING')
     throw new AppError(409, 'RFQ_NOT_BIDDING', 'Yêu cầu không ở giai đoạn báo giá.')
 }
-function verifyAllocation(plan) {
+function allocationIssue(plan) {
   let quantity = 0
   let amount = plan.totalAmount.mul(0)
   for (const item of plan.items) {
@@ -28,7 +29,7 @@ function verifyAllocation(plan) {
       !item.unitPrice.equals(bid.unitPrice) ||
       !item.lineTotal.equals(item.unitPrice.mul(item.quantity))
     )
-      throw new AppError(409, 'PLAN_STALE', 'Báo giá và phương án không còn khớp.')
+      return 'Báo giá và phương án không còn khớp.'
     quantity += item.quantity
     amount = amount.add(item.lineTotal)
   }
@@ -38,7 +39,33 @@ function verifyAllocation(plan) {
     quantity !== plan.totalQuantity ||
     !amount.equals(plan.totalAmount)
   )
-    throw new AppError(409, 'PLAN_STALE', 'Tổng phân bổ không khớp với yêu cầu.')
+    return 'Tổng phân bổ không khớp với yêu cầu.'
+  return null
+}
+export function planIssue(plan, eligibleWorkshops, now = new Date()) {
+  const issue = allocationIssue(plan)
+  if (issue) return issue
+  if (eligibleWorkshops !== plan.items.length) return 'Có xưởng không còn đủ điều kiện nhận đơn.'
+  const due = deliveryDeadline(plan.rfq)
+  if (
+    !due ||
+    due <= now ||
+    plan.items.some(({ completionAt, dueDate, bid }) => {
+      if (completionAt || bid.completionAt)
+        return (
+          !completionAt ||
+          +completionAt !== +bid.completionAt ||
+          completionAt <= now ||
+          completionAt > due ||
+          storedDay(dueDate) !== vietnamDay(completionAt)
+        )
+      // Legacy rows store a calendar commitment without an exact completion time.
+      const day = storedDay(dueDate)
+      return day < vietnamDay(now) || day > vietnamDay(due)
+    })
+  )
+    return 'Hạn hoàn thành trong phương án không còn hợp lệ.'
+  return null
 }
 export async function acceptInTransaction(tx, buyerId, id, rfqId) {
   const plan = await tx.lockPlan(buyerId, id)
@@ -46,24 +73,8 @@ export async function acceptInTransaction(tx, buyerId, id, rfqId) {
   if (plan.status === 'ACCEPTED')
     return { order: await tx.orderForPlan(id), alreadyProcessed: true }
   pending(plan)
-  verifyAllocation(plan)
-  if (rfqId) {
-    const now = Date.now()
-    const due = plan.rfq.dueAt ?? plan.rfq.requiredBy
-    if (
-      !due ||
-      plan.items.some(
-        (item) =>
-          (item.completionAt ?? item.dueDate) <= now ||
-          (item.completionAt ?? item.dueDate) > due ||
-          (item.completionAt &&
-            (+item.completionAt !== +item.bid.completionAt ||
-              item.bid.workshop.status !== 'APPROVED' ||
-              item.bid.workshop.owner.status !== 'ACTIVE')),
-      )
-    )
-      throw new AppError(409, 'PLAN_STALE', 'Hạn hoàn thành trong phương án không còn hợp lệ.')
-  }
+  const issue = planIssue(plan, await tx.lockEligibleWorkshops(plan.id))
+  if (issue) throw new AppError(409, 'PLAN_STALE', issue)
   const rfq = await tx.setRfqStatus(plan.rfqId, buyerId, 'BIDDING', 'ACCEPTED')
   if (rfq.count !== 1) throw transition()
   await tx.decidePlan(id, { status: 'ACCEPTED' })
@@ -83,6 +94,49 @@ const progressOf = (tasks) =>
     }),
     { quantity: 0, completedQuantity: 0 },
   )
+const soonMs = 3 * 24 * 60 * 60 * 1000
+export function handoverProgress(tasks) {
+  return tasks.reduce(
+    (sum, task) => ({
+      quantity: sum.quantity + task.quantity,
+      completedQuantity: sum.completedQuantity + (task.handedOverAt ? task.quantity : 0),
+    }),
+    { quantity: 0, completedQuantity: 0 },
+  )
+}
+function buyerOrderDetail(order, now = new Date()) {
+  const due = deliveryDeadline(order.rfq)
+  const production = orderProgress(order)
+  const handover = handoverProgress(order.tasks)
+  return {
+    ...production,
+    handoverProgress: handover,
+    canReceive:
+      order.status === 'READY' &&
+      handover.quantity > 0 &&
+      handover.completedQuantity === handover.quantity,
+    deliveryWarning:
+      !due || order.receivedAt
+        ? null
+        : due <= now
+          ? 'OVERDUE'
+          : due - now <= soonMs
+            ? 'DUE_SOON'
+            : null,
+    tasks: production.tasks.map(({ planItem, ...task }) => {
+      const completionAt = planItem.completionAt
+      const productionDue = completionAt ?? deliveryDeadline({ requiredBy: task.dueDate })
+      return {
+        ...task,
+        completionAt,
+        lineTotal: task.unitPrice.mul(task.quantity),
+        productionOverdue: !task.completedAt && task.status !== 'COMPLETED' && now > productionDue,
+        handoverTiming:
+          task.handedOverAt && due ? (task.handedOverAt > due ? 'LATE' : 'ON_TIME') : null,
+      }
+    }),
+  }
+}
 function orderProgress(order) {
   const tasks = order.tasks.map(({ batch, ...task }) => ({
     ...task,
@@ -122,6 +176,9 @@ export function ordersService(repo) {
     async detail(buyerId, id) {
       const order = await repo.ownedOrder(buyerId, id, true)
       return orderProgress(order)
+    },
+    async buyerDetail(buyerId, id) {
+      return buyerOrderDetail(await repo.buyerOrder(buyerId, id))
     },
     async listAdmin(query) {
       const { data, meta } = await repo.listAdminOrders(query)

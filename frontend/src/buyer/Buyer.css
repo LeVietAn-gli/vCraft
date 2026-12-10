@@ -86,3 +86,64 @@
   object-fit: cover;
   flex-shrink: 0;
 }
+.buyerOrderPrint {
+  display: none;
+}
+.buyerNav {
+  border-bottom: 1px solid var(--color-line);
+  padding-block: var(--space-2);
+}
+.buyerNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.buyerNav a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.buyerPassword {
+  display: flex;
+  gap: var(--space-2);
+}
+.buyerPassword input {
+  flex: 1;
+  min-width: 0;
+}
+.buyerMetrics dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+@media print {
+  body:has(.buyerOrderPrint),
+  body:has(.buyerOrderPrint) #root,
+  body:has(.buyerOrderPrint) .appShell {
+    background: var(--print-bg);
+    color: var(--print-text);
+    min-height: 0;
+  }
+  body:has(.buyerOrderPrint) .appShell > main {
+    flex: none;
+  }
+  .buyerOrderPrint :is(th, td) {
+    color: var(--print-text);
+    background: var(--print-bg);
+  }
+
+  body:has(.buyerOrderPrint) .appShell > header,
+  body:has(.buyerOrderPrint) :is(.siteHeader, .siteFooter, .skip, .buyerNav, .buyerOrderScreen) {
+    display: none;
+  }
+  .buyerOrderPrint {
+    display: block;
+    color: var(--print-text);
+  }
+  .buyerOrderPrint .buyerScroll {
+    overflow: visible;
+  }
+  .buyerOrderPrint tr {
+    break-inside: avoid;
+  }
+}

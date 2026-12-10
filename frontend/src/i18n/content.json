@@ -2010,5 +2010,65 @@
   "height100": {
     "vi": "Cao 100 cm",
     "en": "100 cm tall"
+  },
+  "buyerError0": {
+    "vi": "Nhập ít nhất 2 ký tự.",
+    "en": "Enter at least 2 characters."
+  },
+  "buyerError1": {
+    "vi": "Thử mật khẩu quá nhiều lần. Vui lòng thử lại sau.",
+    "en": "Too many password attempts. Please try again later."
+  },
+  "buyerError2": {
+    "vi": "Tài khoản demo dùng mật khẩu do nhóm cấu hình.",
+    "en": "Demo accounts use the password configured by the team."
+  },
+  "buyerError3": {
+    "vi": "Mật khẩu hiện tại chưa đúng.",
+    "en": "The current password is incorrect."
+  },
+  "buyerError4": {
+    "vi": "Mật khẩu đã thay đổi. Hãy đăng nhập lại.",
+    "en": "The password has changed. Please sign in again."
+  },
+  "buyerError5": {
+    "vi": "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.",
+    "en": "The end date must be on or after the start date."
+  },
+  "buyerError6": {
+    "vi": "Có xưởng không còn đủ điều kiện nhận đơn.",
+    "en": "Some workshops are no longer eligible for this order."
+  },
+  "buyerError7": {
+    "vi": "Không tìm thấy ảnh mẫu RFQ.",
+    "en": "RFQ reference photo not found."
+  },
+  "buyerError8": {
+    "vi": "Mỗi yêu cầu có tối đa 10 ảnh mẫu.",
+    "en": "Each request can have up to 10 reference photos."
+  },
+  "buyerError9": {
+    "vi": "Xưởng tham khảo không còn công khai.",
+    "en": "The reference workshop is no longer public."
+  },
+  "buyerError10": {
+    "vi": "Sản phẩm tham khảo không còn công khai.",
+    "en": "The reference product is no longer public."
+  },
+  "buyerError11": {
+    "vi": "Chọn danh mục.",
+    "en": "Choose a category."
+  },
+  "buyerError12": {
+    "vi": "Chọn hạn giao trong tương lai.",
+    "en": "Choose a future delivery deadline."
+  },
+  "buyerError13": {
+    "vi": "Hạn giao quá gần để tạo hạn nhận báo giá. Hãy chọn hạn giao muộn hơn.",
+    "en": "The delivery deadline is too close to set a quote deadline. Choose a later delivery date."
+  },
+  "buyerError14": {
+    "vi": "Chọn hạn giao muộn hơn.",
+    "en": "Choose a later delivery deadline."
   }
 }

@@ -1,3 +1,5 @@
+import { BuyerDashboard, BuyerNotifications } from './buyer/BuyerHome.jsx'
+import { BuyerProfile } from './buyer/BuyerProfile.jsx'
 import SiteHeader from './components/SiteHeader.jsx'
 import { t, useLanguage } from './i18n/index.js'
 import '@fontsource/be-vietnam-pro/vietnamese-400.css'
@@ -16,7 +18,7 @@ import { AdminRfqList } from './pages/AdminRfqs.jsx'
 import { AdminOrderDetail, AdminOrderList } from './pages/AdminOrders.jsx'
 import Home from './pages/Home.jsx'
 import WorkshopEditor from './pages/WorkshopEditor.jsx'
-import { AccountProvider, BuyerArea, BuyerDashboard, RoleArea } from './buyer/Account.jsx'
+import { AccountProvider, BuyerArea, RoleArea } from './buyer/Account.jsx'
 import { BuyerList } from './buyer/BuyerLists.jsx'
 import { RfqDetail, OrderDetail } from './buyer/BuyerDetails.jsx'
 import './buyer/Buyer.css'
@@ -45,10 +47,11 @@ import { BatchList, batchPath } from './pages/BatchList.jsx'
 import { BatchEditor } from './pages/BatchEditor.jsx'
 import { BatchQr } from './pages/BatchQr.jsx'
 
-import { AccountForm, BuyerProfile, RecoveryForm } from './buyer/AccessForms.jsx'
+import { AccountForm, RecoveryForm } from './buyer/AccessForms.jsx'
 import { PreferencesProvider } from './components/Preferences.jsx'
 import './styles/access.css'
 import './styles/theme.css'
+import './styles/layout.css'
 
 function App() {
   useLanguage()
@@ -56,104 +59,108 @@ function App() {
     <BrowserRouter>
       <PreferencesProvider>
         <AccountProvider>
-          <SiteHeader />
-          <main
-            id="content"
-            tabIndex={-1}
-            onInvalidCapture={(event) =>
-              event.target.setCustomValidity(
-                t(
-                  event.target.validity.valueMissing
-                    ? 'common.requiredField'
-                    : 'common.invalidField',
-                ),
-              )
-            }
-            onInputCapture={(event) => event.target.setCustomValidity?.('')}
-          >
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path={communityPath} element={<CommunityNews />} />
-              <Route path={communityPath + '/:id'} element={<CommunityPost />} />
-              <Route path="/kham-pha" element={<Catalog />} />
-              <Route path="/san-pham/:slug" element={<ProductDetail />} />
-              <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />
-              <Route path="/nghe-nhan/san-pham/tao" element={<ProductEditor />} />
-              <Route path="/nghe-nhan/san-pham/:id" element={<ProductEditor />} />
-              <Route path={batchPath} element={<BatchList />} />
-              <Route path={batchPath + '/tao'} element={<BatchEditor />} />
-              <Route path={batchPath + '/:id'} element={<BatchEditor />} />
-              <Route path={batchPath + '/:id/qr'} element={<BatchQr />} />
-              <Route path="/nghe-nhan/anh-nhat-ky" element={<MilestoneIndex />} />
-              <Route path="/nghe-nhan/anh-nhat-ky/:id" element={<MilestoneAlbum />} />
-              <Route element={<RoleArea role="ARTISAN" title={t('auth.workshopArea')} />}>
-                <Route path={artisanPath} element={<ArtisanHome />} />
-                <Route path={artisanPath + '/nhan-rfq'} element={<ArtisanIntake />} />
-                <Route path={invitationPath} element={<ArtisanInvitationList />} />
-                <Route path={invitationPath + '/:id'} element={<ArtisanInvitationDetail />} />
-                <Route path={taskPath} element={<ArtisanTaskList />} />
-                <Route path={taskPath + '/:id'} element={<ArtisanTaskDetail />} />
-              </Route>
-              <Route
-                path={adminPath}
-                element={<RoleArea role="ADMIN" title={t('auth.adminArea')} />}
-              >
-                <Route element={<AdminLayout />}>
-                  <Route index element={<AdminHome />} />
-                  <Route path={adminWorkshopPath} element={<AdminWorkshopList />} />
-                  <Route path={adminWorkshopPath + '/:id'} element={<AdminWorkshopDetail />} />
-                  <Route path={adminRfqPath} element={<AdminRfqList />} />
-                  <Route path={adminRfqPath + '/:id'} element={<AdminRfqDetail />} />
-                  <Route path={adminOrderPath} element={<AdminOrderList />} />
-                  <Route path={adminOrderPath + '/:id'} element={<AdminOrderDetail />} />
-                  <Route path={adminNewsPath} element={<AdminNewsList />} />
-                  <Route path={adminNewsPath + '/tao'} element={<AdminNewsEditor />} />
-                  <Route path={adminNewsPath + '/:id'} element={<AdminNewsEditor />} />
+          <div className="appShell">
+            <SiteHeader />
+            <main
+              id="content"
+              tabIndex={-1}
+              onInvalidCapture={(event) =>
+                event.target.setCustomValidity(
+                  t(
+                    event.target.validity.valueMissing
+                      ? 'common.requiredField'
+                      : 'common.invalidField',
+                  ),
+                )
+              }
+              onInputCapture={(event) => event.target.setCustomValidity?.('')}
+            >
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path={communityPath} element={<CommunityNews />} />
+                <Route path={communityPath + '/:id'} element={<CommunityPost />} />
+                <Route path="/kham-pha" element={<Catalog />} />
+                <Route path="/san-pham/:slug" element={<ProductDetail />} />
+                <Route path="/nghe-nhan/san-pham" element={<ProductManager />} />
+                <Route path="/nghe-nhan/san-pham/tao" element={<ProductEditor />} />
+                <Route path="/nghe-nhan/san-pham/:id" element={<ProductEditor />} />
+                <Route path={batchPath} element={<BatchList />} />
+                <Route path={batchPath + '/tao'} element={<BatchEditor />} />
+                <Route path={batchPath + '/:id'} element={<BatchEditor />} />
+                <Route path={batchPath + '/:id/qr'} element={<BatchQr />} />
+                <Route path="/nghe-nhan/anh-nhat-ky" element={<MilestoneIndex />} />
+                <Route path="/nghe-nhan/anh-nhat-ky/:id" element={<MilestoneAlbum />} />
+                <Route element={<RoleArea role="ARTISAN" title={t('auth.workshopArea')} />}>
+                  <Route path={artisanPath} element={<ArtisanHome />} />
+                  <Route path={artisanPath + '/nhan-rfq'} element={<ArtisanIntake />} />
+                  <Route path={invitationPath} element={<ArtisanInvitationList />} />
+                  <Route path={invitationPath + '/:id'} element={<ArtisanInvitationDetail />} />
+                  <Route path={taskPath} element={<ArtisanTaskList />} />
+                  <Route path={taskPath + '/:id'} element={<ArtisanTaskDetail />} />
                 </Route>
-              </Route>
-              <Route path="/buyer" element={<BuyerArea />}>
-                <Route index element={<BuyerDashboard />} />
-                <Route path="ho-so" element={<BuyerProfile />} />
-                <Route path="moi" element={<RfqHandoff />} />
-                <Route path="rfqs" element={<BuyerList />} />
-                <Route path="rfqs/:id" element={<RfqDetail />} />
-                <Route path="rfqs/:id/sua" element={<RfqHandoff />} />
-                <Route path="nhap" element={<BuyerList />} />
-                <Route path="nhap/:id" element={<RfqDetail />} />
-                <Route path="orders" element={<BuyerList orders />} />
-                <Route path="orders/:id" element={<OrderDetail />} />
-                <Route path="rfq" element={<BuyerList />} />
-                <Route path="rfq/tao" element={<RfqHandoff />} />
-                <Route path="rfq/:id" element={<RfqDetail />} />
-                <Route path="rfq/:id/sua" element={<RfqHandoff />} />
-                <Route path="don-hang" element={<BuyerList orders />} />
-                <Route path="don-hang/:id" element={<OrderDetail />} />
-              </Route>
-              <Route path="/lang-nghe" element={<Village />} />
-              <Route path="/xuong/:slug" element={<Workshop />} />
-              <Route path="/truy-xuat/:maLo" element={<Trace />} />
-              <Route path="/nghe-nhan/ho-so" element={<WorkshopEditor />} />
-              <Route path="/dang-nhap" element={<AccountForm key="login" />} />
-              <Route path="/dang-nhap/demo" element={<AccountForm key="demo" demo />} />
-              <Route path="/dang-ky" element={<AccountForm key="register" register />} />
-              <Route path="/quen-mat-khau" element={<RecoveryForm key="forgot" />} />
-              <Route path="/dat-lai-mat-khau" element={<RecoveryForm key="reset" reset />} />
-              <Route
-                path="*"
-                element={
-                  <div className="container section">
-                    <h1>{t('nav.pageNotFound')}</h1>
-                    <Link to="/">{t('nav.backToHome')}</Link>
-                  </div>
-                }
-              />
-            </Routes>
-          </main>
-          <footer className="siteFooter">
-            <div className="container">
-              <p>{t('nav.vcraftVietnameseCraftsmanshipSharedWithTheWorld')}</p>
-            </div>
-          </footer>
+                <Route
+                  path={adminPath}
+                  element={<RoleArea role="ADMIN" title={t('auth.adminArea')} />}
+                >
+                  <Route element={<AdminLayout />}>
+                    <Route index element={<AdminHome />} />
+                    <Route path={adminWorkshopPath} element={<AdminWorkshopList />} />
+                    <Route path={adminWorkshopPath + '/:id'} element={<AdminWorkshopDetail />} />
+                    <Route path={adminRfqPath} element={<AdminRfqList />} />
+                    <Route path={adminRfqPath + '/:id'} element={<AdminRfqDetail />} />
+                    <Route path={adminOrderPath} element={<AdminOrderList />} />
+                    <Route path={adminOrderPath + '/:id'} element={<AdminOrderDetail />} />
+                    <Route path={adminNewsPath} element={<AdminNewsList />} />
+                    <Route path={adminNewsPath + '/tao'} element={<AdminNewsEditor />} />
+                    <Route path={adminNewsPath + '/:id'} element={<AdminNewsEditor />} />
+                  </Route>
+                </Route>
+                <Route path="/buyer" element={<BuyerArea />}>
+                  <Route index element={<BuyerDashboard />} />
+                  <Route path="ho-so" element={<BuyerProfile />} />
+                  <Route path="profile" element={<BuyerProfile />} />
+                  <Route path="notifications" element={<BuyerNotifications />} />
+                  <Route path="moi" element={<RfqHandoff />} />
+                  <Route path="rfqs" element={<BuyerList />} />
+                  <Route path="rfqs/:id" element={<RfqDetail />} />
+                  <Route path="rfqs/:id/sua" element={<RfqHandoff />} />
+                  <Route path="nhap" element={<BuyerList />} />
+                  <Route path="nhap/:id" element={<RfqDetail />} />
+                  <Route path="orders" element={<BuyerList orders />} />
+                  <Route path="orders/:id" element={<OrderDetail />} />
+                  <Route path="rfq" element={<BuyerList />} />
+                  <Route path="rfq/tao" element={<RfqHandoff />} />
+                  <Route path="rfq/:id" element={<RfqDetail />} />
+                  <Route path="rfq/:id/sua" element={<RfqHandoff />} />
+                  <Route path="don-hang" element={<BuyerList orders />} />
+                  <Route path="don-hang/:id" element={<OrderDetail />} />
+                </Route>
+                <Route path="/lang-nghe" element={<Village />} />
+                <Route path="/xuong/:slug" element={<Workshop />} />
+                <Route path="/truy-xuat/:maLo" element={<Trace />} />
+                <Route path="/nghe-nhan/ho-so" element={<WorkshopEditor />} />
+                <Route path="/dang-nhap" element={<AccountForm key="login" />} />
+                <Route path="/dang-nhap/demo" element={<AccountForm key="demo" demo />} />
+                <Route path="/dang-ky" element={<AccountForm key="register" register />} />
+                <Route path="/quen-mat-khau" element={<RecoveryForm key="forgot" />} />
+                <Route path="/dat-lai-mat-khau" element={<RecoveryForm key="reset" reset />} />
+                <Route
+                  path="*"
+                  element={
+                    <div className="container section">
+                      <h1>{t('nav.pageNotFound')}</h1>
+                      <Link to="/">{t('nav.backToHome')}</Link>
+                    </div>
+                  }
+                />
+              </Routes>
+            </main>
+            <footer className="siteFooter">
+              <div className="footerContainer">
+                <p>{t('nav.vcraftVietnameseCraftsmanshipSharedWithTheWorld')}</p>
+              </div>
+            </footer>
+          </div>
         </AccountProvider>
       </PreferencesProvider>
     </BrowserRouter>

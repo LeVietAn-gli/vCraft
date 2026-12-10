@@ -43,6 +43,22 @@ const registration = credentials
         message: 'Nhập địa chỉ xưởng.',
       })
   })
+const buyerProfile = z.strictObject({
+  fullName: z.string().trim().min(2, 'Nhập ít nhất 2 ký tự.').max(120),
+  phone: phone.nullable(),
+  address: z.string().trim().min(1).max(300).nullable().optional(),
+})
+const passwordChange = z
+  .strictObject({
+    currentPassword: z.string().min(1).max(128),
+    newPassword,
+    confirmPassword: z.string().max(72),
+  })
+  .refine(({ newPassword, confirmPassword }) => newPassword === confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Hai mật khẩu mới chưa khớp.',
+  })
+
 const profile = { id: true, email: true, fullName: true, phone: true, address: true, role: true }
 const loginRequired = () => new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập để tiếp tục.')
 const dummyHash = bcrypt.hashSync('vcraft-invalid-account', 10)
@@ -144,6 +160,67 @@ export function installAuth(
         select: profile,
       })
       res.json({ data })
+    },
+  )
+  app.patch('/api/auth/buyer/profile', requireBuyer, validate(buyerProfile), async (req, res) => {
+    const user = await db.user.update({
+      where: { id: req.user.id },
+      data: req.validated.body,
+      select: profile,
+    })
+    res.json({ data: user })
+  })
+  const passwordLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 5,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error: {
+        code: 'TOO_MANY_ATTEMPTS',
+        message: 'Thử mật khẩu quá nhiều lần. Vui lòng thử lại sau.',
+      },
+    },
+  })
+  app.post(
+    '/api/auth/buyer/password',
+    requireBuyer,
+    passwordLimiter,
+    validate(passwordChange),
+    async (req, res) => {
+      if (req.user.email.endsWith('@vcraft.local'))
+        throw new AppError(403, 'DEMO_ACCOUNT', 'Tài khoản demo dùng mật khẩu do nhóm cấu hình.')
+      const { currentPassword, newPassword } = req.validated.body
+      const { id } = req.user
+      const { passwordHash } = await db.user.findUniqueOrThrow({
+        where: { id },
+        select: { passwordHash: true },
+      })
+      if (
+        Buffer.byteLength(currentPassword) > 72 ||
+        !(await bcrypt.compare(currentPassword, passwordHash))
+      )
+        throw new AppError(400, 'INVALID_CURRENT_PASSWORD', 'Mật khẩu hiện tại chưa đúng.', [
+          { field: 'currentPassword', message: 'Mật khẩu hiện tại chưa đúng.' },
+        ])
+      const replacement = await bcrypt.hash(newPassword, 12)
+      await db.$transaction(async (tx) => {
+        const { count } = await tx.user.updateMany({
+          where: { id, passwordHash },
+          data: { passwordHash: replacement, authVersion: { increment: 1 } },
+        })
+        if (count !== 1)
+          throw new AppError(409, 'PASSWORD_CHANGED', 'Mật khẩu đã thay đổi. Hãy đăng nhập lại.')
+        await tx.session.deleteMany({ where: { sess: { path: ['userId'], equals: id } } })
+      })
+      await new Promise((resolve, reject) =>
+        req.session.destroy((error) => (error ? reject(error) : resolve())),
+      )
+      res
+        .clearCookie(cookieName, { path: '/', httpOnly: true, sameSite: 'lax', secure })
+        .sendStatus(204)
     },
   )
   app.post(

@@ -120,10 +120,16 @@ export function Trace() {
   useLanguage()
   const { maLo } = useParams()
   const state = useResource('/public/batches/' + encodeURIComponent(maLo))
-  if (state.error?.status === 404)
+  if ([400, 404].includes(state.error?.status))
     return (
       <div className="container narrow section">
-        <h1>{t('common.productionBatchNotFound')}</h1>
+        <h1>
+          {localize(
+            state.error.status === 400
+              ? t('buyerUpgrade.invalidTraceabilityCode')
+              : t('common.productionBatchNotFound'),
+          )}
+        </h1>
         <p>{t('common.checkTheCodeOnTheProductLabelOrContact')}</p>
         <Link to="/">{t('nav.backToHome')}</Link>
       </div>

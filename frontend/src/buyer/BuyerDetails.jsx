@@ -1,9 +1,11 @@
-import { t, localize, useLanguage } from '../i18n/index.js'
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
 import { apiFetch } from '../api/client.js'
 import { Button, Dialog, Field, Resource } from '../components/UI.jsx'
+import { RfqActions } from './RfqActions.jsx'
+import { RfqImages } from './RfqImages.jsx'
 import {
   Badge,
   currency,
@@ -45,44 +47,86 @@ export function DataTable({ name, columns, rows }) {
     </div>
   )
 }
-function BidTable({ invitations }) {
+const compareBids = {
+  price: (a, b) => Number(a.unitPrice) - Number(b.unitPrice),
+  quantity: (a, b) => b.quantityOffered - a.quantityOffered,
+  completion: (a, b) => Date.parse(a.completionAt) - Date.parse(b.completionAt),
+}
+function BidTable({ rfq }) {
   useLanguage()
-  const bids = invitations.flatMap((entry) => (entry.bid ? [entry.bid] : []))
-  const quoted = new Set(bids.map((bid) => bid.workshop.slug))
-  const waiting = invitations.filter(({ workshop }) => !quoted.has(workshop.slug))
+  const [sort, setSort] = useState('price')
+  const { invitations, workflow, quantity, unit, plan } = rfq
+  const chosen = new Set(plan?.status === 'ACCEPTED' ? plan.items.map(({ bidId }) => bidId) : [])
+  const quoted = invitations.filter(({ bid }) => bid)
+  const waiting = invitations.filter(({ bid }) => !bid)
+  const sorted = [...quoted].sort((a, b) => compareBids[sort](a.bid, b.bid))
+  const committed = workflow?.committedQuantity ?? 0
   return (
     <section className="panel buyerCard">
       <h2>{t('quotes.compareQuotes')}</h2>
+      <p>
+        {localize(invitations.length)} {t('quotes.workshopsInvited')} {localize(quoted.length)}{' '}
+        {t('buyerUpgrade.responded')} {localize(waiting.length)}{' '}
+        {t('buyerUpgrade.notYetResponded')}{' '}
+      </p>
       {localize(
-        bids.length || waiting.length ? (
+        workflow && (
+          <p>
+            {' '}
+            {t('buyerUpgrade.validCommitments')} {localize(committed)}/{localize(quantity)}{' '}
+            {localize(unit)} ({localize(Math.round((committed / quantity) * 100))}
+            %).
+          </p>
+        ),
+      )}
+      {localize(
+        quoted.length > 0 && (
+          <Field label={t('buyerUpgrade.sortQuotes')}>
+            {(props) => (
+              <select {...props} value={sort} onChange={(event) => setSort(event.target.value)}>
+                <option value="price">{t('buyerUpgrade.lowestUnitPrice')}</option>
+                <option value="quantity">{t('buyerUpgrade.largestCommittedQuantity')}</option>
+                <option value="completion">{t('buyerUpgrade.earliestCompletionDeadline')}</option>
+              </select>
+            )}
+          </Field>
+        ),
+      )}
+      {localize(
+        invitations.length ? (
           <DataTable
             name={t('quotes.compareQuotes')}
             columns={[
               t('quotes.workshop'),
+              t('buyerUpgrade.invitation'),
+              t('nav.quotes'),
               t('quotes.commitment'),
               t('quotes.unitPrice'),
               t('quotes.subtotal'),
               t('quotes.estimatedCompletion'),
               t('quotes.notes'),
             ]}
-            rows={bids
-              .map((b) => ({
-                id: b.id,
-                cells: [
-                  b.workshop.name,
-                  b.quantityOffered,
-                  currency(b.unitPrice),
-                  currency(b.lineTotal),
-                  instant(b.completionAt),
-                  b.note || '—',
-                ],
-              }))
-              .concat(
-                waiting.map(({ id, workshop }) => ({
-                  id,
-                  cells: [workshop.name, t('quotes.noQuoteYet'), '—', '—', '—', '—'],
-                })),
-              )}
+            rows={[...sorted, ...waiting].map(({ id, status, workshop, bid }) => ({
+              id,
+              cells: [
+                <Link to={'/xuong/' + workshop.slug}>{localize(workshop.name)}</Link>,
+                labels[status],
+                !bid
+                  ? t('quotes.noQuoteYet')
+                  : chosen.size
+                    ? chosen.has(bid.id)
+                      ? t('buyerUpgrade.selected')
+                      : t('buyerUpgrade.notSelected')
+                    : bid.countsTowardCapacity
+                      ? t('buyerUpgrade.valid')
+                      : t('buyerUpgrade.excludedFromCurrentCapacity'),
+                bid?.quantityOffered ?? '—',
+                bid ? currency(bid.unitPrice) : '—',
+                bid ? currency(bid.lineTotal) : '—',
+                bid ? instant(bid.completionAt) : '—',
+                bid?.note || '—',
+              ],
+            }))}
           />
         ) : (
           <p>{t('quotes.noWorkshopQuotesYet')}</p>
@@ -103,7 +147,70 @@ function ActionFailure({ message, reload }) {
     </div>
   )
 }
-function Plan({ rfqId, plan, onChange }) {
+function PlanAllocations({ plan }) {
+  useLanguage()
+  return (
+    <DataTable
+      name={t('quotes.allocationByWorkshop')}
+      columns={[
+        t('quotes.workshop'),
+        t('quotes.quantity'),
+        t('quotes.unitPrice'),
+        t('quotes.subtotal'),
+        t('quotes.completionDeadline'),
+      ]}
+      rows={plan.items.map((i) => ({
+        id: i.id,
+        cells: [
+          i.workshop.name,
+          i.quantity,
+          currency(i.unitPrice),
+          currency(i.lineTotal),
+          i.completionAt ? instant(i.completionAt) : date(i.dueDate),
+        ],
+      }))}
+    />
+  )
+}
+function PlanHistory({ rfqId, currentId }) {
+  useLanguage()
+  const state = useResource('/buyer/rfqs/' + rfqId + '/plans')
+  return (
+    <Resource state={state}>
+      {(plans) => {
+        const history = plans.filter(({ id }) => id !== currentId)
+        if (!history.length) return <p>{t('buyerUpgrade.noPreviousPlans')}</p>
+        return history.map((plan) => (
+          <details className="panel" key={plan.id}>
+            <summary>
+              {localize(instant(plan.sentAt))} · {localize(labels[plan.status])} ·{' '}
+              {localize(currency(plan.totalAmount))}
+            </summary>
+            <p>
+              {' '}
+              {t('buyerUpgrade.created')} {localize(instant(plan.createdAt))}{' '}
+              {t('buyerUpgrade.sent')} {localize(instant(plan.sentAt))} {t('buyerUpgrade.decision')}
+              {localize(' ')}
+              {localize(plan.decidedAt ? instant(plan.decidedAt) : '—')}
+            </p>
+            <p>
+              {t('buyerUpgrade.totalQuantity')} {localize(plan.totalQuantity)}
+            </p>
+            {localize(
+              plan.rejectReason && (
+                <p>
+                  {t('craftVillage.rejectionReason')} {localize(plan.rejectReason)}
+                </p>
+              ),
+            )}
+            <PlanAllocations plan={plan} />
+          </details>
+        ))
+      }}
+    </Resource>
+  )
+}
+function Plan({ rfqId, plan, budget, issue, onChange }) {
   useLanguage()
   const [action, setAction] = useState('')
   const [busy, setBusy] = useState(false)
@@ -135,26 +242,7 @@ function Plan({ rfqId, plan, onChange }) {
       <p>
         <Badge status={plan.status} />
       </p>
-      <DataTable
-        name={t('quotes.allocationByWorkshop')}
-        columns={[
-          t('quotes.workshop'),
-          t('quotes.quantity'),
-          t('quotes.unitPrice'),
-          t('quotes.subtotal'),
-          t('quotes.completionDeadline'),
-        ]}
-        rows={plan.items.map((i) => ({
-          id: i.id,
-          cells: [
-            i.workshop.name,
-            i.quantity,
-            currency(i.unitPrice),
-            currency(i.lineTotal),
-            i.completionAt ? instant(i.completionAt) : date(i.dueDate),
-          ],
-        }))}
-      />
+      <PlanAllocations plan={plan} />
       <p>
         {' '}
         {t('quotes.totalQuantity')} <strong>{localize(plan.totalQuantity)}</strong>{' '}
@@ -163,6 +251,37 @@ function Plan({ rfqId, plan, onChange }) {
         <strong>{localize(currency(plan.totalAmount))}</strong>
       </p>
       {localize(
+        plan.sentAt && (
+          <p>
+            {' '}
+            {t('buyerUpgrade.created')} {localize(instant(plan.createdAt))} {t('buyerUpgrade.sent')}{' '}
+            {localize(instant(plan.sentAt))}
+            {localize(plan.decidedAt && t('buyerUpgrade.decision2') + instant(plan.decidedAt))}
+          </p>
+        ),
+      )}
+      {localize(
+        budget ? (
+          <p>
+            {' '}
+            {t('buyerUpgrade.budget')} {localize(currency(budget.amount))}.{' '}
+            {localize(
+              budget.overBudget ? t('buyerUpgrade.overBudgetBy') : t('buyerUpgrade.remaining'),
+            )}
+            {localize(' ')}
+            {localize(currency(budget.difference))}.
+            {localize(
+              budget.usedPercent !== null &&
+                t('buyerUpgrade.used') +
+                  Number(budget.usedPercent).toLocaleString(locale()) +
+                  t('buyerUpgrade.ofTheBudget'),
+            )}
+          </p>
+        ) : (
+          <p>{t('buyerUpgrade.noBudgetHasBeenSetForThisRFQ')}</p>
+        ),
+      )}
+      {localize(
         plan.rejectReason && (
           <p>
             {t('quotes.rejectionReason')} {localize(plan.rejectReason)}
@@ -170,9 +289,17 @@ function Plan({ rfqId, plan, onChange }) {
         ),
       )}
       {localize(
+        issue && (
+          <p role="status">
+            {t('buyerUpgrade.thePlanIsNoLongerValid')} {localize(issue)}
+          </p>
+        ),
+      )}
+      {localize(
         plan.status === 'OFFERED' && (
           <div className="actions">
             <Button
+              disabled={Boolean(issue)}
               onClick={() => {
                 setError('')
                 setAction('accept')
@@ -207,11 +334,21 @@ function Plan({ rfqId, plan, onChange }) {
           >
             {localize(
               action === 'accept' ? (
-                <p>
-                  {' '}
-                  {t('quotes.anOrderWillBeCreatedWithATotalValue')}{' '}
-                  <strong>{localize(currency(plan.totalAmount))}</strong>.
-                </p>
+                <>
+                  <p>
+                    {' '}
+                    {t('quotes.anOrderWillBeCreatedWithATotalValue')}{' '}
+                    <strong>{localize(currency(plan.totalAmount))}</strong>.
+                  </p>
+                  {localize(
+                    budget?.overBudget && (
+                      <p role="alert">
+                        {t('buyerUpgrade.thePlanExceedsTheBudget')}{' '}
+                        {localize(currency(budget.difference))}.
+                      </p>
+                    ),
+                  )}
+                </>
               ) : (
                 <Field label={t('quotes.rejectionReasonOptional')}>
                   {(props) => (
@@ -237,7 +374,7 @@ function Plan({ rfqId, plan, onChange }) {
     </section>
   )
 }
-function SendDraft({ id, reload }) {
+function SendDraft({ id, reload, onSent }) {
   useLanguage()
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
@@ -246,6 +383,7 @@ function SendDraft({ id, reload }) {
     setError('')
     try {
       await apiFetch('/buyer/rfqs/' + id + '/send', { method: 'POST' })
+      onSent()
       reload()
     } catch (e) {
       setError(e.message)
@@ -263,15 +401,81 @@ function SendDraft({ id, reload }) {
     </>
   )
 }
+function RfqWorkflowStatus({ rfq }) {
+  useLanguage()
+  const { workflow, invitations, plan, quantity, unit } = rfq
+  if (!workflow) return null
+  const quoted = invitations.filter(({ bid }) => bid).length
+  return (
+    <section className="panel stack">
+      <h2>{t('buyerUpgrade.quoteStatus')}</h2>
+      {localize(
+        !invitations.length && (
+          <p>
+            {localize(
+              workflow.noMatchingWorkshops
+                ? t('buyerUpgrade.noSuitableWorkshopsYet')
+                : t('buyerUpgrade.noWorkshopsHaveBeenInvitedYet'),
+            )}
+            {localize(' ')} {t('buyerUpgrade.villageManagementCanInviteAdditionalWorkshops')}{' '}
+          </p>
+        ),
+      )}
+      {localize(
+        invitations.length > 0 && quoted === 0 && (
+          <p>{t('buyerUpgrade.noWorkshopsHaveRespondedYet')}</p>
+        ),
+      )}
+      {localize(
+        quoted > 0 && quoted < invitations.length && (
+          <p>
+            {' '}
+            {t('buyerUpgrade.thereAre')} {localize(quoted)}/{localize(invitations.length)}{' '}
+            {t('buyerUpgrade.workshopResponses')}{' '}
+          </p>
+        ),
+      )}
+      {localize(
+        quoted > 0 && workflow.committedQuantity < quantity && (
+          <p>
+            {' '}
+            {t('buyerUpgrade.validCommitmentsCurrentlyCover')}{' '}
+            {localize(workflow.committedQuantity)}/{localize(quantity)} {localize(unit)}.
+          </p>
+        ),
+      )}
+      {localize(workflow.bidClosed && <p>{t('buyerUpgrade.theQuoteDeadlineHasPassed')}</p>)}
+      {localize(
+        plan?.status === 'REJECTED' && (
+          <p>{t('buyerUpgrade.thePlanWasRejectedWaitingForVillageManagementTo')}</p>
+        ),
+      )}
+      {localize(
+        !plan && quoted > 0 && workflow.committedQuantity >= quantity && (
+          <p>{t('buyerUpgrade.waitingForVillageManagementToPrepareAnAllocationPlan')}</p>
+        ),
+      )}
+    </section>
+  )
+}
 export function RfqDetail() {
   useLanguage()
   const { id } = useParams(),
     state = useResource('/buyer/rfqs/' + id)
+  const location = useLocation()
+  const [notice, setNotice] = useState(null)
   return (
     <Resource state={state}>
       {(r) => (
         <>
           <Link to={rfqPath}>{t('quotes.myRequests')}</Link>
+          {localize(
+            (notice?.id === id || location.state?.notice) && (
+              <p role="status">
+                {localize(notice?.id === id ? notice.message : location.state.notice)}
+              </p>
+            ),
+          )}
           <header>
             <p>
               {localize(r.code)} · <Badge status={r.status} />
@@ -294,7 +498,7 @@ export function RfqDetail() {
               {localize(
                 Object.entries({
                   [t('quotes.category')]: r.category?.name || t('quotes.notSelected'),
-                  [t('quotes.quantity')]: localize(r.quantity) + ' ' + localize(r.unit),
+                  [t('quotes.quantity')]: r.quantity + ' ' + r.unit,
                   [t('common.budget')]:
                     r.budgetMax == null ? t('quotes.notSet') : currency(r.budgetMax),
                   [t('quotes.quoteDeadline')]: r.bidDeadline ? instant(r.bidDeadline) : '—',
@@ -318,6 +522,13 @@ export function RfqDetail() {
                 </Link>
               ),
             )}
+            {localize(
+              r.workshop && (
+                <Link to={'/xuong/' + r.workshop.slug}>
+                  {t('buyerUpgrade.referenceWorkshop')} {localize(r.workshop.name)}
+                </Link>
+              ),
+            )}
             <div className="actions">
               {localize(
                 r.status === 'DRAFT' && (
@@ -327,7 +538,22 @@ export function RfqDetail() {
                   </Button>
                 ),
               )}
-              {localize(r.status === 'DRAFT' && <SendDraft id={id} reload={state.reload} />)}
+              {localize(
+                r.status === 'DRAFT' && (
+                  <SendDraft
+                    id={id}
+                    reload={state.reload}
+                    onSent={() => setNotice({ id, message: t('buyerUpgrade.quoteRequestSent') })}
+                  />
+                ),
+              )}
+              <RfqActions
+                rfq={r}
+                onContactSaved={() => {
+                  setNotice({ id, message: t('buyerUpgrade.contactDetailsSaved') })
+                  state.reload()
+                }}
+              />
               {localize(
                 r.order && (
                   <Button to={orderPath + '/' + r.order.id}>{t('quotes.viewOrder')}</Button>
@@ -335,31 +561,50 @@ export function RfqDetail() {
               )}
             </div>
           </section>
+          <RfqImages key={r.id} rfqId={r.id} editable={r.status === 'DRAFT'} />
           {localize(
             r.status !== 'DRAFT' && (
               <>
+                <RfqWorkflowStatus rfq={r} />
                 <section className="panel">
                   <h2>{t('quotes.invitedWorkshops')}</h2>
-                  <ul>
-                    {localize(
-                      r.invitations.map((i) => (
-                        <li key={i.id}>
-                          <Link to={'/xuong/' + i.workshop.slug}>{localize(i.workshop.name)}</Link>{' '}
-                          ·{localize(' ')}
-                          {localize(labels[i.status])}
-                        </li>
-                      )),
-                    )}
-                  </ul>
+                  {localize(
+                    r.invitations.length > 0 && (
+                      <ul>
+                        {localize(
+                          r.invitations.map((i) => (
+                            <li key={i.id}>
+                              <Link to={'/xuong/' + i.workshop.slug}>
+                                {localize(i.workshop.name)}
+                              </Link>{' '}
+                              ·{localize(' ')}
+                              {localize(labels[i.status])}
+                            </li>
+                          )),
+                        )}
+                      </ul>
+                    ),
+                  )}
                 </section>
-                <BidTable invitations={r.invitations} />
+                <BidTable rfq={r} />
                 {localize(
                   r.plan ? (
-                    <Plan rfqId={r.id} plan={r.plan} onChange={state.reload} />
+                    <Plan
+                      key={r.plan.id}
+                      rfqId={r.id}
+                      plan={r.plan}
+                      budget={r.budgetAnalysis}
+                      issue={r.workflow?.planIssue}
+                      onChange={state.reload}
+                    />
                   ) : (
                     <p>{t('quotes.noAllocationPlanHasBeenSubmittedYet')}</p>
                   ),
                 )}
+                <section className="stack" aria-label={t('buyerUpgrade.planHistory')}>
+                  <h2>{t('buyerUpgrade.planHistory')}</h2>
+                  <PlanHistory rfqId={r.id} currentId={r.plan?.id} />
+                </section>
               </>
             ),
           )}
@@ -388,7 +633,7 @@ function Receipt({ order, reload }) {
   }
   return (
     <div>
-      <Button disabled={order.status !== 'READY'} onClick={() => setOpen(true)}>
+      <Button disabled={!order.canReceive} onClick={() => setOpen(true)}>
         {' '}
         {t('quotes.confirmReceipt')}{' '}
       </Button>
@@ -415,6 +660,68 @@ function Receipt({ order, reload }) {
     </div>
   )
 }
+function OrderFacts({ order }) {
+  useLanguage()
+  return (
+    <dl className="buyerInfo">
+      {localize(
+        Object.entries({
+          [t('buyerUpgrade.orderCode')]: order.code,
+          [t('buyerUpgrade.rfqCode')]: order.rfq.code,
+          [t('community.status')]: labels[order.status],
+          [t('buyerUpgrade.createdOn')]: instant(order.createdAt),
+          [t('quotes.deliveryDeadline2')]: order.rfq.dueAt
+            ? instant(order.rfq.dueAt)
+            : date(order.rfq.requiredBy),
+          [t('quotes.quantity')]: order.rfq.quantity + ' ' + order.rfq.unit,
+          [t('quotes.totalAmount2')]: currency(order.totalAmount),
+          [t('auth.buyer')]: order.buyer.fullName + ' · ' + order.buyer.email,
+          [t('buyerUpgrade.recipient')]: order.rfq.contactName,
+          [t('buyerUpgrade.phone')]: order.rfq.contactPhone || '—',
+          [t('quotes.deliveryAddress')]: order.rfq.deliveryAddress || '—',
+          [t('quotes.receivedAt')]: order.deliveredAt ? instant(order.deliveredAt) : '—',
+        }).map(([name, value]) => (
+          <div key={name}>
+            <dt>{localize(name)}</dt>
+            <dd>{localize(value)}</dd>
+          </div>
+        )),
+      )}
+    </dl>
+  )
+}
+function OrderPrint({ order }) {
+  useLanguage()
+  return (
+    <article className="buyerOrderPrint">
+      <img src="/brand/logo.svg" alt="vCraft" width="145" height="40" />
+      <h1>
+        {t('buyerUpgrade.orderSlip')} {localize(order.code)}
+      </h1>
+      <p>{localize(order.rfq.title)}</p>
+      <OrderFacts order={order} />
+      <h2>{t('quotes.allocationByWorkshop')}</h2>
+      <DataTable
+        name={t('buyerUpgrade.orderAllocation')}
+        columns={[
+          t('quotes.workshop'),
+          t('quotes.quantity'),
+          t('quotes.unitPrice'),
+          t('quotes.subtotal'),
+        ]}
+        rows={order.tasks.map((task) => ({
+          id: task.id,
+          cells: [
+            task.workshop.name,
+            task.quantity,
+            currency(task.unitPrice),
+            currency(task.lineTotal),
+          ],
+        }))}
+      />
+    </article>
+  )
+}
 export function OrderDetail() {
   useLanguage()
   const { id } = useParams(),
@@ -423,59 +730,122 @@ export function OrderDetail() {
     <Resource state={state}>
       {(order) => (
         <>
-          <Link to={orderPath}>{t('quotes.myOrders')}</Link>
-          <header>
-            <p>
-              {localize(order.code)} · <Badge status={order.status} />
-            </p>
-            <h1>{localize(order.rfq.title)}</h1>
-            <Link to={rfqPath + '/' + order.rfq.id}>
-              {t('quotes.request')} {localize(order.rfq.code)}
-            </Link>
-          </header>
-          <section className="panel buyerCard">
-            <h2>{t('quotes.overallProgress')}</h2>
-            <Progress {...order.progress} unit={localize(order.rfq.unit)} />
-            <p>
-              {' '}
-              {t('quotes.totalAmount2')} <strong>{localize(currency(order.totalAmount))}</strong>
-            </p>
+          <div className="stack buyerOrderScreen">
+            <Link to={orderPath}>{t('quotes.myOrders')}</Link>
+            <header>
+              <p>
+                {localize(order.code)} · <Badge status={order.status} />
+              </p>
+              <h1>{localize(order.rfq.title)}</h1>
+              <Link to={rfqPath + '/' + order.rfq.id}>
+                {t('quotes.request')} {localize(order.rfq.code)}
+              </Link>
+            </header>
+            <section className="panel stack">
+              <h2>{t('buyerUpgrade.orderAndDeliveryInformation')}</h2>
+              <OrderFacts order={order} />
+              {localize(
+                order.deliveryWarning && (
+                  <p role="status">
+                    {localize(
+                      order.deliveryWarning === 'OVERDUE'
+                        ? t('buyerUpgrade.thisOrderIsPastItsDeliveryDeadline')
+                        : t('buyerUpgrade.thisOrderIsApproachingItsDeliveryDeadline'),
+                    )}
+                  </p>
+                ),
+              )}
+              <div>
+                <Button variant="secondary" onClick={() => window.print()}>
+                  {' '}
+                  {t('buyerUpgrade.printOrderSlip')}{' '}
+                </Button>
+              </div>
+            </section>
+            <section className="panel buyerCard">
+              <h2>{t('quotes.overallProgress')}</h2>
+              <p>{t('buyerUpgrade.production')}</p>
+              <Progress
+                {...order.progress}
+                unit={order.rfq.unit}
+                label={t('buyerUpgrade.overallProductionProgress')}
+              />
+              <p>{t('quotes.handover')}</p>
+              <Progress
+                {...order.handoverProgress}
+                unit={order.rfq.unit}
+                label={t('buyerUpgrade.overallHandoverProgress')}
+              />
+              {localize(!order.deliveredAt && <Receipt order={order} reload={state.reload} />)}
+            </section>
+            <h2>{t('quotes.progressByWorkshop')}</h2>
             {localize(
-              order.deliveredAt && (
-                <p>
-                  {t('quotes.receivedAt')} {localize(instant(order.deliveredAt))}
-                </p>
-              ),
+              order.tasks.map((t) => (
+                <article key={t.id} className="panel buyerCard">
+                  <h3>
+                    <Link to={'/xuong/' + t.workshop.slug}>{localize(t.workshop.name)}</Link>
+                  </h3>
+                  <p>
+                    <Badge status={t.status} /> {t('buyerUpgrade.productionDeadline')}
+                    {localize(' ')}
+                    {localize(t.completionAt ? instant(t.completionAt) : date(t.dueDate))}
+                  </p>
+                  <Progress
+                    completedQuantity={t.completedQuantity}
+                    quantity={t.quantity}
+                    unit={order.rfq.unit}
+                    label={localize(t('buyerUpgrade.productionProgress') + t.workshop.name)}
+                  />
+                  <dl className="buyerInfo">
+                    {localize(
+                      Object.entries({
+                        [t('quotes.unitPrice')]: currency(t.unitPrice),
+                        [t('quotes.subtotal')]: currency(t.lineTotal),
+                        [t('quotes.started')]: t.startedAt ? instant(t.startedAt) : '—',
+                        [t('quotes.completed2')]: t.completedAt ? instant(t.completedAt) : '—',
+                        [t('quotes.handover')]: t.handedOverAt ? instant(t.handedOverAt) : '—',
+                      }).map(([name, value]) => (
+                        <div key={name}>
+                          <dt>{localize(name)}</dt>
+                          <dd>{localize(value)}</dd>
+                        </div>
+                      )),
+                    )}
+                  </dl>
+                  {localize(
+                    t.productionOverdue && (
+                      <p>{t('buyerUpgrade.theProductionDeadlineHasPassed')}</p>
+                    ),
+                  )}
+                  {localize(
+                    t.status === 'COMPLETED' && (
+                      <p>{t('buyerUpgrade.productionIsCompleteAwaitingHandover')}</p>
+                    ),
+                  )}
+                  {localize(
+                    t.handoverTiming && (
+                      <p>
+                        {localize(
+                          t.handoverTiming === 'LATE'
+                            ? t('buyerUpgrade.handedOverAfterTheDeliveryDeadline')
+                            : t('buyerUpgrade.handedOverByTheDeliveryDeadline'),
+                        )}
+                      </p>
+                    ),
+                  )}
+                  {localize(t.progressNote && <p>{localize(t.progressNote)}</p>)}
+                  {localize(
+                    t.batchCode && (
+                      <Link to={'/truy-xuat/' + t.batchCode}>
+                        {t('quotes.batchJournal')} {localize(t.batchCode)}
+                      </Link>
+                    ),
+                  )}
+                </article>
+              )),
             )}
-            {localize(!order.deliveredAt && <Receipt order={order} reload={state.reload} />)}
-          </section>
-          <h2>{t('quotes.progressByWorkshop')}</h2>
-          {localize(
-            order.tasks.map((t) => (
-              <article key={t.id} className="panel buyerCard">
-                <h3>
-                  <Link to={'/xuong/' + t.workshop.slug}>{localize(t.workshop.name)}</Link>
-                </h3>
-                <p>
-                  <Badge status={t.status} /> {t('quotes.deliveryDeadline')}{' '}
-                  {localize(date(t.dueDate))}
-                </p>
-                <Progress
-                  completedQuantity={t.completedQuantity}
-                  quantity={t.quantity}
-                  unit={localize(order.rfq.unit)}
-                />
-                {localize(t.progressNote && <p>{localize(t.progressNote)}</p>)}
-                {localize(
-                  t.batchCode && (
-                    <Link to={'/truy-xuat/' + t.batchCode}>
-                      {t('quotes.batchJournal')} {localize(t.batchCode)}
-                    </Link>
-                  ),
-                )}
-              </article>
-            )),
-          )}
+          </div>
+          <OrderPrint order={order} />
         </>
       )}
     </Resource>
