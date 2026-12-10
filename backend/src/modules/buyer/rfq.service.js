@@ -3,6 +3,8 @@ import { checkDates, contact, draft } from './buyer.schema.js'
 
 export const transition = () =>
   new AppError(409, 'INVALID_TRANSITION', 'Trạng thái hiện tại không cho phép thao tác này.')
+// RFQ Ban quản lý còn phải xử lý: chờ xưởng báo giá hoặc chờ lập/gửi phương án.
+export const activeRfqStatuses = ['SENT', 'BIDDING']
 async function checkReference(repo, { categoryId, referenceProductId, referenceWorkshopSlug }) {
   if (referenceWorkshopSlug && !(await repo.checkWorkshop(referenceWorkshopSlug)))
     throw new AppError(400, 'VALIDATION_ERROR', 'Xưởng tham khảo không tồn tại.')
