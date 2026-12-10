@@ -13,6 +13,7 @@ export const planLabels = {
   REJECTED: 'Buyer đã từ chối',
 }
 const filters = [
+  ['ACTIVE', 'Đang xử lý'],
   ['BIDDING', labels.BIDDING],
   ['SENT', labels.SENT],
   ['ACCEPTED', labels.ACCEPTED],
@@ -34,7 +35,7 @@ export function nextStep(rfq) {
 
 export function AdminRfqList() {
   const [params] = useSearchParams()
-  const status = params.get('status') ?? 'BIDDING'
+  const status = params.get('status') ?? 'ACTIVE'
   const query = new URLSearchParams(params)
   if (status === 'all') query.delete('status')
   else query.set('status', status)
