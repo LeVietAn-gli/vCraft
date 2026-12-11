@@ -89,8 +89,13 @@ export function installPasswordReset(app, { db, mail, publicUrl, secure, cookieN
           link.href +
           '\n\nNếu bạn không gửi yêu cầu, hãy bỏ qua email này.',
       })
-    } catch {
-      console.error('vCraft: lỗi gửi email khôi phục.')
+    } catch (error) {
+      console.error('vCraft: lỗi gửi email khôi phục.', {
+        code: error?.code,
+        command: error?.command,
+        responseCode: error?.responseCode,
+        message: error?.message,
+      })
     }
   })
   app.post('/api/auth/reset-password', accessLimit(12), validate(reset), async (req, res) => {
