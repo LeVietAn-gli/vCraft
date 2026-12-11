@@ -27,8 +27,17 @@
   const database = connectDatabase(config.DATABASE_URL)
   const repository = workshopRepository(database)
   const uploadDirectory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
-  const media = createMedia(uploadDirectory, config.MAX_UPLOAD_MB)
-  const rfqMedia = createMedia(resolve(uploadDirectory, '.rfq'), config.MAX_UPLOAD_MB)
+  const media = createMedia(
+  uploadDirectory,
+  config.MAX_UPLOAD_MB,
+  { cloudinaryUrl: config.CLOUDINARY_URL },
+  )
+
+  const rfqMedia = createMedia(
+    resolve(uploadDirectory, '.rfq'),
+    config.MAX_UPLOAD_MB,
+    { cloudinaryUrl: config.CLOUDINARY_URL },
+  )
   const app = createApp({
     repository,
     trustProxy: config.TRUST_PROXY_HOPS,
