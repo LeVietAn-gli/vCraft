@@ -4,15 +4,26 @@ import { acceptInTransaction } from '../src/modules/buyer/orders.service.js'
 
 // Fixtures are inserted once. Re-running seed preserves decisions made during the demo.
 export async function seedBuyers(db, password) {
-  const hash =
-    password && Buffer.byteLength(password) <= 72
-      ? await bcrypt.hash(password, 12)
-      : 'DEMO_SESSION_ONLY'
+  if (
+    !password ||
+    password.length < 12 ||
+    Buffer.byteLength(password, 'utf8') > 72
+  ) {
+    throw new Error(
+      'VCRAFT_DEMO_PASSWORD phải có ít nhất 12 ký tự và không vượt quá 72 byte.',
+    )
+  }
+
+  const hash = await bcrypt.hash(password, 12)
+
   for (const index of [1, 2, 3]) {
     const email = 'buyer' + index + '@vcraft.local'
+
     await db.user.upsert({
       where: { email },
-      update: {},
+      update: {
+        passwordHash: hash,
+      },
       create: {
         email,
         role: 'BUYER',
