@@ -1,4 +1,3 @@
-
 import { Router } from 'express'
 import { z } from 'zod'
 import { AppError, validate } from '../../errors.js'
