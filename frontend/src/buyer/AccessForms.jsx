@@ -404,10 +404,10 @@ export function AccountForm({ register = false, demo = false }) {
           </div>
         ),
       )}
-      {localize(
-        !demo && import.meta.env.DEV && (
-          <Link to={'/dang-nhap/demo' + returnQuery}>{localize(t('auth.demoAccounts'))}</Link>
-        ),
+      {!demo && import.meta.env.DEV && (
+        <Link to={'/dang-nhap/demo' + returnQuery}>
+          {localize(t('auth.demoAccounts'))}
+        </Link>
       )}
     </Shell>
   )
