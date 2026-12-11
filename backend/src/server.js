@@ -64,7 +64,7 @@
           db: database,
           connectionString: config.DATABASE_URL,
           secret: config.SESSION_SECRET,
-          demoPassword: demo,
+          demoPassword: config.VCRAFT_DEMO_PASSWORD,
           secure: (config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL).startsWith('https://'),
           publicUrl: config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL,
           google: config.GOOGLE_CLIENT_ID && {
