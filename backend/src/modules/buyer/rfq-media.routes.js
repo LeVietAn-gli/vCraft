@@ -56,13 +56,12 @@ export function rfqMediaRoutes(db, media) {
       select: { imageUrl: true, thumbUrl: true },
     })
     if (!image) throw notFound()
-    res.sendFile(
-      media.filename(req.validated.query.thumbnail ? image.thumbUrl : image.imageUrl),
-      { cacheControl: false },
-      (error) => {
-        if (error) next(error.code === 'ENOENT' ? notFound() : error)
-      },
-    )
+    const url = req.validated.query.thumbnail
+      ? image.thumbUrl
+      : image.imageUrl
+
+    res.set('Cache-Control', 'private, no-store')
+    await media.send(url, res)
   })
   router.post(
     basePath,
