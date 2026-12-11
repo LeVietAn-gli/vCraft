@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { OAuth2Client } from 'google-auth-library'
-import nodemailer from 'nodemailer'
+import { Resend } from 'resend'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { AppError, validate } from '../../errors.js'
@@ -53,21 +53,27 @@ const accessLimit = (limit) =>
     message: { error: { code: 'TOO_MANY_ATTEMPTS', message: 'Vui lòng thử lại sau.' } },
   })
 
+
 export function installPasswordReset(app, { db, mail, publicUrl, secure, cookieName }) {
-  const transport =
-    mail &&
-    nodemailer.createTransport(mail.url, {
-      connectionTimeout: 8000,
-      socketTimeout: 15000,
-    })
+  const resend = mail?.apiKey ? new Resend(mail.apiKey) : null
+
   const resetEnabled = () => {
-    if (!transport) throw new AppError(503, 'RESET_UNAVAILABLE', 'Chưa cấu hình email khôi phục.')
+    if (!resend || !mail?.from) {
+      throw new AppError(
+        503,
+        'RESET_UNAVAILABLE',
+        'Chưa cấu hình email khôi phục.',
+      )
+    }
   }
+
   app.post('/api/auth/forgot-password', accessLimit(8), validate(forgot), async (req, res) => {
     resetEnabled()
     res.sendStatus(204)
+
     try {
       const token = randomToken()
+
       const changed = await db.user.updateMany({
         where: {
           email: req.validated.body.email,
@@ -75,12 +81,18 @@ export function installPasswordReset(app, { db, mail, publicUrl, secure, cookieN
           googleSubject: null,
           NOT: { email: { endsWith: '@vcraft.local' } },
         },
-        data: { resetDigest: digest(token), resetExpiresAt: new Date(Date.now() + 30 * 60_000) },
+        data: {
+          resetDigest: digest(token),
+          resetExpiresAt: new Date(Date.now() + 30 * 60_000),
+        },
       })
+
       if (!changed.count) return
+
       const link = new URL('/dat-lai-mat-khau', publicUrl)
       link.hash = new URLSearchParams({ token }).toString()
-      await transport.sendMail({
+
+      const { error } = await resend.emails.send({
         from: mail.from,
         to: req.validated.body.email,
         subject: 'Đặt lại mật khẩu vCraft',
@@ -89,15 +101,17 @@ export function installPasswordReset(app, { db, mail, publicUrl, secure, cookieN
           link.href +
           '\n\nNếu bạn không gửi yêu cầu, hãy bỏ qua email này.',
       })
+
+      if (error) throw error
     } catch (error) {
-      console.error('vCraft: lỗi gửi email khôi phục.', {
-        code: error?.code,
-        command: error?.command,
-        responseCode: error?.responseCode,
+      console.error('vCraft: lỗi gửi email khôi phục qua Resend.', {
+        name: error?.name,
+        statusCode: error?.statusCode,
         message: error?.message,
       })
     }
   })
+
   app.post('/api/auth/reset-password', accessLimit(12), validate(reset), async (req, res) => {
     resetEnabled()
     const { token, password } = req.validated.body

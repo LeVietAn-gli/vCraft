@@ -26,14 +26,8 @@ const authSettings = {
   GOOGLE_CLIENT_SECRET: configured,
   TURNSTILE_SITE_KEY: configured,
   TURNSTILE_SECRET_KEY: configured,
-  SMTP_URL: z.preprocess(
-    (value) => (value === '' ? undefined : value),
-    z
-      .url()
-      .regex(/^smtps?:\/\//)
-      .optional(),
-  ),
-  SMTP_FROM: configured,
+  RESEND_API_KEY: configured,
+  RESEND_FROM_EMAIL: configured,
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 }
 
@@ -66,7 +60,7 @@ export function readConfig() {
   for (const [first, second] of [
     ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
     ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
-    ['SMTP_URL', 'SMTP_FROM'],
+    ['RESEND_API_KEY', 'RESEND_FROM_EMAIL'],
   ]) {
     if (Boolean(values[first]) !== Boolean(values[second]))
       throw new Error('Cấu hình đồng thời ' + first + ' và ' + second)

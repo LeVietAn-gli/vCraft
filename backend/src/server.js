@@ -75,7 +75,10 @@
             siteKey: config.TURNSTILE_SITE_KEY,
             secret: config.TURNSTILE_SECRET_KEY,
           },
-          mail: config.SMTP_URL && { url: config.SMTP_URL, from: config.SMTP_FROM },
+          mail: config.RESEND_API_KEY && {
+            apiKey: config.RESEND_API_KEY,
+            from: config.RESEND_FROM_EMAIL,
+          },
         })
       else {
         app.get('/api/auth/me', (_req, res) =>
