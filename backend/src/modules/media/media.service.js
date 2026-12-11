@@ -205,6 +205,10 @@ export function createMedia(directory, maxMb, { cloudinaryUrl } = {}) {
     const output = []
 
     try {
+      if (!useCloudinary) {
+        await mkdir(directory, { recursive: true })
+      }
+
       for (const file of files) {
         const source = sharp(file.path, {
           failOn: 'warning',
