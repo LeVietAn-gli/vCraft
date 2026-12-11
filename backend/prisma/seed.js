@@ -10,7 +10,14 @@ import { seedAdminOrders } from './admin-order-seed.js'
 import { newsPhotos, seedNews } from './news-seed.js'
 
 const config = readConfig()
-if (config.NODE_ENV === 'production') throw new Error('Seed chỉ dành cho database demo.')
+if (
+  config.NODE_ENV === 'production' &&
+  process.env.ALLOW_PRODUCTION_SEED !== 'YES_I_UNDERSTAND'
+) {
+  throw new Error(
+    'Seed production cần xác nhận ALLOW_PRODUCTION_SEED.',
+  )
+}
 const db = connectDatabase(config.DATABASE_URL)
 const directory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
 const media = createMedia(
