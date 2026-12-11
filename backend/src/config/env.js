@@ -43,7 +43,10 @@ export function readConfig() {
     .object({
       ...authSettings,
       DATABASE_URL: z.string().regex(/^postgres(?:ql)?:\/\//),
-      CLOUDINARY_URL: z.string().startsWith('cloudinary://').optional(),
+      CLOUDINARY_URL: z.preprocess(
+        (value) => (value === '' ? undefined : value),
+        z.string().regex(/^cloudinary:\/\//).optional(),
+      ),
       APP_PUBLIC_URL: httpOrigin,
       CLIENT_ORIGIN: httpOrigin.optional(),
       UPLOAD_DIR: z.string().min(1).default('./uploads'),

@@ -1,9 +1,10 @@
 
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
 import { join } from 'node:path'
-import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { Readable } from 'node:stream'
 import { v2 as cloudinary } from 'cloudinary'
 import multer from 'multer'
 import sharp from 'sharp'
@@ -18,81 +19,34 @@ const invalidImage = () =>
     'Chọn ảnh JPEG, PNG hoặc WebP tĩnh hợp lệ.',
   )
 
-const missingImage = () =>
-  new AppError(404, 'NOT_FOUND', 'Không tìm thấy ảnh.')
-
 export const imageName = /^[a-f0-9-]{36}(?:_thumb)?\.webp$/
 
-function configureCloudinary(connectionString) {
-  if (!connectionString) return false
-
-  const url = new URL(connectionString)
-
-  if (
-    url.protocol !== 'cloudinary:' ||
-    !url.username ||
-    !url.password ||
-    !url.hostname
-  ) {
-    throw new Error('CLOUDINARY_URL không hợp lệ.')
-  }
-
-  cloudinary.config({
-    cloud_name: url.hostname,
-    api_key: decodeURIComponent(url.username),
-    api_secret: decodeURIComponent(url.password),
-    secure: true,
-  })
-
-  return true
-}
-
-function getPublicId(url) {
-  if (
-    typeof url !== 'string' ||
-    !url.startsWith('/uploads/')
-  ) {
-    return null
-  }
-
-  const name = url.slice('/uploads/'.length)
-  if (!imageName.test(name)) return null
-
-  return 'vcraft/' + name.slice(0, -'.webp'.length)
-}
-
-function uploadToCloudinary(buffer, publicId) {
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      {
-        resource_type: 'image',
-        type: 'authenticated',
-        public_id: publicId,
-        format: 'webp',
-        overwrite: false,
-      },
-      (error, result) => {
-        if (error) return reject(error)
-        if (!result) {
-          return reject(new Error('Cloudinary không trả kết quả upload.'))
-        }
-        resolve(result)
-      },
-    )
-
-    stream.on('error', reject)
-    Readable.from([buffer]).pipe(stream)
-  })
-}
-
-export function createMedia(directory, maxMb, options = {}) {
-  const useCloudinary = configureCloudinary(options.cloudinaryUrl)
+export function createMedia(directory, maxMb, { cloudinaryUrl } = {}) {
   const staging = join(directory, '.staging')
+  const useCloudinary = Boolean(cloudinaryUrl)
+
+  if (useCloudinary) {
+    const url = new URL(cloudinaryUrl)
+
+    if (url.protocol !== 'cloudinary:') {
+      throw new Error('CLOUDINARY_URL không hợp lệ.')
+    }
+
+    cloudinary.config({
+      cloud_name: url.hostname,
+      api_key: decodeURIComponent(url.username),
+      api_secret: decodeURIComponent(url.password),
+      secure: true,
+    })
+  }
 
   const uploader = multer({
     storage: multer.diskStorage({
-      destination: (req, _file, done) => done(null, req.staging),
-      filename: (_req, _file, done) => done(null, randomUUID()),
+      destination: (req, _file, done) =>
+        done(null, req.staging),
+
+      filename: (_req, _file, done) =>
+        done(null, randomUUID()),
     }),
     limits: {
       fileSize: maxMb * 1024 * 1024,
@@ -109,61 +63,142 @@ export function createMedia(directory, maxMb, options = {}) {
       : uploader.array('images', 10)
 
     return async (req, res) => {
-      await mkdir(staging, { recursive: true, mode: 0o700 })
-      req.staging = await mkdtemp(join(staging, 'request-'))
+      await mkdir(staging, {
+        recursive: true,
+        mode: 0o700,
+      })
+
+      req.staging = await mkdtemp(
+        join(staging, 'request-'),
+      )
 
       try {
-        await new Promise((resolve, reject) => {
+        await new Promise((resolve, reject) =>
           parse(req, res, (error) =>
             error ? reject(error) : resolve(),
-          )
-        })
+          ),
+        )
 
         await handler(req, res)
       } finally {
         await rm(req.staging, {
           recursive: true,
           force: true,
-        }).catch((error) => {
-          console.error({ code: error.code })
-        })
+        }).catch((error) =>
+          console.error({ code: error.code }),
+        )
       }
     }
   }
 
-  const filename = (url) =>
-    join(directory, url.slice('/uploads/'.length))
+  function validateUrl(url) {
+    return (
+      typeof url === 'string' &&
+      url.startsWith('/uploads/') &&
+      imageName.test(url.slice('/uploads/'.length))
+    )
+  }
+
+  function filename(url) {
+    if (!validateUrl(url)) {
+      throw new AppError(
+        400,
+        'INVALID_IMAGE_URL',
+        'Đường dẫn ảnh không hợp lệ.',
+      )
+    }
+
+    return join(
+      directory,
+      url.slice('/uploads/'.length),
+    )
+  }
+
+  function publicId(url) {
+    if (!validateUrl(url)) {
+      throw new AppError(
+        400,
+        'INVALID_IMAGE_URL',
+        'Đường dẫn ảnh không hợp lệ.',
+      )
+    }
+
+    const name = url.slice('/uploads/'.length)
+    return 'vcraft/' + name.slice(0, -'.webp'.length)
+  }
+
+  async function uploadCloudinary(buffer, url) {
+    const id = publicId(url)
+
+    return await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          public_id: id,
+          resource_type: 'image',
+          type: 'authenticated',
+          format: 'webp',
+          overwrite: false,
+          unique_filename: false,
+        },
+        (error, result) => {
+          if (error) reject(error)
+          else resolve(result)
+        },
+      )
+
+      stream.end(buffer)
+    })
+  }
 
   async function clean(urls) {
     for (const url of urls) {
-      const publicId = getPublicId(url)
-      if (!publicId) continue
+      if (!validateUrl(url)) continue
 
       try {
         if (useCloudinary) {
-          await cloudinary.uploader.destroy(publicId, {
-            resource_type: 'image',
-            type: 'authenticated',
-            invalidate: true,
-          })
+          await cloudinary.uploader.destroy(
+            publicId(url),
+            {
+              resource_type: 'image',
+              type: 'authenticated',
+              invalidate: true,
+            },
+          )
         } else {
-          await rm(filename(url), { force: true })
+          await rm(filename(url), {
+            force: true,
+          })
         }
       } catch (error) {
-        console.error('MEDIA_CLEAN_FAILED', {
-          code: error.code ?? 'CLOUDINARY_ERROR',
+        console.error('Không thể xóa ảnh:', {
+          url,
+          message: error.message,
         })
       }
     }
   }
 
-  async function upload(files, { certificate = false } = {}, persist) {
+  async function upload(
+    files,
+    { certificate = false } = {},
+    persist,
+  ) {
     if (!files.length) {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
         'Chọn ít nhất một ảnh.',
       )
+    }
+
+    if (typeof persist !== 'function') {
+      throw new Error('Thiếu hàm lưu dữ liệu ảnh.')
+    }
+
+    if (!useCloudinary) {
+      await mkdir(directory, {
+        recursive: true,
+      })
     }
 
     const written = []
@@ -180,7 +215,9 @@ export function createMedia(directory, maxMb, options = {}) {
           limitInputPixels: 24_000_000,
         })
 
-        const metadata = await source.metadata().catch(() => null)
+        const metadata = await source
+          .metadata()
+          .catch(() => null)
 
         if (
           !metadata ||
@@ -214,29 +251,38 @@ export function createMedia(directory, maxMb, options = {}) {
                 fit: 'inside',
                 withoutEnlargement: true,
               })
-              .webp({ quality: width === 400 ? 75 : 84 })
+              .webp({
+                quality: width === 400 ? 75 : 84,
+              })
               .timeout({ seconds: 20 })
               .toBuffer()
           } catch (error) {
-            if (['ENOSPC', 'EACCES', 'EIO'].includes(error.code)) {
+            if (
+              ['ENOSPC', 'EACCES', 'EIO'].includes(
+                error.code,
+              )
+            ) {
               throw error
             }
+
             throw invalidImage()
           }
 
-          written.push(url)
-
           if (useCloudinary) {
-            await uploadToCloudinary(
-              buffer,
-              getPublicId(url),
-            )
+            await uploadCloudinary(buffer, url)
           } else {
-            await sharp(buffer).toFile(filename(url))
+            await sharp(buffer).toFile(
+              filename(url),
+            )
           }
+
+          written.push(url)
         }
 
-        output.push({ imageUrl, thumbUrl })
+        output.push({
+          imageUrl,
+          thumbUrl,
+        })
       }
 
       return await persist(output)
@@ -247,67 +293,52 @@ export function createMedia(directory, maxMb, options = {}) {
   }
 
   async function send(url, res) {
-    const publicId = getPublicId(url)
-    if (!publicId) throw missingImage()
+    if (!validateUrl(url)) {
+      throw new AppError(
+        404,
+        'NOT_FOUND',
+        'Không tìm thấy ảnh.',
+      )
+    }
+
+    res.setHeader('Content-Type', 'image/webp')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
 
     if (!useCloudinary) {
-      await new Promise((resolve, reject) => {
-        res.sendFile(
-          filename(url),
-          { cacheControl: false },
-          (error) => {
-            if (!error) return resolve()
-            if (error.code === 'ENOENT') {
-              return reject(missingImage())
-            }
-            reject(error)
-          },
-        )
-      })
+      await pipeline(
+        createReadStream(filename(url)),
+        res,
+      )
       return
     }
 
-    const signedUrl = cloudinary.url(publicId, {
-      resource_type: 'image',
-      type: 'authenticated',
-      sign_url: true,
-      secure: true,
-      format: 'webp',
+    const signedUrl = cloudinary.url(
+      publicId(url),
+      {
+        resource_type: 'image',
+        type: 'authenticated',
+        format: 'webp',
+        sign_url: true,
+        secure: true,
+      },
+    )
+
+    const response = await fetch(signedUrl, {
+      signal: AbortSignal.timeout(30000),
     })
 
-    let response
-
-    try {
-      response = await fetch(signedUrl, {
-        signal: AbortSignal.timeout(20000),
-      })
-    } catch {
-      throw new AppError(
-        502,
-        'MEDIA_UNAVAILABLE',
-        'Không thể kết nối dịch vụ lưu trữ ảnh.',
-      )
-    }
-
-    if (response.status === 404 || response.status === 401) {
-      await response.body?.cancel()
-      throw missingImage()
-    }
-
     if (!response.ok || !response.body) {
-      await response.body?.cancel()
       throw new AppError(
         502,
-        'MEDIA_UNAVAILABLE',
-        'Không thể tải ảnh từ dịch vụ lưu trữ.',
+        'IMAGE_DELIVERY_FAILED',
+        'Không thể tải ảnh từ Cloudinary.',
       )
     }
 
-    res.set('Content-Type', 'image/webp')
-    res.set('Cache-Control', 'private, no-store')
-    res.set('X-Content-Type-Options', 'nosniff')
-
-    await pipeline(Readable.fromWeb(response.body), res)
+    await pipeline(
+      Readable.fromWeb(response.body),
+      res,
+    )
   }
 
   return {

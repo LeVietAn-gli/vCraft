@@ -32,6 +32,7 @@
   config.MAX_UPLOAD_MB,
   { cloudinaryUrl: config.CLOUDINARY_URL },
   )
+
   const rfqMedia = createMedia(
     resolve(uploadDirectory, '.rfq'),
     config.MAX_UPLOAD_MB,
