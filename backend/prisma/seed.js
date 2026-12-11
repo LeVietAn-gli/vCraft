@@ -13,7 +13,11 @@ const config = readConfig()
 if (config.NODE_ENV === 'production') throw new Error('Seed chỉ dành cho database demo.')
 const db = connectDatabase(config.DATABASE_URL)
 const directory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
-const media = createMedia(directory, config.MAX_UPLOAD_MB)
+const media = createMedia(
+  directory,
+  config.MAX_UPLOAD_MB,
+  { cloudinaryUrl: config.CLOUDINARY_URL },
+)
 function imagePath(name) {
   return fileURLToPath(new URL('../../frontend/public/images/' + name + '.webp', import.meta.url))
 }
