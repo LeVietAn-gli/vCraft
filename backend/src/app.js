@@ -61,9 +61,7 @@ export function createApp({
     const url = '/uploads/' + name
     if (!imageName.test(name) || !(await repository.canReadMedia(url, req.user))) throw missing()
     res.set('Cache-Control', 'private, no-store')
-    res.sendFile(media.filename(url), { cacheControl: false }, (error) => {
-      if (error) next(error.code === 'ENOENT' ? missing() : error)
-    })
+    await media.send(url, res)
   })
   app.use(['/api', '/uploads'], () => {
     throw missing()
