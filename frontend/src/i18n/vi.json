@@ -900,5 +900,27 @@
     "back": "Về đăng nhập",
     "unavailable": "Chưa cấu hình email khôi phục.",
     "mismatch": "Hai mật khẩu mới chưa khớp."
+  },
+  "taskBatch": {
+    "title": "Lô sản xuất của nhiệm vụ",
+    "hint": "Chọn lô của xưởng đang thực hiện nhiệm vụ này. Người mua chỉ thấy nhật ký và QR khi lô được công khai.",
+    "select": "Chọn lô sản xuất",
+    "none": "Chưa gắn lô",
+    "save": "Lưu lô cho nhiệm vụ",
+    "saved": "Đã lưu lô cho nhiệm vụ.",
+    "public": "Công khai",
+    "private": "Nội bộ",
+    "cancelled": "Đã hủy",
+    "privateHint": "Lô đang để nội bộ. Mở quản lý lô và bật “Công khai truy xuất” nếu muốn người mua xem nhật ký và QR.",
+    "manage": "Quản lý lô và nhật ký",
+    "create": "Tạo lô mới",
+    "empty": "Xưởng chưa có lô ở trang này. Bạn có thể tạo lô mới rồi quay lại nhiệm vụ để chọn.",
+    "refresh": "Tải lại danh sách lô",
+    "locked": "Nhiệm vụ đã bàn giao hoặc đơn đã kết thúc, không thể thay đổi lô.",
+    "changed": "Lô đã được thay đổi. Hãy tải lại nhiệm vụ.",
+    "reload": "Tải lại nhiệm vụ",
+    "cancelledError": "Không thể gắn lô đã hủy vào nhiệm vụ.",
+    "lockedError": "Không thể đổi lô sau khi bàn giao nhiệm vụ.",
+    "missingError": "Không tìm thấy lô của xưởng."
   }
 }
