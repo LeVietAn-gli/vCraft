@@ -1,3 +1,4 @@
+import { TaskBatch } from './TaskBatch.jsx'
 import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
@@ -211,6 +212,16 @@ function TaskProgress({ initial }) {
           ),
         )}
       </section>
+      <TaskBatch
+        key={task.batch?.id ?? 'unlinked'}
+        task={task}
+        busy={busy}
+        setBusy={setBusy}
+        onChange={(data) => {
+          setTask((current) => ({ ...current, batch: data.batch }))
+          setNotice(t('taskBatch.saved'))
+        }}
+      />
     </>
   )
 }

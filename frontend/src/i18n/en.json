@@ -900,5 +900,27 @@
     "back": "Back to sign-in",
     "unavailable": "Password recovery email has not been configured.",
     "mismatch": "The new passwords do not match."
+  },
+  "taskBatch": {
+    "title": "Production batch for this task",
+    "hint": "Choose the workshop batch used for this task. Buyers can view the journal and QR only when the batch is public.",
+    "select": "Select a production batch",
+    "none": "No batch linked",
+    "save": "Save task batch",
+    "saved": "Task batch saved.",
+    "public": "Public",
+    "private": "Private",
+    "cancelled": "Cancelled",
+    "privateHint": "This batch is private. Open batch management and enable public traceability to let buyers view the journal and QR.",
+    "manage": "Manage batch and journal",
+    "create": "Create a batch",
+    "empty": "No batches on this page. You can create a batch, then return to this task to select it.",
+    "refresh": "Refresh batches",
+    "locked": "The task has been handed over or the order has ended. Its batch cannot be changed.",
+    "changed": "The batch has changed. Reload the task.",
+    "reload": "Reload task",
+    "cancelledError": "A cancelled batch cannot be linked to a task.",
+    "lockedError": "The batch cannot be changed after task handover.",
+    "missingError": "The workshop batch could not be found."
   }
 }

@@ -44,7 +44,7 @@ function destination(role, next, origin) {
 }
 
 export function installGoogle(app, { db, google, publicUrl, login }) {
-  const callback = new URL('/api/auth/google/callback', publicUrl).href
+  const callback = google ? new URL('/api/auth/google/callback', publicUrl).href : null
   const client =
     google &&
     (google.client ??
