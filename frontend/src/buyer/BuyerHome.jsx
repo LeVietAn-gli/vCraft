@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
@@ -23,7 +24,7 @@ function WorkLinks({ rows, label, orders }) {
         {localize(
           rows.map((row) => (
             <li key={row.id}>
-              <Link to={(orders ? orderPath : rfqPath) + '/' + row.id}>
+              <Link className={linkStyles.title} to={(orders ? orderPath : rfqPath) + '/' + row.id}>
                 {localize(row.code)} · {localize(row.rfq?.title ?? row.title)}
               </Link>
             </li>
@@ -82,7 +83,7 @@ export function BuyerDashboard() {
                 {localize(
                   data.recentRfqs.map((row) => (
                     <div key={row.id} className="actions">
-                      <Link to={rfqPath + '/' + row.id}>
+                      <Link className={linkStyles.title} to={rfqPath + '/' + row.id}>
                         {localize(row.code)} · {localize(row.title)}
                       </Link>
                       <Badge status={row.status} />
@@ -99,7 +100,7 @@ export function BuyerDashboard() {
                   data.activeOrders.map((order) => (
                     <article key={order.id} className="panel">
                       <h3>
-                        <Link to={orderPath + '/' + order.id}>
+                        <Link className={linkStyles.title} to={orderPath + '/' + order.id}>
                           {localize(order.code)} · {localize(order.rfq.title)}
                         </Link>
                       </h3>
@@ -197,7 +198,10 @@ export function BuyerNotifications() {
                     <time dateTime={at}>{localize(instant(at))}</time>
                     {localize(workshop && ' · ' + workshop)}
                   </p>
-                  <Link to={order ? orderPath + '/' + order.id : rfqPath + '/' + rfq.id}>
+                  <Link
+                    className={linkStyles.title}
+                    to={order ? orderPath + '/' + order.id : rfqPath + '/' + rfq.id}
+                  >
                     {localize(
                       order ? order.code + ' · ' + order.rfq.title : rfq.code + ' · ' + rfq.title,
                     )}

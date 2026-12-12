@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -336,7 +337,9 @@ function Detail({ rfq, path, notify, reload }) {
   return (
     <>
       <p>
-        <Link to={adminRfqPath}>{t('quotes.requestList')}</Link>
+        <Link className={linkStyles.back} to={adminRfqPath}>
+          {t('quotes.requestList')}
+        </Link>
       </p>
       <header className="stack">
         <p>

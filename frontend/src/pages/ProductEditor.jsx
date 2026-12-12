@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { ROUTES } from '../routing/paths.js'
 import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Tải dữ liệu, lưu hoặc xóa sản phẩm và điều phối form với album.
@@ -67,7 +68,9 @@ function ProductWorkspace({ initial, workshop }) {
   return (
     <div className="container narrow section stack">
       <p>
-        <Link to={editorPath}>{t('products.backToWorkshopProducts')}</Link>
+        <Link className={linkStyles.back} to={editorPath}>
+          {t('products.backToWorkshopProducts')}
+        </Link>
       </p>
       <h1>{localize(product ? product.name : t('products.addProduct'))}</h1>
       {localize(

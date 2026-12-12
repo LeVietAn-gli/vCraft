@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { ProductionTimeline } from '../components/ProductionTimeline.jsx'
 import { useParams, Link } from 'react-router-dom'
@@ -14,7 +15,10 @@ function WorkshopProducts({ slug }) {
       <Resource state={state}>
         {(entries) => <CardGrid entries={entries} type="product" />}
       </Resource>
-      <Link to={'/kham-pha?' + new URLSearchParams({ workshop: slug })}>
+      <Link
+        className={linkStyles.action}
+        to={'/kham-pha?' + new URLSearchParams({ workshop: slug })}
+      >
         {' '}
         {t('common.viewAllWorkshopProducts')}{' '}
       </Link>
@@ -35,7 +39,10 @@ export function Workshop() {
               <h1>{localize(data.name)}</h1>
               <p>{localize(data.address)}</p>
               <p>{localize(data.description)}</p>
-              <Link to={'/buyer/moi?' + new URLSearchParams({ xuong: data.slug })}>
+              <Link
+                className={linkStyles.action}
+                to={'/buyer/moi?' + new URLSearchParams({ xuong: data.slug })}
+              >
                 {' '}
                 {t('common.requestAQuoteFromThisWorkshop')}{' '}
               </Link>
@@ -82,7 +89,7 @@ export function Workshop() {
                     {localize(
                       data.certificates.map((entry) => (
                         <li key={entry.id}>
-                          <a href={entry.fileUrl}>
+                          <a className={linkStyles.document} href={entry.fileUrl}>
                             {localize(entry.title)} · {localize(entry.issuer)}
                           </a>
                         </li>
@@ -101,7 +108,9 @@ export function Workshop() {
                     {localize(
                       data.batches.map((batch) => (
                         <li key={batch.batchCode}>
-                          <Link to={'/truy-xuat/' + batch.batchCode}>{localize(batch.name)}</Link>
+                          <Link className={linkStyles.trace} to={'/truy-xuat/' + batch.batchCode}>
+                            {localize(batch.name)}
+                          </Link>
                         </li>
                       )),
                     )}
@@ -131,7 +140,9 @@ export function Trace() {
           )}
         </h1>
         <p>{t('common.checkTheCodeOnTheProductLabelOrContact')}</p>
-        <Link to="/">{t('nav.backToHome')}</Link>
+        <Link className={linkStyles.back} to="/">
+          {t('nav.backToHome')}
+        </Link>
       </div>
     )
   return (
@@ -145,7 +156,9 @@ export function Trace() {
               </p>
               <h1>{localize(batch.name)}</h1>
               {localize(batch.description && <p>{localize(batch.description)}</p>)}
-              <Link to={'/xuong/' + batch.workshop.slug}>{localize(batch.workshop.name)}</Link>
+              <Link className={linkStyles.entity} to={'/xuong/' + batch.workshop.slug}>
+                {localize(batch.workshop.name)}
+              </Link>
               {localize(batch.workshop.address && <p>{localize(batch.workshop.address)}</p>)}
             </header>
             <p>
@@ -175,7 +188,7 @@ export function Trace() {
                 {localize(
                   batch.products.map(({ product: item, quantity }) => (
                     <li key={item.slug}>
-                      <Link to={'/san-pham/' + item.slug}>
+                      <Link className={linkStyles.title} to={'/san-pham/' + item.slug}>
                         {localize(
                           item.thumbUrl && (
                             <img src={item.thumbUrl} alt="" loading="lazy" width="64" height="64" />

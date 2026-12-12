@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { MediaUpload } from '../components/MediaUpload.jsx'
 import { useCallback, useRef, useState } from 'react'
@@ -467,7 +468,7 @@ function Editor({ initial, categories }) {
           {localize(
             workshop.certificates.map((entry) => (
               <div className="actions" key={entry.id}>
-                <a href={entry.fileUrl}>
+                <a className={linkStyles.document} href={entry.fileUrl}>
                   {localize(entry.title)} · {localize(entry.issuer)}
                 </a>
                 {localize(

@@ -11,21 +11,12 @@ import { seedAdminOrders } from './admin-order-seed.js'
 import { newsPhotos, seedNews } from './news-seed.js'
 
 const config = readConfig()
-if (
-  config.NODE_ENV === 'production' &&
-  process.env.ALLOW_PRODUCTION_SEED !== 'YES_I_UNDERSTAND'
-) {
-  throw new Error(
-    'Seed production cần xác nhận ALLOW_PRODUCTION_SEED.',
-  )
+if (config.NODE_ENV === 'production' && process.env.ALLOW_PRODUCTION_SEED !== 'YES_I_UNDERSTAND') {
+  throw new Error('Seed production cần xác nhận ALLOW_PRODUCTION_SEED.')
 }
 const db = connectDatabase(config.DATABASE_URL)
 const directory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
-const media = createMedia(
-  directory,
-  config.MAX_UPLOAD_MB,
-  { cloudinaryUrl: config.CLOUDINARY_URL },
-)
+const media = createMedia(directory, config.MAX_UPLOAD_MB, { cloudinaryUrl: config.CLOUDINARY_URL })
 function imagePath(name) {
   return fileURLToPath(new URL('../../frontend/public/images/' + name + '.webp', import.meta.url))
 }
@@ -34,18 +25,11 @@ function image(name, persist) {
   return media.upload([{ path: imagePath(name) }], {}, ([files]) => persist(files))
 }
 
-
 async function user(account, fullName, role) {
   const email = account + '@vcraft.local'
   const password = config.VCRAFT_DEMO_PASSWORD
-  if (
-    !password ||
-    password.length < 12 ||
-    Buffer.byteLength(password, 'utf8') > 72
-  ) {
-    throw new Error(
-      'VCRAFT_DEMO_PASSWORD phải có ít nhất 12 ký tự và không vượt quá 72 byte.',
-    )
+  if (!password || password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
+    throw new Error('VCRAFT_DEMO_PASSWORD phải có ít nhất 12 ký tự và không vượt quá 72 byte.')
   }
 
   const passwordHash = await bcrypt.hash(password, 12)
@@ -69,7 +53,6 @@ async function user(account, fullName, role) {
 
   return row
 }
-
 
 async function seedBatch(spec, workshopId, ownerId, products) {
   const batch = await db.productionBatch.upsert({

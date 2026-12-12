@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -321,7 +322,9 @@ function RequestForm({
           <p role="status">
             {' '}
             {t('buyerUpgrade.draftSaved')}{' '}
-            <Link to={rfqPath + '/' + savedId}>{t('buyerUpgrade.viewDraft')}</Link>
+            <Link className={linkStyles.action} to={rfqPath + '/' + savedId}>
+              {t('buyerUpgrade.viewDraft')}
+            </Link>
           </p>
         ),
       )}
@@ -528,7 +531,9 @@ export function RfqHandoff() {
     ref = query.get('referenceProductId')
   return (
     <div className="narrow stack">
-      <Link to={rfqPath}>{t('quotes.myRequests')}</Link>
+      <Link className={linkStyles.back} to={rfqPath}>
+        {t('quotes.myRequests')}
+      </Link>
       <h1>{localize(id ? t('quotes.editRequest') : t('quotes.createAQuoteRequest'))}</h1>
       {localize(state?.notice && <p role="status">{localize(state.notice)}</p>)}
       {localize(

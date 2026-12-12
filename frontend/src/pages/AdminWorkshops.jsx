@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useRef, useState } from 'react'
@@ -200,7 +201,9 @@ export function AdminWorkshopList() {
                       <StatusBadge status={row.status} />
                     </p>
                     <h2>
-                      <Link to={adminWorkshopPath + '/' + row.id}>{localize(row.name)}</Link>
+                      <Link className={linkStyles.title} to={adminWorkshopPath + '/' + row.id}>
+                        {localize(row.name)}
+                      </Link>
                     </h2>
                     <p>
                       {localize(row.owner.fullName)} · {localize(row.address)}
@@ -244,7 +247,7 @@ export function AdminWorkshopDetail() {
       {(data) => (
         <article className="stack">
           <p>
-            <Link to={adminWorkshopPath + '?status=' + data.status}>
+            <Link className={linkStyles.back} to={adminWorkshopPath + '?status=' + data.status}>
               {t('craftVillage.profileList')}
             </Link>
           </p>
@@ -279,12 +282,16 @@ export function AdminWorkshopDetail() {
             <h2>{t('craftVillage.workshopOwner')}</h2>
             <p>{localize(data.owner.fullName)}</p>
             <p>
-              <a href={'mailto:' + data.owner.email}>{localize(data.owner.email)}</a>
+              <a className={linkStyles.contact} href={'mailto:' + data.owner.email}>
+                {localize(data.owner.email)}
+              </a>
               {localize(
                 data.owner.phone && (
                   <>
                     {localize(' · ')}
-                    <a href={'tel:' + data.owner.phone}>{localize(data.owner.phone)}</a>
+                    <a className={linkStyles.contact} href={'tel:' + data.owner.phone}>
+                      {localize(data.owner.phone)}
+                    </a>
                   </>
                 ),
               )}
@@ -334,7 +341,12 @@ export function AdminWorkshopDetail() {
                   {localize(
                     data.certificates.map((entry) => (
                       <li key={entry.id}>
-                        <a href={entry.fileUrl} target="_blank" rel="noreferrer">
+                        <a
+                          className={linkStyles.document}
+                          href={entry.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
                           {localize(entry.title)} · {localize(entry.issuer)}
                         </a>
                         {localize(

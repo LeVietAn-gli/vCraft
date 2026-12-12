@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Xem, tải PNG/SVG và in một nhãn QR của lô.
 // Ai gọi file này: Route QR trong khu vực nghệ nhân.
@@ -72,8 +73,14 @@ function Label({ batch }) {
               </Button>
             ),
           )}
-          <a href={url + '?format=png&download=1'}>{t('common.downloadPng')}</a>
-          <a href={url + '?format=svg&download=1'}>{t('common.downloadSvg')}</a>
+          <div className={styles.downloads}>
+            <a className={linkStyles.download} href={url + '?format=png&download=1'}>
+              {t('common.downloadPng')}
+            </a>
+            <a className={linkStyles.download} href={url + '?format=svg&download=1'}>
+              {t('common.downloadSvg')}
+            </a>
+          </div>
           <Button disabled={imageState !== 'ready'} onClick={() => window.print()}>
             {' '}
             {t('common.printQrLabel')}{' '}

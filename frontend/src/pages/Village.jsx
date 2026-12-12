@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -73,7 +74,9 @@ export function Village() {
                   entries.map((entry) => (
                     <li className="panel stack" key={entry.slug}>
                       <strong>
-                        <Link to={'/xuong/' + entry.slug}>{localize(entry.name)}</Link>
+                        <Link className={linkStyles.title} to={'/xuong/' + entry.slug}>
+                          {localize(entry.name)}
+                        </Link>
                       </strong>
                       <span>{localize(todayHours(entry))}</span>
                       <Button variant="secondary" onClick={() => setSelected({ slug: entry.slug })}>

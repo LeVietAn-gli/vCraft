@@ -57,7 +57,7 @@ npm run dev
 
 Mở [http://localhost:5173](http://localhost:5173). Dùng **Đăng ký** để tạo tài khoản Buyer hoặc Artisan. Hồ sơ của Artisan mới đăng ký cần được Admin duyệt trước khi xuất hiện công khai.
 
-Hướng dẫn ngôn ngữ, theme và Google nằm trong [I18N_THEME_VCRAFT.md](docs/I18N_THEME_VCRAFT.md). Báo cáo rà soát nằm trong [RA_SOAT_I18N_THEME.md](docs/RA_SOAT_I18N_THEME.md).
+Giao diện giữ tiếng Việt/Anh và sáng/tối. Bản tinh gọn bỏ đăng nhập Google và khôi phục mật khẩu qua email; xem [hướng dẫn áp dụng](HUONG_DAN_AP_DUNG.md).
 
 ## Nâng cấp tài khoản trên dự án đang chạy
 
@@ -70,7 +70,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Bỏ qua seed và các bước reset nếu database đã có tài khoản và dữ liệu. Xem [cấu hình tài khoản, Google, CAPTCHA và email](docs/TAI_KHOAN_VCRAFT.md).
+Bỏ qua seed và các bước reset nếu database đã có tài khoản và dữ liệu. Cấu hình phiên và CAPTCHA nằm trong `backend/.env.example`. Bản tinh gọn không yêu cầu migration mới; xem [hướng dẫn áp dụng](HUONG_DAN_AP_DUNG.md).
 
 ## Trình diễn với dữ liệu mẫu
 

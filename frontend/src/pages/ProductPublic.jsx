@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { CatalogFilters } from '../buyer/CatalogFilters.jsx'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -64,7 +65,9 @@ export function ProductDetail() {
   return (
     <div className="container section">
       <p>
-        <Link to="/kham-pha">{t('products.backToDiscovery')}</Link>
+        <Link className={linkStyles.back} to="/kham-pha">
+          {t('products.backToDiscovery')}
+        </Link>
       </p>
       <Resource state={state}>
         {(product) => (
@@ -87,7 +90,7 @@ export function ProductDetail() {
                     {' '}
                     {t('quotes.workshop')}
                     {localize(' ')}
-                    <Link to={'/xuong/' + product.workshop.slug}>
+                    <Link className={linkStyles.entity} to={'/xuong/' + product.workshop.slug}>
                       {localize(product.workshop.name)}
                     </Link>
                   </p>
@@ -142,8 +145,10 @@ export function ProductDetail() {
                     {localize(
                       product.batches.map((batch) => (
                         <li key={batch.batchCode}>
-                          <Link to={'/truy-xuat/' + batch.batchCode}>{localize(batch.name)}</Link> ·
-                          {localize(' ')}
+                          <Link className={linkStyles.trace} to={'/truy-xuat/' + batch.batchCode}>
+                            {localize(batch.name)}
+                          </Link>{' '}
+                          ·{localize(' ')}
                           {localize(batch.quantity)} {t('products.products')}{' '}
                         </li>
                       )),

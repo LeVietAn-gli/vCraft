@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { ROUTES } from '../routing/paths.js'
 import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Nhập thông tin và chuẩn bị body để lưu sản phẩm.
@@ -99,7 +100,10 @@ export function ProductForm({ value, categories, busy, submit, errors }) {
             <p>
               {' '}
               {t('products.registerACategoryIn')}{' '}
-              <Link to={ROUTES.artisan.profile}>{t('products.workshopProfile')}</Link>.
+              <Link className={linkStyles.text} to={ROUTES.artisan.profile}>
+                {t('products.workshopProfile')}
+              </Link>
+              .
             </p>
           ),
         )}

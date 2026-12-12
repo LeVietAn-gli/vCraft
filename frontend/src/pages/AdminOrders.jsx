@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -144,7 +145,9 @@ export function AdminOrderList() {
                     {localize(
                       filtered && (
                         <p>
-                          <Link to={adminOrderPath}>{t('products.clearFilters')}</Link>
+                          <Link className={linkStyles.action} to={adminOrderPath}>
+                            {t('products.clearFilters')}
+                          </Link>
                         </p>
                       ),
                     )}
@@ -165,7 +168,9 @@ export function AdminOrderList() {
                       )}
                     </p>
                     <h2>
-                      <Link to={adminOrderPath + '/' + order.id}>{localize(order.rfq.title)}</Link>
+                      <Link className={linkStyles.title} to={adminOrderPath + '/' + order.id}>
+                        {localize(order.rfq.title)}
+                      </Link>
                     </h2>
                     <p>
                       {localize(order.buyer.fullName)} · {localize(order.rfq.code)} ·{' '}
@@ -239,7 +244,9 @@ export function AdminOrderDetail() {
         const { rfq, buyer } = order
         return (
           <>
-            <Link to={adminOrderPath}>{t('quotes.villageOrders')}</Link>
+            <Link className={linkStyles.back} to={adminOrderPath}>
+              {t('quotes.villageOrders')}
+            </Link>
             <header>
               <p>
                 {localize(order.code)} · <Badge status={order.status} />
@@ -252,7 +259,7 @@ export function AdminOrderDetail() {
                 )}
               </p>
               <h1>{localize(rfq.title)}</h1>
-              <Link to={adminRfqPath + '/' + rfq.id}>
+              <Link className={linkStyles.action} to={adminRfqPath + '/' + rfq.id}>
                 {t('quotes.request')} {localize(rfq.code)}
               </Link>
             </header>
@@ -321,7 +328,11 @@ export function AdminOrderDetail() {
                 rows={order.tasks.map((task) => ({
                   id: task.id,
                   cells: [
-                    <Link key="w" to={adminWorkshopPath + '/' + task.workshop.id}>
+                    <Link
+                      className={linkStyles.entity}
+                      key="w"
+                      to={adminWorkshopPath + '/' + task.workshop.id}
+                    >
                       {localize(task.workshop.name)}
                     </Link>,
                     amount(task.quantity) + ' ' + localize(rfq.unit),
@@ -344,7 +355,11 @@ export function AdminOrderDetail() {
                     task.progressNote || '—',
                     task.batchCode ? (
                       task.batchPublic ? (
-                        <Link key="b" to={'/truy-xuat/' + task.batchCode}>
+                        <Link
+                          className={linkStyles.trace}
+                          key="b"
+                          to={'/truy-xuat/' + task.batchCode}
+                        >
                           {localize(task.batchCode)}
                         </Link>
                       ) : (

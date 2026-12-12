@@ -1,0 +1,174 @@
+/* Các kiểu liên kết theo ngữ cảnh, chỉ áp dụng khi được gắn class. */
+.text,
+.title,
+.entity,
+.contact {
+  color: var(--color-lam);
+  text-decoration: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+.text {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-lam) 32%, transparent);
+}
+.title {
+  font-weight: 600;
+  line-height: 1.55;
+  padding-block: 0.2rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.entity,
+.contact {
+  font-weight: 600;
+  padding-block: 0.15rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-lam) 25%, transparent);
+}
+.text:hover,
+.title:hover,
+.entity:hover,
+.contact:hover {
+  color: var(--color-terra);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+.back,
+.action,
+.download,
+.document,
+.trace {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--control);
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  color: var(--color-lam);
+  background: var(--color-paper);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+.back {
+  justify-content: flex-start;
+  padding-inline: 0.65rem 0.85rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-ink-soft);
+}
+.download,
+.document {
+  background: color-mix(in srgb, var(--color-lam) 6%, var(--color-paper));
+  border-color: color-mix(in srgb, var(--color-lam) 24%, var(--color-line));
+}
+.trace {
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+  color: var(--color-celadon);
+  background: color-mix(in srgb, var(--color-celadon) 7%, var(--color-paper));
+  border-color: color-mix(in srgb, var(--color-celadon) 25%, var(--color-line));
+}
+.back:hover,
+.action:hover,
+.download:hover,
+.document:hover,
+.trace:hover {
+  color: var(--color-terra);
+  border-color: color-mix(in srgb, var(--color-terra) 45%, var(--color-line));
+  background: var(--color-terra-light);
+  text-decoration: none;
+}
+/* Mask tạo icon trang trí, không thêm ký tự vào tên đọc của liên kết. */
+.back::before,
+.download::before,
+.document::before,
+.trace::before,
+.action::after {
+  content: '';
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 1rem;
+  background: currentColor;
+  mask: var(--link-icon) center / contain no-repeat;
+}
+.back {
+  --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 5-7 7 7 7M5 12h14'/%3E%3C/svg%3E");
+}
+.action {
+  --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E");
+}
+.download {
+  --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4'/%3E%3C/svg%3E");
+}
+.document {
+  --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H5v20h14V7l-5-5Zm0 0v5h5M8 12h8M8 16h6'/%3E%3C/svg%3E");
+}
+.trace {
+  --link-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Cpath d='M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3v3h-6zM21 12v3M12 3v9H3M12 15v6'/%3E%3C/svg%3E");
+}
+.text:focus-visible,
+.title:focus-visible,
+.entity:focus-visible,
+.contact:focus-visible,
+.back:focus-visible,
+.action:focus-visible,
+.download:focus-visible,
+.document:focus-visible,
+.trace:focus-visible {
+  outline: 3px solid var(--color-terra);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .text,
+  .title,
+  .entity,
+  .contact,
+  .back,
+  .action,
+  .download,
+  .document,
+  .trace {
+    transition: none;
+  }
+}
+@media print {
+  .text,
+  .title,
+  .entity,
+  .contact,
+  .back,
+  .action,
+  .download,
+  .document,
+  .trace {
+    color: inherit;
+    background: transparent;
+    border-color: transparent;
+    text-decoration: none;
+  }
+  .back::before,
+  .download::before,
+  .document::before,
+  .trace::before,
+  .action::after {
+    display: none;
+  }
+}

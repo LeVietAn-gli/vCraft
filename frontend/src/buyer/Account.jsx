@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { SubNav } from '../components/SubNav.jsx'
 import { buyerTabs } from '../components/roleNavigation.js'
 import subNavStyles from '../components/SubNav.module.css'
@@ -77,13 +78,7 @@ export function AccountProvider({ children }) {
       if (!document.hidden) checkSession()
     }
 
-    const events = [
-      'pointerdown',
-      'pointermove',
-      'keydown',
-      'scroll',
-      'touchstart',
-    ]
+    const events = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart']
 
     for (const event of events) {
       window.addEventListener(event, recordActivity, {
@@ -119,26 +114,6 @@ export function AccountProvider({ children }) {
   )
 }
 
-export function BuyerDashboard() {
-  useLanguage()
-  const { user } = useAccount()
-  const { t } = usePreferences()
-  return (
-    <section className="stack">
-      <h1>{localize(t('auth.buyer'))}</h1>
-      <p>
-        {localize(user.fullName)} · {localize(user.email)}
-      </p>
-      <div className="actions">
-        <Button to="/buyer/rfqs">{localize(t('auth.quoteRequests'))}</Button>
-        <Button variant="secondary" to="/buyer/orders">
-          {localize(t('auth.wholesaleOrders'))}
-        </Button>
-      </div>
-    </section>
-  )
-}
-
 export function BuyerArea() {
   useLanguage()
   const { state, user } = useAccount()
@@ -161,7 +136,10 @@ export function BuyerArea() {
             <section>
               <h1>{t('auth.buyerArea')}</h1>
               <p>{t('auth.pleaseSignInWithABuyerAccount')}</p>
-              <Link to={'/dang-nhap?' + new URLSearchParams({ next })}>
+              <Link
+                className={linkStyles.action}
+                to={'/dang-nhap?' + new URLSearchParams({ next })}
+              >
                 {t('auth.switchAccount')}
               </Link>
             </section>
@@ -188,7 +166,9 @@ export function RoleArea({ role, title }) {
             <section>
               <h1>{localize(title)}</h1>
               <p>{t('auth.thisAccountDoesNotHaveAccessToThisArea')}</p>
-              <Link to={login}>{t('auth.switchAccount')}</Link>
+              <Link className={linkStyles.action} to={login}>
+                {t('auth.switchAccount')}
+              </Link>
             </section>
           )
         }

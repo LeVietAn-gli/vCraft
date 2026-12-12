@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Mở màn hình tạo hoặc sửa lô và nhật ký của xưởng.
 // Ai gọi file này: Router nghệ nhân tại /artisan/lo-san-xuat.
@@ -63,7 +64,9 @@ function BatchWorkspace({ initial }) {
   return (
     <div className="container narrow section stack">
       <p>
-        <Link to={batchPath}>{t('common.backToBatchList')}</Link>
+        <Link className={linkStyles.back} to={batchPath}>
+          {t('common.backToBatchList')}
+        </Link>
       </p>
       <h1>{localize(batch ? batch.name : t('common.createProductionBatch'))}</h1>
       {localize(

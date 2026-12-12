@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -184,7 +185,9 @@ export function BuyerList({ orders = false }) {
                       ),
                     )}
                     <h2>
-                      <Link to={path + '/' + row.id}>{localize(row.title || row.rfq.title)}</Link>
+                      <Link className={linkStyles.title} to={path + '/' + row.id}>
+                        {localize(row.title || row.rfq.title)}
+                      </Link>
                     </h2>
                     <p>
                       {localize(
@@ -195,7 +198,10 @@ export function BuyerList({ orders = false }) {
                     </p>
                     {localize(
                       !orders && (
-                        <Link to={row.order ? orderPath + '/' + row.order.id : path + '/' + row.id}>
+                        <Link
+                          className={linkStyles.action}
+                          to={row.order ? orderPath + '/' + row.order.id : path + '/' + row.id}
+                        >
                           {localize(nextStep(row))}
                         </Link>
                       ),

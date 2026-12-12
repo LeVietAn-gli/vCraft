@@ -1,3 +1,4 @@
+import linkStyles from './Links.module.css'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
@@ -94,6 +95,7 @@ function popup(workshop) {
   const hours = document.createElement('p')
   hours.textContent = todayHours(workshop)
   const detail = document.createElement('a')
+  detail.className = linkStyles.action
   detail.href = '/xuong/' + encodeURIComponent(workshop.slug)
   detail.textContent = t('craftVillage.viewWorkshopProfile')
   content.append(hours, detail)

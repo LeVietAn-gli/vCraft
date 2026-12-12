@@ -16,7 +16,7 @@
     "db:generate": "npm run db:generate -w backend",
     "db:migrate": "npm run db:migrate -w backend",
     "seed": "npm run seed -w backend",
-    "test": "npm test -w backend",
+    "test": "npm test -w backend && npm test -w frontend",
     "lint": "eslint backend frontend",
     "format:check": "prettier --check backend frontend package.json docker-compose.yml",
     "seed:perf": "npm run seed:perf -w backend"

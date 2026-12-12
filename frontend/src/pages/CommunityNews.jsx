@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -48,7 +49,9 @@ export function NewsGrid({ posts }) {
             <div className={styles.cardBody}>
               <Meta post={post} />
               <h2 className={styles.cardTitle}>
-                <Link to={communityPath + '/' + post.id}>{localize(post.title)}</Link>
+                <Link className={linkStyles.title} to={communityPath + '/' + post.id}>
+                  {localize(post.title)}
+                </Link>
               </h2>
               <p className={styles.excerpt}>{localize(post.body)}</p>
             </div>
@@ -121,7 +124,7 @@ export function CommunityPost() {
   return (
     <article className="container narrow section stack">
       <p>
-        <Link to={listPath(state.data?.type)}>
+        <Link className={linkStyles.back} to={listPath(state.data?.type)}>
           {localize(
             state.data
               ? 'Tin ' + newsLabels[state.data.type].toLowerCase()

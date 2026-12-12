@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -87,7 +88,9 @@ export function AdminRfqList() {
                         )}
                       </p>
                       <h2>
-                        <Link to={adminRfqPath + '/' + rfq.id}>{localize(rfq.title)}</Link>
+                        <Link className={linkStyles.title} to={adminRfqPath + '/' + rfq.id}>
+                          {localize(rfq.title)}
+                        </Link>
                       </h2>
                       <p>
                         {localize(rfq.buyer.fullName)}
@@ -107,7 +110,9 @@ export function AdminRfqList() {
                         {localize(rfq._count.bids)} {t('quotes.quotes')}{' '}
                       </p>
                       <p>
-                        <Link to={adminRfqPath + '/' + rfq.id}>{localize(nextStep(rfq))}</Link>
+                        <Link className={linkStyles.action} to={adminRfqPath + '/' + rfq.id}>
+                          {localize(nextStep(rfq))}
+                        </Link>
                       </p>
                     </article>
                   )

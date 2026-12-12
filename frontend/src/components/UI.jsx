@@ -1,3 +1,4 @@
+import linkStyles from './Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -165,9 +166,13 @@ export function CardGrid({ entries, type }) {
             <h3>
               {localize(
                 type === 'workshop' ? (
-                  <Link to={'/xuong/' + entry.slug}>{localize(entry.name)}</Link>
+                  <Link className={linkStyles.title} to={'/xuong/' + entry.slug}>
+                    {localize(entry.name)}
+                  </Link>
                 ) : type === 'product' ? (
-                  <Link to={'/san-pham/' + entry.slug}>{localize(entry.name)}</Link>
+                  <Link className={linkStyles.title} to={'/san-pham/' + entry.slug}>
+                    {localize(entry.name)}
+                  </Link>
                 ) : (
                   entry.name
                 ),

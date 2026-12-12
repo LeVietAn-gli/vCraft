@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { canonicalArtisanPath } from '../routing/legacyArtisan.js'
 import { ROUTES } from '../routing/paths.js'
 import { localize, useLanguage } from '../i18n/index.js'
@@ -146,7 +147,6 @@ export function AccountForm({ register = false, demo = false }) {
   const { data: settings } = useResource('/auth/options')
   const f = useForm()
   const showCaptcha = !demo && settings?.captchaSiteKey && (register || challenge)
-  const google = !demo && (!register || role === 'BUYER')
   const registrationLink = (artisan) => {
     const params = new URLSearchParams(returnQuery)
     if (artisan) params.set('role', 'artisan')
@@ -193,6 +193,7 @@ export function AccountForm({ register = false, demo = false }) {
           )}
         </p>
         <Link
+          className={linkStyles.action}
           to={
             '/dang-nhap' +
             (role === 'ARTISAN'
@@ -210,24 +211,8 @@ export function AccountForm({ register = false, demo = false }) {
     <Shell title={localize(title)}>
       {state?.notice && <p role="status">{localize(state.notice)}</p>}
       {localize(
-        state?.passwordReset && (
-          <p role="status">{localize(t('auth.passwordUpdatedSignInAgain'))}</p>
-        ),
-      )}
-      {localize(
         state?.registeredEmail && (
           <p role="status">{localize(t('auth.signInToContinueWithYourNewAccount'))}</p>
-        ),
-      )}
-      {localize(
-        query.has('google') && (
-          <p className="error" role="alert">
-            {localize(
-              query.get('google') === 'existing'
-                ? t('auth.thisEmailAlreadyHasAnAccountSignInWith')
-                : t('auth.googleSignInCouldNotBeCompletedTryAgain'),
-            )}
-          </p>
         ),
       )}
       <form
@@ -328,7 +313,6 @@ export function AccountForm({ register = false, demo = false }) {
                 {localize(' ')}
                 {localize(t('auth.keepMeSignedIn'))}
               </label>
-              <Link to="/quen-mat-khau">{localize(t('auth.forgotPassword'))}</Link>
             </div>
           ),
         )}
@@ -356,207 +340,34 @@ export function AccountForm({ register = false, demo = false }) {
         </Button>
       </form>
       {localize(
-        google &&
-          (settings?.google ? (
-            <a
-              className="accountGoogle"
-              href={
-                '/api/auth/google?' +
-                new URLSearchParams({
-                  ...(next && { next }),
-                  remember: remember ? '1' : '0',
-                })
-              }
-            >
-              <b aria-hidden="true">{t('auth.g')}</b> {localize(t('auth.continueWithGoogle'))}
-            </a>
-          ) : (
-            <div className="stack">
-              <button
-                type="button"
-                className="accountGoogle"
-                disabled
-                aria-describedby="google-setup"
-              >
-                {t('common.googleButton')}
-              </button>
-              <p id="google-setup" role="status">
-                {t('common.googleSetup')}
-              </p>
-            </div>
-          )),
-      )}
-      {localize(
         register || demo ? (
-          <Link to={'/dang-nhap' + returnQuery}>{localize(t('auth.signIn'))}</Link>
+          <Link className={linkStyles.action} to={'/dang-nhap' + returnQuery}>
+            {localize(t('auth.signIn'))}
+          </Link>
         ) : (
           <div className="accountLinks">
             <p>
               {localize(t('auth.newHere'))}
               {localize(' ')}
-              <Link to={registrationLink(false)}>{localize(t('auth.createABuyerAccount'))}</Link>
+              <Link className={linkStyles.text} to={registrationLink(false)}>
+                {localize(t('auth.createABuyerAccount'))}
+              </Link>
             </p>
             <p>
               {localize(t('auth.runAWorkshop'))}
               {localize(' ')}
-              <Link to={registrationLink(true)}>{localize(t('auth.applyToExhibit'))}</Link>
+              <Link className={linkStyles.text} to={registrationLink(true)}>
+                {localize(t('auth.applyToExhibit'))}
+              </Link>
             </p>
           </div>
         ),
       )}
       {!demo && import.meta.env.DEV && (
-        <Link to={'/dang-nhap/demo' + returnQuery}>
+        <Link className={linkStyles.text} to={'/dang-nhap/demo' + returnQuery}>
           {localize(t('auth.demoAccounts'))}
         </Link>
       )}
     </Shell>
-  )
-}
-
-export function RecoveryForm({ reset = false }) {
-  useLanguage()
-  const { t } = usePreferences()
-  const { hash } = useLocation()
-  const navigate = useNavigate()
-  const { reload } = useAccount()
-  const f = useForm()
-  const [sent, setSent] = useState(false)
-  const token = new URLSearchParams(hash.slice(1)).get('token')
-  return (
-    <Shell title={localize(reset ? t('auth.resetPassword') : t('auth.forgotPassword2'))}>
-      {localize(
-        sent ? (
-          <p role="status">{localize(t('auth.ifAnEligibleAccountExistsWeWillSendA'))}</p>
-        ) : reset && !token ? (
-          <p role="alert" className="error">
-            {localize(t('auth.theResetLinkIsInvalid'))}
-          </p>
-        ) : (
-          <form
-            className="stack"
-            onSubmit={(event) =>
-              f.run(event, async (body) => {
-                await apiFetch(reset ? '/auth/reset-password' : '/auth/forgot-password', {
-                  method: 'POST',
-                  body: reset ? { ...body, token } : body,
-                })
-                if (reset) {
-                  reload()
-                  navigate('/dang-nhap', { replace: true, state: { passwordReset: true } })
-                } else setSent(true)
-              })
-            }
-          >
-            {localize(
-              reset ? (
-                <Password fresh fieldError={f.fields.password} />
-              ) : (
-                <TextField
-                  label={t('auth.email')}
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  maxLength={255}
-                  error={localize(f.fields.email)}
-                  required
-                />
-              ),
-            )}
-            {localize(
-              f.error && (
-                <p className="error" role="alert">
-                  {localize(f.error)}
-                </p>
-              ),
-            )}
-            <Button type="submit" disabled={f.busy}>
-              {localize(
-                f.busy
-                  ? t('auth.pleaseWait')
-                  : reset
-                    ? t('auth.savePassword')
-                    : t('auth.sendResetEmail'),
-              )}
-            </Button>
-          </form>
-        ),
-      )}
-      <Link to="/dang-nhap">{localize(t('auth.backToSignIn'))}</Link>
-    </Shell>
-  )
-}
-
-export function BuyerProfile() {
-  useLanguage()
-  const { t } = usePreferences()
-  const { user, reload } = useAccount()
-  const [updated, setUpdated] = useState(false)
-  const f = useForm()
-  return (
-    <section className="narrow stack">
-      <h1>{localize(t('auth.buyerProfile'))}</h1>
-      <form
-        className="panel stack"
-        onSubmit={(event) => {
-          setUpdated(false)
-          void f.run(event, async ({ fullName, phone, address }) => {
-            await apiFetch('/auth/me', {
-              method: 'PATCH',
-              body: {
-                fullName,
-                phone: phone.trim() || null,
-                address: address.trim() || null,
-              },
-            })
-            reload()
-            setUpdated(true)
-          })
-        }}
-      >
-        <div>
-          <strong>{t('auth.email')}</strong>
-          <br />
-          {localize(user.email)}
-        </div>
-        <TextField
-          name="fullName"
-          label={localize(t('auth.fullName'))}
-          error={localize(f.fields.fullName)}
-          defaultValue={user.fullName}
-          autoComplete="name"
-          minLength={2}
-          maxLength={120}
-          required
-        />
-        <TextField
-          name="phone"
-          label={localize(t('auth.phoneNumber'))}
-          error={localize(f.fields.phone)}
-          defaultValue={user.phone ?? ''}
-          type="tel"
-          autoComplete="tel"
-          maxLength={20}
-        />
-        <TextField
-          name="address"
-          label={localize(t('auth.contactAddress'))}
-          error={localize(f.fields.address)}
-          defaultValue={user.address ?? ''}
-          autoComplete="street-address"
-          maxLength={300}
-        />
-        {localize(updated && <p role="status">{localize(t('auth.profileSaved'))}</p>)}
-        {localize(
-          f.error && (
-            <p role="alert" className="error">
-              {localize(f.error)}
-            </p>
-          ),
-        )}
-        <Button type="submit" disabled={f.busy}>
-          {localize(t('auth.saveChanges'))}
-        </Button>
-      </form>
-    </section>
   )
 }

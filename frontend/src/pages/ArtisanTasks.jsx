@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
@@ -58,7 +59,9 @@ export function ArtisanTaskList() {
                       {t('quotes.deliveryDeadline')} {localize(date(task.dueDate))}
                     </p>
                     <h2>
-                      <Link to={taskPath + '/' + task.id}>{localize(task.order.rfq.title)}</Link>
+                      <Link className={linkStyles.title} to={taskPath + '/' + task.id}>
+                        {localize(task.order.rfq.title)}
+                      </Link>
                     </h2>
                     <Progress {...progressOf(task)} />
                   </article>
@@ -116,7 +119,9 @@ function TaskProgress({ initial }) {
 
   return (
     <>
-      <Link to={taskPath}>{t('quotes.backToTaskList')}</Link>
+      <Link className={linkStyles.back} to={taskPath}>
+        {t('quotes.backToTaskList')}
+      </Link>
       <header>
         <p>
           {localize(task.order.code)} · <Badge status={task.status} />

@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -109,7 +110,9 @@ function BidTable({ rfq }) {
             rows={[...sorted, ...waiting].map(({ id, status, workshop, bid }) => ({
               id,
               cells: [
-                <Link to={'/xuong/' + workshop.slug}>{localize(workshop.name)}</Link>,
+                <Link className={linkStyles.entity} to={'/xuong/' + workshop.slug}>
+                  {localize(workshop.name)}
+                </Link>,
                 labels[status],
                 !bid
                   ? t('quotes.noQuoteYet')
@@ -468,7 +471,9 @@ export function RfqDetail() {
     <Resource state={state}>
       {(r) => (
         <>
-          <Link to={rfqPath}>{t('quotes.myRequests')}</Link>
+          <Link className={linkStyles.back} to={rfqPath}>
+            {t('quotes.myRequests')}
+          </Link>
           {localize(
             (notice?.id === id || location.state?.notice) && (
               <p role="status">
@@ -517,14 +522,14 @@ export function RfqDetail() {
             </dl>
             {localize(
               r.referenceProduct && (
-                <Link to={'/san-pham/' + r.referenceProduct.slug}>
+                <Link className={linkStyles.entity} to={'/san-pham/' + r.referenceProduct.slug}>
                   {localize(r.referenceProduct.name)}
                 </Link>
               ),
             )}
             {localize(
               r.workshop && (
-                <Link to={'/xuong/' + r.workshop.slug}>
+                <Link className={linkStyles.entity} to={'/xuong/' + r.workshop.slug}>
                   {t('buyerUpgrade.referenceWorkshop')} {localize(r.workshop.name)}
                 </Link>
               ),
@@ -574,7 +579,7 @@ export function RfqDetail() {
                         {localize(
                           r.invitations.map((i) => (
                             <li key={i.id}>
-                              <Link to={'/xuong/' + i.workshop.slug}>
+                              <Link className={linkStyles.title} to={'/xuong/' + i.workshop.slug}>
                                 {localize(i.workshop.name)}
                               </Link>{' '}
                               ·{localize(' ')}
@@ -731,13 +736,15 @@ export function OrderDetail() {
       {(order) => (
         <>
           <div className="stack buyerOrderScreen">
-            <Link to={orderPath}>{t('quotes.myOrders')}</Link>
+            <Link className={linkStyles.back} to={orderPath}>
+              {t('quotes.myOrders')}
+            </Link>
             <header>
               <p>
                 {localize(order.code)} · <Badge status={order.status} />
               </p>
               <h1>{localize(order.rfq.title)}</h1>
-              <Link to={rfqPath + '/' + order.rfq.id}>
+              <Link className={linkStyles.text} to={rfqPath + '/' + order.rfq.id}>
                 {t('quotes.request')} {localize(order.rfq.code)}
               </Link>
             </header>
@@ -780,30 +787,36 @@ export function OrderDetail() {
             </section>
             <h2>{t('quotes.progressByWorkshop')}</h2>
             {localize(
-              order.tasks.map((t) => (
-                <article key={t.id} className="panel buyerCard">
+              order.tasks.map((task) => (
+                <article key={task.id} className="panel buyerCard">
                   <h3>
-                    <Link to={'/xuong/' + t.workshop.slug}>{localize(t.workshop.name)}</Link>
+                    <Link className={linkStyles.title} to={'/xuong/' + task.workshop.slug}>
+                      {localize(task.workshop.name)}
+                    </Link>
                   </h3>
                   <p>
-                    <Badge status={t.status} /> {t('buyerUpgrade.productionDeadline')}
+                    <Badge status={task.status} /> {t('buyerUpgrade.productionDeadline')}
                     {localize(' ')}
-                    {localize(t.completionAt ? instant(t.completionAt) : date(t.dueDate))}
+                    {localize(task.completionAt ? instant(task.completionAt) : date(task.dueDate))}
                   </p>
                   <Progress
-                    completedQuantity={t.completedQuantity}
-                    quantity={t.quantity}
+                    completedQuantity={task.completedQuantity}
+                    quantity={task.quantity}
                     unit={order.rfq.unit}
-                    label={localize(t('buyerUpgrade.productionProgress') + t.workshop.name)}
+                    label={localize(t('buyerUpgrade.productionProgress') + task.workshop.name)}
                   />
                   <dl className="buyerInfo">
                     {localize(
                       Object.entries({
-                        [t('quotes.unitPrice')]: currency(t.unitPrice),
-                        [t('quotes.subtotal')]: currency(t.lineTotal),
-                        [t('quotes.started')]: t.startedAt ? instant(t.startedAt) : '—',
-                        [t('quotes.completed2')]: t.completedAt ? instant(t.completedAt) : '—',
-                        [t('quotes.handover')]: t.handedOverAt ? instant(t.handedOverAt) : '—',
+                        [t('quotes.unitPrice')]: currency(task.unitPrice),
+                        [t('quotes.subtotal')]: currency(task.lineTotal),
+                        [t('quotes.started')]: task.startedAt ? instant(task.startedAt) : '—',
+                        [t('quotes.completed2')]: task.completedAt
+                          ? instant(task.completedAt)
+                          : '—',
+                        [t('quotes.handover')]: task.handedOverAt
+                          ? instant(task.handedOverAt)
+                          : '—',
                       }).map(([name, value]) => (
                         <div key={name}>
                           <dt>{localize(name)}</dt>
@@ -813,31 +826,31 @@ export function OrderDetail() {
                     )}
                   </dl>
                   {localize(
-                    t.productionOverdue && (
+                    task.productionOverdue && (
                       <p>{t('buyerUpgrade.theProductionDeadlineHasPassed')}</p>
                     ),
                   )}
                   {localize(
-                    t.status === 'COMPLETED' && (
+                    task.status === 'COMPLETED' && (
                       <p>{t('buyerUpgrade.productionIsCompleteAwaitingHandover')}</p>
                     ),
                   )}
                   {localize(
-                    t.handoverTiming && (
+                    task.handoverTiming && (
                       <p>
                         {localize(
-                          t.handoverTiming === 'LATE'
+                          task.handoverTiming === 'LATE'
                             ? t('buyerUpgrade.handedOverAfterTheDeliveryDeadline')
                             : t('buyerUpgrade.handedOverByTheDeliveryDeadline'),
                         )}
                       </p>
                     ),
                   )}
-                  {localize(t.progressNote && <p>{localize(t.progressNote)}</p>)}
+                  {localize(task.progressNote && <p>{localize(task.progressNote)}</p>)}
                   {localize(
-                    t.batchCode && (
-                      <Link to={'/truy-xuat/' + t.batchCode}>
-                        {t('quotes.batchJournal')} {localize(t.batchCode)}
+                    task.batchCode && (
+                      <Link className={linkStyles.trace} to={'/truy-xuat/' + task.batchCode}>
+                        {t('quotes.batchJournal')} {localize(task.batchCode)}
                       </Link>
                     ),
                   )}

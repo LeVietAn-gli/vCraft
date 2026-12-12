@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
@@ -112,9 +113,11 @@ export function AdminNewsList() {
                     <p>
                       {localize(
                         filtered ? (
-                          <Link to={adminNewsPath}>{t('products.clearFilters')}</Link>
+                          <Link className={linkStyles.action} to={adminNewsPath}>
+                            {t('products.clearFilters')}
+                          </Link>
                         ) : (
-                          <Link to={adminNewsPath + '/tao'}>
+                          <Link className={linkStyles.action} to={adminNewsPath + '/tao'}>
                             {t('community.writeTheFirstPost')}
                           </Link>
                         ),
@@ -139,7 +142,9 @@ export function AdminNewsList() {
                         <StatusBadge published={post.published} />
                       </p>
                       <h2>
-                        <Link to={adminNewsPath + '/' + post.id}>{localize(post.title)}</Link>
+                        <Link className={linkStyles.title} to={adminNewsPath + '/' + post.id}>
+                          {localize(post.title)}
+                        </Link>
                       </h2>
                       <p className="muted">
                         {localize(
@@ -391,7 +396,9 @@ function NewsWorkspace({ initial }) {
   return (
     <>
       <p>
-        <Link to={adminNewsPath}>{t('community.backToNewsList')}</Link>
+        <Link className={linkStyles.back} to={adminNewsPath}>
+          {t('community.backToNewsList')}
+        </Link>
       </p>
       <h1>{localize(post ? post.title : t('community.writeANewPost'))}</h1>
       {localize(

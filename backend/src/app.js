@@ -1,4 +1,3 @@
-
 import { batchRoutes } from './modules/production/batches.routes.js'
 import { productRoutes } from './modules/products/products.routes.js'
 import { milestoneImageRoutes } from './modules/production/milestone-images.routes.js'
@@ -11,19 +10,10 @@ import { createWorkshopService } from './modules/workshops/workshops.service.js'
 import { workshopRoutes } from './modules/workshops/workshops.routes.js'
 
 export function requireArtisan(req, _res, next) {
-  if (!req.user)
-    throw new AppError(
-      401,
-      'UNAUTHENTICATED',
-      'Đăng nhập bằng tài khoản nghệ nhân.',
-    )
+  if (!req.user) throw new AppError(401, 'UNAUTHENTICATED', 'Đăng nhập bằng tài khoản nghệ nhân.')
 
   if (req.user.role !== 'ARTISAN')
-    throw new AppError(
-      403,
-      'FORBIDDEN',
-      'Trang này dành cho nghệ nhân.',
-    )
+    throw new AppError(403, 'FORBIDDEN', 'Trang này dành cho nghệ nhân.')
 
   next()
 }
@@ -57,15 +47,8 @@ export function createApp({
   app.use(
     '/api',
     (req, _res, next) => {
-      if (
-        ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) &&
-        req.get('Origin') !== origin
-      ) {
-        throw new AppError(
-          403,
-          'CSRF_REJECTED',
-          'Địa chỉ trang gửi yêu cầu không hợp lệ.',
-        )
+      if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) && req.get('Origin') !== origin) {
+        throw new AppError(403, 'CSRF_REJECTED', 'Địa chỉ trang gửi yêu cầu không hợp lệ.')
       }
 
       next()
@@ -124,12 +107,7 @@ export function createApp({
     app.use('/api', supplementalRoutes)
   }
 
-  const missing = () =>
-    new AppError(
-      404,
-      'NOT_FOUND',
-      'Không tìm thấy nội dung.',
-    )
+  const missing = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy nội dung.')
 
   // Đọc ảnh từ Cloudinary hoặc ổ đĩa local.
   // Giữ nguyên việc kiểm tra quyền trước khi gửi ảnh.
@@ -142,10 +120,7 @@ export function createApp({
         throw missing()
       }
 
-      const canRead = await repository.canReadMedia(
-        url,
-        req.user,
-      )
+      const canRead = await repository.canReadMedia(url, req.user)
 
       if (!canRead) {
         throw missing()
@@ -172,17 +147,11 @@ export function createApp({
     throw missing()
   })
 
-  if (
-    frontend &&
-    existsSync(join(frontend, 'index.html'))
-  ) {
+  if (frontend && existsSync(join(frontend, 'index.html'))) {
     app.use(express.static(frontend))
 
     app.get('/{*path}', (req, res) => {
-      if (
-        !req.accepts('html') ||
-        /\.[a-z0-9]+$/i.test(req.path)
-      ) {
+      if (!req.accepts('html') || /\.[a-z0-9]+$/i.test(req.path)) {
         throw missing()
       }
 

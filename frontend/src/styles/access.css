@@ -50,8 +50,7 @@
   min-height: 2.75rem;
 }
 .navControl:hover,
-.accountTextButton:hover,
-.accountGoogle:hover {
+.accountTextButton:hover {
   background: var(--color-terra-light);
   border-color: var(--color-terra);
 }
@@ -136,22 +135,6 @@
 }
 .accountTextButton {
   font-size: var(--text-small);
-}
-.accountGoogle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  min-height: var(--control);
-  text-decoration: none;
-  font-weight: 600;
-}
-.accountGoogle b {
-  font:
-    bold 1.25rem system-ui,
-    sans-serif;
 }
 .accountLinks p {
   margin: 0 0 0.3rem;

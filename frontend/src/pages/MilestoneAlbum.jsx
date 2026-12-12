@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { ROUTES } from '../routing/paths.js'
 import { MilestoneJournal } from '../components/MilestoneJournal.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
@@ -125,7 +126,7 @@ export function MilestoneAlbum() {
   return (
     <div className="container narrow section stack">
       <p>
-        <Link to={back}>
+        <Link className={linkStyles.back} to={back}>
           {localize(batchId ? t('common.backToBatchManagement') : t('common.backToMilestoneList'))}
         </Link>
       </p>

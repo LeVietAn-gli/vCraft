@@ -1,3 +1,4 @@
+import linkStyles from '../components/Links.module.css'
 import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
 import { t, localize, useLanguage } from '../i18n/index.js'
 import { useEffect, useState } from 'react'
@@ -60,7 +61,9 @@ export function ArtisanInvitationList() {
                       )}
                     </p>
                     <h2>
-                      <Link to={invitationPath + '/' + id}>{localize(rfq.title)}</Link>
+                      <Link className={linkStyles.title} to={invitationPath + '/' + id}>
+                        {localize(rfq.title)}
+                      </Link>
                     </h2>
                     <p>
                       {localize(rfq.quantity)} {localize(rfq.unit)} {t('quotes.quoteDeadline2')}{' '}
@@ -323,7 +326,9 @@ function Invitation({ initial, onSaved }) {
   const { status, rfq, bid } = initial.status === 'INVITED' && viewed ? viewed : initial
   return (
     <>
-      <Link to={invitationPath}>{t('quotes.backToInvitationList')}</Link>
+      <Link className={linkStyles.back} to={invitationPath}>
+        {t('quotes.backToInvitationList')}
+      </Link>
       <header>
         <p>
           {localize(rfq.code)} · <Badge status={status} />
