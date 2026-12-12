@@ -877,5 +877,28 @@
     "processingTheRequest": "Đang xử lý yêu cầu…",
     "passwordMismatch": "Hai mật khẩu chưa khớp.",
     "confirmPassword": "Xác nhận mật khẩu"
+  },
+  "authExternal": {
+    "googleButton": "Tiếp tục với Google",
+    "googleUnavailable": "Đăng nhập Google chưa được cấu hình.",
+    "googleFailed": "Chưa thể đăng nhập Google. Vui lòng thử lại.",
+    "googleExpired": "Phiên đăng nhập Google đã hết hạn. Vui lòng bắt đầu lại.",
+    "googleExisting": "Email này đã có tài khoản. Hãy đăng nhập bằng mật khẩu hoặc dùng quên mật khẩu.",
+    "googleBlocked": "Tài khoản này không được phép đăng nhập Google.",
+    "googleWorkshop": "Nhập tên và địa chỉ xưởng trước khi đăng ký bằng Google.",
+    "googleArtisanHint": "Đăng ký bằng Google sử dụng tên Google và thông tin xưởng bạn nhập. Xưởng vẫn cần Admin duyệt.",
+    "forgot": "Quên mật khẩu?",
+    "recoveryTitle": "Khôi phục mật khẩu",
+    "resetTitle": "Đặt lại mật khẩu",
+    "recoveryHint": "Nhập email đăng ký của tài khoản người mua hoặc nghệ nhân.",
+    "send": "Gửi liên kết khôi phục",
+    "sent": "Nếu email có tài khoản hợp lệ, bạn sẽ nhận được liên kết đặt lại mật khẩu. Kiểm tra cả thư mục Spam. Liên kết có hiệu lực 30 phút.",
+    "save": "Lưu mật khẩu mới",
+    "updated": "Mật khẩu đã được đặt lại. Hãy đăng nhập bằng mật khẩu mới.",
+    "invalid": "Liên kết đã hết hạn hoặc đã được dùng.",
+    "newLink": "Yêu cầu liên kết mới",
+    "back": "Về đăng nhập",
+    "unavailable": "Chưa cấu hình email khôi phục.",
+    "mismatch": "Hai mật khẩu mới chưa khớp."
   }
 }

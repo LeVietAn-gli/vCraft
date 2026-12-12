@@ -109,14 +109,16 @@ test('Phiên quá 30 phút cho phép đăng nhập lại ngay; /me không gia h�
   assert.equal((await send('/me')).status, 401)
 })
 
-test('Chỉ còn cấu hình CAPTCHA và không còn endpoint Google/reset email', async (t) => {
+test('Chưa cấu hình dịch vụ ngoài vẫn dùng được xác thực thường', async (t) => {
   const { send } = await fixture(t)
-  assert.deepEqual(await (await send('/options')).json(), { data: { captchaSiteKey: null } })
+  assert.deepEqual(await (await send('/options')).json(), {
+    data: { captchaSiteKey: null, google: false, reset: false },
+  })
   assert.equal((await send('/google')).status, 404)
   assert.equal((await send('/google/callback')).status, 404)
-  assert.equal((await send('/forgot-password', { email: 'buyer@vcraft.local' })).status, 404)
+  assert.equal((await send('/forgot-password', { email: 'buyer@vcraft.local' })).status, 503)
   assert.equal(
     (await send('/reset-password', { token: 'unused', password: 'password' })).status,
-    404,
+    400,
   )
 })

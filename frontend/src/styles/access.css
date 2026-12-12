@@ -161,3 +161,29 @@
     transition: none;
   }
 }
+
+.accountGoogleButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+.accountGoogleButton:hover:not(:disabled) {
+  color: var(--color-lam);
+  border-color: var(--color-lam);
+  background: color-mix(in srgb, var(--color-lam) 6%, var(--color-paper));
+}
+.accountGoogleMark {
+  font:
+    700 1.25rem system-ui,
+    sans-serif;
+}

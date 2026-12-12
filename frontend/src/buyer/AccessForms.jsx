@@ -1,8 +1,8 @@
 import linkStyles from '../components/Links.module.css'
 import { canonicalArtisanPath } from '../routing/legacyArtisan.js'
 import { ROUTES } from '../routing/paths.js'
-import { localize, useLanguage } from '../i18n/index.js'
-import { useRef, useState } from 'react'
+import { localize, useLanguage, setLanguage } from '../i18n/index.js'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
 import { useResource } from '../api/useResource.js'
@@ -140,6 +140,7 @@ export function AccountForm({ register = false, demo = false }) {
   const returnQuery = next ? '?' + new URLSearchParams({ next }) : ''
   const [role, setRole] = useState(() => (query.get('role') === 'artisan' ? 'ARTISAN' : 'BUYER'))
   const [remember, setRemember] = useState(false)
+  const accountForm = useRef(null)
   const [registeredEmail, setRegisteredEmail] = useState('')
   const [challenge, setChallenge] = useState(false)
   const [captcha, setCaptcha] = useState('')
@@ -159,6 +160,21 @@ export function AccountForm({ register = false, demo = false }) {
     : demo
       ? t('auth.signInWithADemoAccount')
       : t('auth.signIn')
+
+  function signInWithGoogle() {
+    const params = new URLSearchParams({ remember: remember ? '1' : '0' })
+    if (next) params.set('next', next)
+    if (register && role === 'ARTISAN') {
+      params.set('role', 'ARTISAN')
+      for (const name of ['workshopName', 'workshopAddress']) {
+        const input = accountForm.current.elements.namedItem(name)
+        input.value = input.value.trim()
+        if (!input.reportValidity()) return
+        params.set(name, input.value)
+      }
+    }
+    window.location.assign('/api/auth/google?' + params)
+  }
 
   async function submit(body) {
     if (showCaptcha && captcha) body.captchaToken = captcha
@@ -209,6 +225,24 @@ export function AccountForm({ register = false, demo = false }) {
 
   return (
     <Shell title={localize(title)}>
+      {state?.passwordReset && <p role="status">{t('authExternal.updated')}</p>}
+      {query.has('google') && (
+        <p className="error" role="alert">
+          {t(
+            query.get('google') === 'workshop'
+              ? 'authExternal.googleWorkshop'
+              : query.get('google') === 'unavailable'
+                ? 'authExternal.googleUnavailable'
+                : query.get('google') === 'existing'
+                  ? 'authExternal.googleExisting'
+                  : query.get('google') === 'expired'
+                    ? 'authExternal.googleExpired'
+                    : query.get('google') === 'blocked'
+                      ? 'authExternal.googleBlocked'
+                      : 'authExternal.googleFailed',
+          )}
+        </p>
+      )}
       {state?.notice && <p role="status">{localize(state.notice)}</p>}
       {localize(
         state?.registeredEmail && (
@@ -216,6 +250,7 @@ export function AccountForm({ register = false, demo = false }) {
         ),
       )}
       <form
+        ref={accountForm}
         className="stack"
         aria-busy={f.busy}
         onSubmit={(event) =>
@@ -313,6 +348,9 @@ export function AccountForm({ register = false, demo = false }) {
                 {localize(' ')}
                 {localize(t('auth.keepMeSignedIn'))}
               </label>
+              <Link className={linkStyles.text} to="/quen-mat-khau">
+                {t('authExternal.forgot')}
+              </Link>
             </div>
           ),
         )}
@@ -338,6 +376,27 @@ export function AccountForm({ register = false, demo = false }) {
             f.busy ? t('auth.pleaseWait') : register ? t('auth.register') : t('auth.signIn'),
           )}
         </Button>
+        {!demo && (
+          <>
+            <button
+              className="accountGoogleButton"
+              type="button"
+              disabled={f.busy || !settings?.google}
+              onClick={signInWithGoogle}
+            >
+              <span className="accountGoogleMark" aria-hidden="true">
+                G
+              </span>
+              {t('authExternal.googleButton')}
+            </button>
+            {settings && !settings.google && (
+              <p className="muted">{t('authExternal.googleUnavailable')}</p>
+            )}
+            {register && role === 'ARTISAN' && (
+              <p className="muted">{t('authExternal.googleArtisanHint')}</p>
+            )}
+          </>
+        )}
       </form>
       {localize(
         register || demo ? (
@@ -368,6 +427,105 @@ export function AccountForm({ register = false, demo = false }) {
           {localize(t('auth.demoAccounts'))}
         </Link>
       )}
+    </Shell>
+  )
+}
+
+export function RecoveryForm({ reset = false }) {
+  useLanguage()
+  const { t, language } = usePreferences()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { reload } = useAccount()
+  const [parameters] = useState(() => new URLSearchParams(location.hash.slice(1)))
+  const token = parameters.get('token')
+  const [sent, setSent] = useState(false)
+  const settings = useResource('/auth/options')
+  const f = useForm()
+  useEffect(() => {
+    const lang = parameters.get('lang')
+    if (lang === 'vi' || lang === 'en') setLanguage(lang)
+    if (location.hash) navigate(location.pathname + location.search, { replace: true })
+  }, [parameters, location.hash, location.pathname, location.search, navigate])
+  const invalid = reset && !/^[A-Za-z0-9_-]{43}$/.test(token ?? '')
+  return (
+    <Shell title={t(reset ? 'authExternal.resetTitle' : 'authExternal.recoveryTitle')}>
+      {sent ? (
+        <p role="status">{t('authExternal.sent')}</p>
+      ) : invalid ? (
+        <p className="error" role="alert">
+          {t('authExternal.invalid')}
+        </p>
+      ) : (
+        <form
+          className="stack"
+          aria-busy={f.busy}
+          onSubmit={(event) =>
+            f.run(event, async (body) => {
+              if (reset) {
+                await apiFetch('/auth/reset-password', { method: 'POST', body: { ...body, token } })
+                reload()
+                navigate('/dang-nhap', { replace: true, state: { passwordReset: true } })
+              } else {
+                await apiFetch('/auth/forgot-password', {
+                  method: 'POST',
+                  body: { ...body, language },
+                })
+                setSent(true)
+              }
+            })
+          }
+        >
+          {reset ? (
+            <>
+              <Password fresh fieldError={f.fields.password} />
+              <Password
+                fresh
+                name="confirmPassword"
+                label={t('buyerUpgrade.confirmPassword')}
+                fieldError={f.fields.confirmPassword}
+              />
+            </>
+          ) : (
+            <>
+              <p>{t('authExternal.recoveryHint')}</p>
+              <TextField
+                name="email"
+                label={t('auth.email')}
+                error={f.fields.email}
+                type="email"
+                autoComplete="email"
+                maxLength={255}
+                required
+              />
+            </>
+          )}
+          {f.error && (
+            <p className="error" role="alert">
+              {f.error}
+            </p>
+          )}
+          {settings.error && (
+            <p className="error" role="alert">
+              {localize(settings.error.message)}
+            </p>
+          )}
+          {settings.data && !settings.data.reset && (
+            <p role="status">{t('authExternal.unavailable')}</p>
+          )}
+          <Button type="submit" disabled={f.busy || !settings.data?.reset}>
+            {t(f.busy ? 'auth.pleaseWait' : reset ? 'authExternal.save' : 'authExternal.send')}
+          </Button>
+        </form>
+      )}
+      {reset && (
+        <Link className={linkStyles.action} to="/quen-mat-khau">
+          {t('authExternal.newLink')}
+        </Link>
+      )}
+      <Link className={linkStyles.back} to="/dang-nhap">
+        {t('authExternal.back')}
+      </Link>
     </Shell>
   )
 }

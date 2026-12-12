@@ -63,6 +63,22 @@ const app = createApp({
         demoPassword: config.VCRAFT_DEMO_PASSWORD,
         secure: (config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL).startsWith('https://'),
         publicUrl: config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL,
+        google: config.GOOGLE_CLIENT_ID && {
+          clientId: config.GOOGLE_CLIENT_ID,
+          secret: config.GOOGLE_CLIENT_SECRET,
+        },
+        mail:
+          config.EMAIL_PROVIDER === 'brevo'
+            ? config.BREVO_API_KEY && {
+                provider: 'brevo',
+                apiKey: config.BREVO_API_KEY,
+                from: config.BREVO_FROM_EMAIL,
+              }
+            : config.RESEND_API_KEY && {
+                provider: 'resend',
+                apiKey: config.RESEND_API_KEY,
+                from: config.RESEND_FROM_EMAIL,
+              },
         turnstile: config.TURNSTILE_SITE_KEY && {
           siteKey: config.TURNSTILE_SITE_KEY,
           secret: config.TURNSTILE_SECRET_KEY,

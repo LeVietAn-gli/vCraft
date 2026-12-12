@@ -877,5 +877,28 @@
     "processingTheRequest": "Processing the request…",
     "passwordMismatch": "The passwords do not match.",
     "confirmPassword": "Confirm password"
+  },
+  "authExternal": {
+    "googleButton": "Continue with Google",
+    "googleUnavailable": "Google sign-in has not been configured.",
+    "googleFailed": "Google sign-in could not be completed. Please try again.",
+    "googleExpired": "Google sign-in expired. Please start again.",
+    "googleExisting": "This email already has an account. Sign in with your password or reset it.",
+    "googleBlocked": "This account cannot sign in with Google.",
+    "googleWorkshop": "Enter the workshop name and address before registering with Google.",
+    "googleArtisanHint": "Google registration uses your Google name and the workshop details entered above. Admin approval is still required.",
+    "forgot": "Forgot password?",
+    "recoveryTitle": "Password recovery",
+    "resetTitle": "Reset password",
+    "recoveryHint": "Enter the registered email of your buyer or artisan account.",
+    "send": "Send recovery link",
+    "sent": "If an eligible account exists, you will receive a password reset link. Check your spam folder too. The link is valid for 30 minutes.",
+    "save": "Save new password",
+    "updated": "Your password has been reset. Sign in with your new password.",
+    "invalid": "The link has expired or has already been used.",
+    "newLink": "Request a new link",
+    "back": "Back to sign-in",
+    "unavailable": "Password recovery email has not been configured.",
+    "mismatch": "The new passwords do not match."
   }
 }

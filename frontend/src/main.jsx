@@ -52,7 +52,7 @@ import { BatchList, batchPath } from './pages/BatchList.jsx'
 import { BatchEditor } from './pages/BatchEditor.jsx'
 import { BatchQr } from './pages/BatchQr.jsx'
 
-import { AccountForm } from './buyer/AccessForms.jsx'
+import { AccountForm, RecoveryForm } from './buyer/AccessForms.jsx'
 import { PreferencesProvider } from './components/Preferences.jsx'
 import './styles/access.css'
 import './styles/theme.css'
@@ -153,6 +153,8 @@ function App() {
                 <Route path="/dang-nhap" element={<AccountForm key="login" />} />
                 <Route path="/dang-nhap/demo" element={<AccountForm key="demo" demo />} />
                 <Route path="/dang-ky" element={<AccountForm key="register" register />} />
+                <Route path="/quen-mat-khau" element={<RecoveryForm key="forgot" />} />
+                <Route path="/dat-lai-mat-khau" element={<RecoveryForm key="reset" reset />} />
                 <Route
                   path="*"
                   element={

@@ -57,7 +57,7 @@ npm run dev
 
 Mở [http://localhost:5173](http://localhost:5173). Dùng **Đăng ký** để tạo tài khoản Buyer hoặc Artisan. Hồ sơ của Artisan mới đăng ký cần được Admin duyệt trước khi xuất hiện công khai.
 
-Giao diện giữ tiếng Việt/Anh và sáng/tối. Bản tinh gọn bỏ đăng nhập Google và khôi phục mật khẩu qua email; xem [hướng dẫn áp dụng](HUONG_DAN_AP_DUNG.md).
+Giao diện hỗ trợ tiếng Việt/Anh và sáng/tối. Đăng nhập Google và khôi phục mật khẩu cho Buyer/Artisan được bật bằng cấu hình trong `backend/.env.example`.
 
 ## Nâng cấp tài khoản trên dự án đang chạy
 
@@ -70,7 +70,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Bỏ qua seed và các bước reset nếu database đã có tài khoản và dữ liệu. Cấu hình phiên và CAPTCHA nằm trong `backend/.env.example`. Bản tinh gọn không yêu cầu migration mới; xem [hướng dẫn áp dụng](HUONG_DAN_AP_DUNG.md).
+Bỏ qua seed và các bước reset nếu database đã có tài khoản và dữ liệu. Cấu hình phiên và CAPTCHA nằm trong `backend/.env.example`. Phần xác thực Google và khôi phục mật khẩu sử dụng các cột đã có, không thêm migration mới.
 
 ## Trình diễn với dữ liệu mẫu
 

@@ -1,3 +1,5 @@
+import { installGoogle } from './google.js'
+import { installPasswordRecovery } from './recovery.js'
 import { phone } from './phone.js'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import bcrypt from 'bcryptjs'
@@ -76,7 +78,7 @@ export function requireAdmin(req, res, next) {
 
 export function installAuth(
   app,
-  { db, connectionString, secret, secure, demoPassword, publicUrl, turnstile },
+  { db, connectionString, secret, secure, demoPassword, publicUrl, turnstile, google, mail },
 ) {
   const activeAccounts = {
     status: 'ACTIVE',
@@ -151,10 +153,14 @@ export function installAuth(
   app.get('/api/auth/options', (_req, res) =>
     res.json({
       data: {
+        google: Boolean(google),
+        reset: Boolean(mail),
         captchaSiteKey: turnstile?.siteKey ?? null,
       },
     }),
   )
+  installGoogle(app, { db, google, publicUrl, login })
+  installPasswordRecovery(app, { db, mail, publicUrl, secure, cookieName })
   app.get('/api/auth/me', (req, res) => {
     if (!req.user) throw loginRequired()
     res.json({ data: req.user })
@@ -231,7 +237,12 @@ export function installAuth(
       await db.$transaction(async (tx) => {
         const { count } = await tx.user.updateMany({
           where: { id, passwordHash },
-          data: { passwordHash: replacement, authVersion: { increment: 1 } },
+          data: {
+            passwordHash: replacement,
+            authVersion: { increment: 1 },
+            resetDigest: null,
+            resetExpiresAt: null,
+          },
         })
         if (count !== 1)
           throw new AppError(409, 'PASSWORD_CHANGED', 'Mật khẩu đã thay đổi. Hãy đăng nhập lại.')
