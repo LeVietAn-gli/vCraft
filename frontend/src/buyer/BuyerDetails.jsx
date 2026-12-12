@@ -1,3 +1,4 @@
+import { BatchQrButton } from '../components/BatchQrButton.jsx'
 import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { useState } from 'react'
@@ -849,9 +850,12 @@ export function OrderDetail() {
                   {localize(task.progressNote && <p>{localize(task.progressNote)}</p>)}
                   {localize(
                     task.batchCode && (
-                      <Link className={linkStyles.trace} to={'/truy-xuat/' + task.batchCode}>
-                        {t('quotes.batchJournal')} {localize(task.batchCode)}
-                      </Link>
+                      <div className="actions">
+                        <Link className={linkStyles.trace} to={'/truy-xuat/' + task.batchCode}>
+                          {t('quotes.batchJournal')} {localize(task.batchCode)}
+                        </Link>
+                        <BatchQrButton batchCode={task.batchCode} />
+                      </div>
                     ),
                   )}
                 </article>

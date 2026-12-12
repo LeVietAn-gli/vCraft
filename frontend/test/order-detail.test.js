@@ -79,6 +79,13 @@ test('Chi tiết đơn có nhiệm vụ render được bằng VI/EN, giữ phi�
       assert.ok(html.includes('/truy-xuat/BATCH-TEST'))
       assert.ok(html.includes('buyerOrderPrint'))
       assert.ok(!html.includes('buyerUpgrade.'))
+      assert.ok(html.includes(language === 'vi' ? 'Xem mã QR' : 'View QR code'))
+      globalThis.__vcraftOrder.tasks[0].batchCode = null
+      const privateHtml = renderToStaticMarkup(
+        createElement(MemoryRouter, null, createElement(OrderDetail)),
+      )
+      assert.ok(!privateHtml.includes(language === 'vi' ? 'Xem mã QR' : 'View QR code'))
+      globalThis.__vcraftOrder.tasks[0].batchCode = 'BATCH-TEST'
     }
   } finally {
     await server.close()

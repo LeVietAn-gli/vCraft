@@ -1,3 +1,4 @@
+import { BatchQrButton } from '../components/BatchQrButton.jsx'
 import linkStyles from '../components/Links.module.css'
 import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { CatalogFilters } from '../buyer/CatalogFilters.jsx'
@@ -145,11 +146,15 @@ export function ProductDetail() {
                     {localize(
                       product.batches.map((batch) => (
                         <li key={batch.batchCode}>
-                          <Link className={linkStyles.trace} to={'/truy-xuat/' + batch.batchCode}>
-                            {localize(batch.name)}
-                          </Link>{' '}
-                          ·{localize(' ')}
-                          {localize(batch.quantity)} {t('products.products')}{' '}
+                          <div className="actions">
+                            <Link className={linkStyles.trace} to={'/truy-xuat/' + batch.batchCode}>
+                              {localize(batch.name)}
+                            </Link>
+                            <span>
+                              {localize(batch.quantity)} {t('products.products')}
+                            </span>
+                            <BatchQrButton batchCode={batch.batchCode} />
+                          </div>
                         </li>
                       )),
                     )}
