@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Chọn ảnh, xem trước và chuẩn bị dữ liệu multipart.
 // Ai gọi file này: Form hồ sơ xưởng, sản phẩm và album mốc nhật ký.
 import { useEffect, useState } from 'react'
@@ -21,8 +22,9 @@ export function MediaUpload({
   busy,
   run,
   maximumMb,
-  label = 'Chọn ảnh xưởng',
+  label = t('common.chooseWorkshopPhotos'),
 }) {
+  useLanguage()
   const [selected, setSelected] = useState([])
   const [fileError, setFileError] = useState('')
   const [message, setMessage] = useState('')
@@ -40,8 +42,8 @@ export function MediaUpload({
     setMessage('')
     if (files.length > 10 || invalid) {
       const message = invalid
-        ? 'Kiểm tra tệp “' + invalid.name + '”. Chọn ảnh JPEG, PNG hoặc WebP đúng giới hạn.'
-        : 'Chọn tối đa 10 ảnh mỗi lần.'
+        ? t('common.checkFile') + invalid.name + t('common.chooseAJpegPngOrWebpImageWithinThe')
+        : t('common.chooseUpTo10PhotosAtATime')
       setFileError(message)
       setSelected([])
       input.value = ''
@@ -60,29 +62,34 @@ export function MediaUpload({
     run(data, () => {
       form.reset()
       setSelected([])
-      setMessage(certificate ? 'Đã thêm chứng nhận.' : 'Đã tải ảnh lên.')
+      setMessage(certificate ? t('common.certificateAdded') : t('common.photosUploaded'))
     })
   }
   return (
     <form className="stack" onSubmit={submit}>
       <fieldset disabled={busy} className={styles.fields}>
         <legend className={styles.visuallyHidden}>
-          {certificate ? 'Thêm chứng nhận' : 'Tải ảnh'}
+          {localize(certificate ? t('common.addCertificate') : t('common.uploadPhotos'))}
         </legend>
-        {certificate && (
-          <div className={styles.pair}>
-            <Field label="Tên chứng nhận">
-              {(props) => <input {...props} required name="title" maxLength="255" />}
-            </Field>
-            <Field label="Đơn vị cấp">
-              {(props) => <input {...props} required name="issuer" maxLength="255" />}
-            </Field>
-            <Field label="Ngày cấp (tùy chọn)">
-              {(props) => <input {...props} name="issuedAt" type="date" />}
-            </Field>
-          </div>
+        {localize(
+          certificate && (
+            <div className={styles.pair}>
+              <Field label={t('common.certificateName')}>
+                {(props) => <input {...props} required name="title" maxLength="255" />}
+              </Field>
+              <Field label={t('common.issuingAuthority')}>
+                {(props) => <input {...props} required name="issuer" maxLength="255" />}
+              </Field>
+              <Field label={t('common.issueDateOptional')}>
+                {(props) => <input {...props} name="issuedAt" type="date" />}
+              </Field>
+            </div>
+          ),
         )}
-        <Field label={certificate ? 'Ảnh chứng nhận' : label} error={fileError}>
+        <Field
+          label={localize(certificate ? t('common.certificateImage') : label)}
+          error={localize(fileError)}
+        >
           {(props) => (
             <input
               {...props}
@@ -94,29 +101,45 @@ export function MediaUpload({
           )}
         </Field>
         <p className="muted">
-          JPEG, PNG hoặc WebP tĩnh{maximumMb ? `, tối đa ${maximumMb} MiB mỗi ảnh` : ''}.
-          {certificate ? '' : ' Tối đa 10 ảnh mỗi lượt.'}
+          {' '}
+          {t('common.staticJpegPngOrWebp')}
+          {localize(maximumMb ? t('common.imageLimit', { limit: maximumMb }) : '')}.
+          {localize(certificate ? '' : t('common.upTo10PhotosPerUpload'))}
         </p>
-        {selected.length > 0 && (
-          <div className={styles.previewGrid}>
-            {selected.map(({ file, previewUrl }, index) => (
-              <div key={previewUrl} className="stack">
-                <img className={styles.preview} src={previewUrl} alt={'Xem trước ' + file.name} />
-                {!certificate && (
-                  <Field label={`Mô tả ảnh ${index + 1} · ${file.name}`}>
-                    {(props) => <input {...props} name="altText[]" maxLength="300" />}
-                  </Field>
-                )}
-              </div>
-            ))}
-          </div>
+        {localize(
+          selected.length > 0 && (
+            <div className={styles.previewGrid}>
+              {localize(
+                selected.map(({ file, previewUrl }, index) => (
+                  <div key={previewUrl} className="stack">
+                    <img
+                      className={styles.preview}
+                      src={previewUrl}
+                      alt={localize(t('common.preview') + file.name)}
+                    />
+                    {localize(
+                      !certificate && (
+                        <Field
+                          label={localize(
+                            t('common.imageDescription', { index: index + 1, name: file.name }),
+                          )}
+                        >
+                          {(props) => <input {...props} name="altText[]" maxLength="300" />}
+                        </Field>
+                      ),
+                    )}
+                  </div>
+                )),
+              )}
+            </div>
+          ),
         )}
         <div>
           <Button type="submit" disabled={!selected.length || busy}>
-            {certificate ? 'Thêm chứng nhận' : 'Tải ảnh lên'}
+            {localize(certificate ? t('common.addCertificate') : t('common.uploadPhotos2'))}
           </Button>
         </div>
-        <p role="status">{message}</p>
+        <p role="status">{localize(message)}</p>
       </fieldset>
     </form>
   )

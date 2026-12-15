@@ -26,12 +26,17 @@ if (demo && !config.SESSION_SECRET)
 if (demo && config.HOST !== '127.0.0.1') throw new Error('Chạy đăng nhập demo trên 127.0.0.1.')
 const database = connectDatabase(config.DATABASE_URL)
 const repository = workshopRepository(database)
-const media = createMedia(
-  resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR),
-  config.MAX_UPLOAD_MB,
-)
+const uploadDirectory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
+const media = createMedia(uploadDirectory, config.MAX_UPLOAD_MB, {
+  cloudinaryUrl: config.CLOUDINARY_URL,
+})
+
+const rfqMedia = createMedia(resolve(uploadDirectory, '.rfq'), config.MAX_UPLOAD_MB, {
+  cloudinaryUrl: config.CLOUDINARY_URL,
+})
 const app = createApp({
   repository,
+  trustProxy: config.TRUST_PROXY_HOPS,
   products: productRepository(database),
   milestones: milestoneImageRepository(database),
   batches: batchRepository(database),
@@ -40,7 +45,7 @@ const app = createApp({
   origin: config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL,
   frontend: fileURLToPath(new URL('../../frontend/dist/', import.meta.url)),
   supplementalRoutes: [
-    buyerRoutes(database),
+    buyerRoutes(database, rfqMedia),
     adminRoutes(database),
     newsRoutes(database, media),
     rfqWorkflowRoutes(database, requireArtisan),
@@ -55,8 +60,29 @@ const app = createApp({
         db: database,
         connectionString: config.DATABASE_URL,
         secret: config.SESSION_SECRET,
-        demoPassword: demo,
-        secure: config.APP_PUBLIC_URL.startsWith('https://'),
+        demoPassword: config.VCRAFT_DEMO_PASSWORD,
+        secure: (config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL).startsWith('https://'),
+        publicUrl: config.CLIENT_ORIGIN ?? config.APP_PUBLIC_URL,
+        google: config.GOOGLE_CLIENT_ID && {
+          clientId: config.GOOGLE_CLIENT_ID,
+          secret: config.GOOGLE_CLIENT_SECRET,
+        },
+        mail:
+          config.EMAIL_PROVIDER === 'brevo'
+            ? config.BREVO_API_KEY && {
+                provider: 'brevo',
+                apiKey: config.BREVO_API_KEY,
+                from: config.BREVO_FROM_EMAIL,
+              }
+            : config.RESEND_API_KEY && {
+                provider: 'resend',
+                apiKey: config.RESEND_API_KEY,
+                from: config.RESEND_FROM_EMAIL,
+              },
+        turnstile: config.TURNSTILE_SITE_KEY && {
+          siteKey: config.TURNSTILE_SITE_KEY,
+          secret: config.TURNSTILE_SECRET_KEY,
+        },
       })
     else {
       app.get('/api/auth/me', (_req, res) =>
@@ -79,7 +105,7 @@ const app = createApp({
       })
   },
 })
-const server = app.listen(config.PORT, config.HOST, () =>
+const server = app.listen(config.PORT, '0.0.0.0', () =>
   console.info('vCraft API cổng', config.PORT),
 )
 for (const signal of ['SIGINT', 'SIGTERM']) {

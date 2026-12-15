@@ -12,6 +12,7 @@ import {
   buyerPatch,
   reason,
   rfqQuery,
+  buyerRfqQuery,
   orderQuery,
   buyerOrderQuery,
   adminOrderQuery,
@@ -21,6 +22,8 @@ import { ordersService } from './orders.service.js'
 import { buyerRepository } from './buyer.repository.js'
 import { buyerPublicRoutes } from './buyer-public.routes.js'
 import { buyerController } from './buyer.controller.js'
+import { buyerHome } from './buyer-home.js'
+import { rfqMediaRoutes } from './rfq-media.routes.js'
 
 function buyerOrAdmin(req, res, next) {
   return req.user?.role === 'ADMIN' ? requireAdmin(req, res, next) : requireBuyer(req, res, next)
@@ -28,9 +31,10 @@ function buyerOrAdmin(req, res, next) {
 const byRole = (admin, buyer) => (req, res) =>
   req.user.role === 'ADMIN' ? admin(req, res) : buyer(req, res)
 
-export function buyerRoutes(db) {
+export function buyerRoutes(db, rfqMedia) {
   const router = Router()
   router.use(buyerPublicRoutes(db))
+  if (rfqMedia) router.use(rfqMediaRoutes(db, rfqMedia))
   router.get('/public/home', async (_req, res) => {
     const [products, workshops, news] = await Promise.all([
       productRepository(db).catalog({ page: 1, limit: 3, sort: '-createdAt' }),
@@ -56,7 +60,14 @@ export function buyerRoutes(db) {
     res.json({ data: { products: products.data, workshops: workshops.data, news } })
   })
   const repo = buyerRepository(db)
-  const controller = buyerController(rfqService(repo), ordersService(repo))
+  const controller = buyerController(rfqService(repo, rfqMedia), ordersService(repo))
+  const home = buyerHome(db)
+  router.get('/buyer/dashboard', requireBuyer, async (req, res) =>
+    res.json({ data: await home.dashboard(req.user.id) }),
+  )
+  router.get('/buyer/notifications', requireBuyer, async (req, res) =>
+    res.json({ data: await home.notifications(req.user.id) }),
+  )
   const id = validate(byId, 'params')
   const empty = validate(z.strictObject({}))
   router.get(
@@ -67,11 +78,14 @@ export function buyerRoutes(db) {
   )
   router.post('/rfqs', requireBuyer, validate(draft), controller.create)
   router.get('/rfqs/:id', buyerOrAdmin, id, byRole(controller.adminRfq, controller.rfq))
-  router.get('/buyer/rfqs', requireBuyer, validate(rfqQuery, 'query'), controller.buyerRfqs)
+  router.get('/buyer/rfqs', requireBuyer, validate(buyerRfqQuery, 'query'), controller.buyerRfqs)
   router.post('/buyer/rfqs', requireBuyer, validate(buyerDraft), controller.create)
   router.get('/buyer/rfqs/:id', requireBuyer, id, controller.buyerDetail)
+  router.get('/buyer/rfqs/:id/plans', requireBuyer, id, controller.planHistory)
   router.patch('/rfqs/:id', requireBuyer, id, validate(patch), controller.edit)
-  router.patch('/buyer/rfqs/:id', requireBuyer, id, validate(buyerPatch), controller.editDraft)
+  router.patch('/buyer/rfqs/:id', requireBuyer, id, validate(buyerPatch), controller.edit)
+  router.delete('/buyer/rfqs/:id', requireBuyer, id, controller.deleteDraft)
+  router.post('/buyer/rfqs/:id/copy', requireBuyer, id, empty, controller.copyDraft)
   router.post('/rfqs/:id/send', requireBuyer, id, empty, controller.send)
   router.get('/rfqs/:id/bids', buyerOrAdmin, id, byRole(controller.adminBids, controller.bids))
   router.get(

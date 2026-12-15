@@ -9,13 +9,13 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   background: var(--color-lam);
-  color: var(--color-paper);
+  color: var(--on-primary);
   text-decoration: none;
   font-weight: 600;
 }
 .button:hover {
   background: var(--color-lam-dark);
-  color: var(--color-paper);
+  color: var(--on-primary);
 }
 .secondary {
   background: var(--color-paper);
@@ -25,7 +25,7 @@
 .button[aria-current='page'] {
   background: var(--color-lam-dark);
   border-color: var(--color-lam-dark);
-  color: var(--color-paper);
+  color: var(--on-primary);
 }
 .field {
   display: grid;
@@ -121,5 +121,20 @@
 @media (min-width: 1024px) {
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card > img,
+  .photoButton img {
+    transition:
+      transform 190ms ease,
+      filter 190ms ease;
+  }
+  .card:has(a:hover) > img,
+  .card:focus-within > img,
+  .photoButton:hover img {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
   }
 }

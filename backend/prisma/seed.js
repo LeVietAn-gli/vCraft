@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs'
 import { access, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,10 +11,12 @@ import { seedAdminOrders } from './admin-order-seed.js'
 import { newsPhotos, seedNews } from './news-seed.js'
 
 const config = readConfig()
-if (config.NODE_ENV === 'production') throw new Error('Seed chỉ dành cho database demo.')
+if (config.NODE_ENV === 'production' && process.env.ALLOW_PRODUCTION_SEED !== 'YES_I_UNDERSTAND') {
+  throw new Error('Seed production cần xác nhận ALLOW_PRODUCTION_SEED.')
+}
 const db = connectDatabase(config.DATABASE_URL)
 const directory = resolve(fileURLToPath(new URL('../', import.meta.url)), config.UPLOAD_DIR)
-const media = createMedia(directory, config.MAX_UPLOAD_MB)
+const media = createMedia(directory, config.MAX_UPLOAD_MB, { cloudinaryUrl: config.CLOUDINARY_URL })
 function imagePath(name) {
   return fileURLToPath(new URL('../../frontend/public/images/' + name + '.webp', import.meta.url))
 }
@@ -24,12 +27,30 @@ function image(name, persist) {
 
 async function user(account, fullName, role) {
   const email = account + '@vcraft.local'
+  const password = config.VCRAFT_DEMO_PASSWORD
+  if (!password || password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
+    throw new Error('VCRAFT_DEMO_PASSWORD phải có ít nhất 12 ký tự và không vượt quá 72 byte.')
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12)
+
   const row = await db.user.upsert({
     where: { email },
-    update: {},
-    create: { email, fullName, role, passwordHash: 'DEMO_SESSION_ONLY' },
+    update: {
+      passwordHash,
+    },
+    create: {
+      email,
+      fullName,
+      role,
+      passwordHash,
+    },
   })
-  if (row.role !== role) throw new Error('Tài khoản demo có vai trò khác: ' + email)
+
+  if (row.role !== role) {
+    throw new Error('Tài khoản demo có vai trò khác: ' + email)
+  }
+
   return row
 }
 

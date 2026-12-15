@@ -13,6 +13,7 @@ const taskFields = {
   completedAt: true,
   handedOverAt: true,
   updatedAt: true,
+  batch: { select: { id: true, batchCode: true, name: true, status: true, isPublic: true } },
   order: {
     select: {
       code: true,
@@ -97,6 +98,48 @@ export function taskRepository(db) {
       })
       if (!task) throw missing()
       return task
+    },
+    linkBatch(ownerId, id, { batchId, expectedBatchId }) {
+      return db.$transaction(
+        async (tx) => {
+          // Cùng thứ tự khóa với cập nhật tiến độ và quản lý lô.
+          const workshopId = await approvedWorkshop(tx, ownerId, true)
+          const where = { id, workshopId }
+          const target = await tx.productionTask.findFirst({ where, select: { orderId: true } })
+          if (!target) throw missing()
+          const [order] =
+            await tx.$queryRaw`SELECT status FROM "Order" WHERE id = ${target.orderId}::uuid FOR UPDATE`
+          const task = await tx.productionTask.findFirst({ where })
+          if (!task) throw missing()
+          // Request lặp lại sau khi mất kết nối không ghi thêm hoặc đổi tiến độ.
+          if (task.batchId === batchId)
+            return tx.productionTask.findUniqueOrThrow({ where: { id }, select: taskFields })
+          if (task.handedOverAt || order?.status !== 'IN_PRODUCTION')
+            throw new AppError(
+              409,
+              'TASK_BATCH_LOCKED',
+              'Không thể đổi lô sau khi bàn giao nhiệm vụ.',
+            )
+          if (task.batchId !== expectedBatchId)
+            throw new AppError(
+              409,
+              'TASK_BATCH_CHANGED',
+              'Lô đã được thay đổi. Hãy tải lại nhiệm vụ.',
+            )
+          if (batchId) {
+            const batch = await tx.productionBatch.findFirst({
+              where: { id: batchId, workshopId },
+              select: { status: true },
+            })
+            if (!batch) throw new AppError(404, 'BATCH_NOT_FOUND', 'Không tìm thấy lô của xưởng.')
+            if (batch.status === 'CANCELLED')
+              throw new AppError(409, 'BATCH_CANCELLED', 'Không thể gắn lô đã hủy vào nhiệm vụ.')
+          }
+          await tx.productionTask.update({ where: { id }, data: { batchId } })
+          return tx.productionTask.findUniqueOrThrow({ where: { id }, select: taskFields })
+        },
+        { isolationLevel: 'ReadCommitted' },
+      )
     },
     update(ownerId, id, body) {
       return db.$transaction(

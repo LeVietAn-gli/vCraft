@@ -17,11 +17,36 @@ export function loadEnv() {
 }
 
 // Kiểm tra kiểu và định dạng cấu hình trước khi mở cổng HTTP.
+const configured = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().min(1).optional(),
+)
+const authSettings = {
+  GOOGLE_CLIENT_ID: configured,
+  GOOGLE_CLIENT_SECRET: configured,
+  EMAIL_PROVIDER: z.enum(['resend', 'brevo']).default('resend'),
+  RESEND_API_KEY: configured,
+  RESEND_FROM_EMAIL: z.preprocess((value) => value || undefined, z.email().optional()),
+  BREVO_API_KEY: configured,
+  BREVO_FROM_EMAIL: z.preprocess((value) => value || undefined, z.email().optional()),
+  TURNSTILE_SITE_KEY: configured,
+  TURNSTILE_SECRET_KEY: configured,
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+}
+
 export function readConfig() {
   loadEnv()
   const values = z
     .object({
+      ...authSettings,
       DATABASE_URL: z.string().regex(/^postgres(?:ql)?:\/\//),
+      CLOUDINARY_URL: z.preprocess(
+        (value) => (value === '' ? undefined : value),
+        z
+          .string()
+          .regex(/^cloudinary:\/\//)
+          .optional(),
+      ),
       APP_PUBLIC_URL: httpOrigin,
       CLIENT_ORIGIN: httpOrigin.optional(),
       UPLOAD_DIR: z.string().min(1).default('./uploads'),
@@ -38,5 +63,14 @@ export function readConfig() {
       VCRAFT_DEMO_PASSWORD: process.env.VCRAFT_DEMO_PASSWORD || undefined,
       SESSION_SECRET: process.env.SESSION_SECRET || undefined,
     })
+  for (const [first, second] of [
+    ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
+    ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+    ['RESEND_API_KEY', 'RESEND_FROM_EMAIL'],
+    ['BREVO_API_KEY', 'BREVO_FROM_EMAIL'],
+  ]) {
+    if (Boolean(values[first]) !== Boolean(values[second]))
+      throw new Error('Cấu hình đồng thời ' + first + ' và ' + second)
+  }
   return values
 }

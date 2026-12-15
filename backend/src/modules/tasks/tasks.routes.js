@@ -28,6 +28,16 @@ export function taskRoutes(db, requireArtisan) {
     res.json({ data: await repo.detail(req.user.id, req.params.id) })
   })
   router.patch(
+    '/tasks/:id/batch',
+    validate(byId, 'params'),
+    validate(
+      z.strictObject({ batchId: z.uuid().nullable(), expectedBatchId: z.uuid().nullable() }),
+    ),
+    async (req, res) => {
+      res.json({ data: await repo.linkBatch(req.user.id, req.params.id, req.validated.body) })
+    },
+  )
+  router.patch(
     '/tasks/:id/progress',
     validate(byId, 'params'),
     validate(progress),

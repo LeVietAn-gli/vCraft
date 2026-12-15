@@ -77,6 +77,7 @@ export async function seedAdminOrders(db) {
     const batch = batched && (await hiddenBatch(db, studio[batched.slug].id))
     const quantity = spec.tasks.reduce((sum, task) => sum + task.quantity, 0)
     const total = spec.tasks.reduce((sum, task) => sum + task.quantity * task.price, 0)
+    const deliveryOffset = Math.max(...spec.tasks.map((task) => task.due)) + 5
     await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "User" WHERE id=${buyer.id}::uuid FOR UPDATE`
       if (await tx.rfq.findUnique({ where: { code: spec.code } })) return
@@ -90,7 +91,7 @@ export async function seedAdminOrders(db) {
           quantity,
           unit: 'chiếc',
           bidDeadline: at(spec.createdAt - 2),
-          requiredBy: at(Math.max(...spec.tasks.map((task) => task.due)) + 5),
+          requiredBy: at(Math.max(deliveryOffset, 6)),
           contactName: buyer.fullName,
           contactPhone: buyer.phone || '0900000001',
           deliveryAddress: 'Số ' + spec.buyer + ' Xuân Thủy, Cầu Giấy, Hà Nội',
@@ -120,7 +121,7 @@ export async function seedAdminOrders(db) {
           quantity: task.quantity,
           unitPrice: task.price,
           lineTotal: task.quantity * task.price,
-          dueDate: at(task.due),
+          dueDate: at(Math.max(task.due, 1)),
         })
       }
       const plan = await tx.allocationPlan.create({
@@ -135,11 +136,18 @@ export async function seedAdminOrders(db) {
         },
       })
       const { order } = await acceptInTransaction(buyerRepository(tx), buyer.id, plan.id)
+      // Khởi tạo đơn bằng quy tắc thật rồi đặt các mốc lịch sử cho dữ liệu demo.
       for (const task of spec.tasks) {
         const finished = task.done === task.quantity
+        const workshopId = studio[task.slug].id
+        await tx.allocationPlanItem.updateMany({
+          where: { planId: plan.id, workshopId },
+          data: { dueDate: at(task.due) },
+        })
         await tx.productionTask.update({
-          where: { orderId_workshopId: { orderId: order.id, workshopId: studio[task.slug].id } },
+          where: { orderId_workshopId: { orderId: order.id, workshopId } },
           data: {
+            dueDate: at(task.due),
             status: finished ? 'COMPLETED' : task.done ? 'IN_PROGRESS' : 'ASSIGNED',
             completedQuantity: task.done,
             startedAt: task.done ? at(spec.createdAt + 2) : null,
@@ -161,7 +169,7 @@ export async function seedAdminOrders(db) {
       })
       await tx.rfq.update({
         where: { id: rfq.id },
-        data: { status: delivered ? 'DELIVERED' : 'IN_PRODUCTION' },
+        data: { status: delivered ? 'DELIVERED' : 'IN_PRODUCTION', requiredBy: at(deliveryOffset) },
       })
     })
   }

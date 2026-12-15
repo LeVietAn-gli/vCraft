@@ -1,0 +1,7 @@
+.code {
+  width: min(100%, 320px);
+  height: auto;
+  margin-inline: auto;
+  background: #fff;
+  border-radius: var(--radius-md);
+}

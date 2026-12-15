@@ -1,3 +1,4 @@
+import { t, localize } from '../i18n/index.js'
 export async function apiFetch(path, { method = 'GET', body, signal } = {}) {
   const multipart = body instanceof FormData
   let response
@@ -11,12 +12,14 @@ export async function apiFetch(path, { method = 'GET', body, signal } = {}) {
     })
   } catch (error) {
     if (error.name === 'AbortError') throw error
-    throw new Error('Không kết nối được máy chủ. Hãy thử lại.', { cause: error })
+    throw new Error(t('common.cannotConnectToTheServerPleaseTryAgain'), { cause: error })
   }
   if (response.status === 204) return null
   const result = await response.json().catch(() => null)
   if (!response.ok || !result) {
-    const error = new Error(result?.error?.message ?? 'Không đọc được phản hồi máy chủ.')
+    const error = new Error(
+      localize(result?.error?.message ?? t('common.cannotReadTheServerResponse')),
+    )
     if (response.status === 401 && !path.startsWith('/auth/') && path !== '/demo/session')
       window.dispatchEvent(new Event('vcraft-session-expired'))
     error.code = result?.error?.code

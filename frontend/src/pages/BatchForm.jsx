@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Nhập thông tin lô và các sản phẩm kèm số lượng.
 // Ai gọi file này: BatchEditor trước khi gửi POST hoặc PATCH.
 import { useState } from 'react'
@@ -7,6 +8,7 @@ import { batchStates } from './BatchList.jsx'
 
 // Giữ danh sách sản phẩm đang nhập khi server báo lỗi quyền hay dữ liệu.
 export function BatchForm({ batch, busy, errors, submit }) {
+  useLanguage()
   const [rows, setRows] = useState(() =>
     (batch?.products ?? []).map((row) => ({
       productId: row.productId,
@@ -35,13 +37,13 @@ export function BatchForm({ batch, busy, errors, submit }) {
   return (
     <form className="panel stack" onSubmit={save}>
       <fieldset disabled={busy} className="stack">
-        <legend>Thông tin lô</legend>
-        <Field label="Tên lô" error={errors.name}>
+        <legend>{t('common.batchInformation')}</legend>
+        <Field label={t('common.batchName')} error={localize(errors.name)}>
           {(props) => (
             <input {...props} name="name" required maxLength="255" defaultValue={batch?.name} />
           )}
         </Field>
-        <Field label="Mô tả lô" error={errors.description}>
+        <Field label={t('common.batchDescription')} error={localize(errors.description)}>
           {(props) => (
             <textarea
               {...props}
@@ -52,34 +54,40 @@ export function BatchForm({ batch, busy, errors, submit }) {
             />
           )}
         </Field>
-        {batch && (
-          <>
-            <Field label="Trạng thái lô" error={errors.status}>
-              {(props) => (
-                <select {...props} name="status" defaultValue={batch.status}>
-                  {Object.entries(batchStates).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <label className="actions">
-              <input name="isPublic" type="checkbox" defaultChecked={batch.isPublic} /> Công khai
-              truy xuất
-            </label>
-          </>
+        {localize(
+          batch && (
+            <>
+              <Field label={t('common.batchStatus')} error={localize(errors.status)}>
+                {(props) => (
+                  <select {...props} name="status" defaultValue={batch.status}>
+                    {localize(
+                      Object.entries(batchStates).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {localize(label)}
+                        </option>
+                      )),
+                    )}
+                  </select>
+                )}
+              </Field>
+              <label className="actions">
+                <input name="isPublic" type="checkbox" defaultChecked={batch.isPublic} />{' '}
+                {t('common.publicTraceability')}{' '}
+              </label>
+            </>
+          ),
         )}
-        {errors.products && (
-          <p className="error" role="alert">
-            {errors.products}
-          </p>
+        {localize(
+          errors.products && (
+            <p className="error" role="alert">
+              {localize(errors.products)}
+            </p>
+          ),
         )}
         <BatchProducts rows={rows} setRows={setRows} />
         <div>
           <Button type="submit" disabled={busy || !rows.length}>
-            {busy ? 'Đang lưu…' : 'Lưu lô'}
+            {localize(busy ? t('common.saving') : t('common.saveBatch'))}
           </Button>
         </div>
       </fieldset>

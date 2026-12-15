@@ -45,6 +45,11 @@ model User {
   id                String                @id @default(uuid()) @db.Uuid
   email             String                @unique @db.VarChar(255)
   passwordHash      String                @db.VarChar(255)
+  address           String?               @db.VarChar(300)
+  googleSubject     String?               @unique @db.VarChar(255)
+  authVersion       Int                   @default(0)
+  resetDigest       String?               @unique @db.VarChar(64)
+  resetExpiresAt    DateTime?
   fullName          String                @db.VarChar(150)
   phone             String?               @db.VarChar(20)
   role              UserRole
@@ -315,6 +320,7 @@ model Rfq {
   sentAt             DateTime?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
+  images             RfqImage[]
   invitations        RfqInvitation[]
   bids               Bid[]
   plans              AllocationPlan[]
@@ -473,4 +479,16 @@ model NewsImage {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([newsId, sortOrder])
+}
+
+model RfqImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  rfqId     String   @db.Uuid
+  rfq       Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  imageUrl  String   @unique
+  thumbUrl  String   @unique
+  altText   String?  @db.VarChar(300)
+  createdAt DateTime @default(now())
+
+  @@index([rfqId, createdAt])
 }

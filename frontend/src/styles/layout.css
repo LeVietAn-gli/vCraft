@@ -1,0 +1,41 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  min-height: 100%;
+}
+.appShell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+}
+.appShell > main {
+  flex: 1 0 auto;
+  min-width: 0;
+}
+.appShell > header,
+.appShell > .siteFooter {
+  flex-shrink: 0;
+}
+.siteFooter {
+  margin-top: 0;
+}
+.siteFooter p {
+  margin-bottom: 0;
+}
+/* Matches Header.module.css .nav, including its mobile gutter. */
+.footerContainer {
+  width: min(100% - 3rem, 100rem);
+  margin-inline: auto;
+}
+@media (max-width: 899px) {
+  .footerContainer {
+    width: calc(100% - 2rem);
+  }
+}

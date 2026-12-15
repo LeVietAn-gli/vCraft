@@ -21,7 +21,18 @@ export function milestoneImageRepository(db) {
       return db.productionMilestone.findMany({
         where: { batch: { workshopId } },
         orderBy: [{ batchId: 'asc' }, { orderIndex: 'asc' }],
-        select: { id: true, title: true, batch: { select: { name: true, batchCode: true } } },
+        select: {
+          id: true,
+          title: true,
+          updatedAt: true,
+          batch: { select: { id: true, name: true, batchCode: true } },
+          images: {
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: 1,
+            select: { ...projection, createdAt: true },
+          },
+          _count: { select: { images: true } },
+        },
       })
     },
     append(ownerId, id, entries) {

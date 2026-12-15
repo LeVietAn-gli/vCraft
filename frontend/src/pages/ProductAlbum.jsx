@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 // File này làm gì: Quản lý ảnh, thứ tự và ảnh đại diện của sản phẩm.
 // Ai gọi file này: ProductEditor sau khi sản phẩm đã được lưu.
 import { useState } from 'react'
@@ -8,29 +9,33 @@ import styles from './Products.module.css'
 
 // Hiển thị một ảnh và chỉ bật các thao tác hợp lệ tại vị trí hiện tại.
 function ProductPhoto({ image, index, name, busy, setPrimary, moveUp, confirmDelete }) {
+  useLanguage()
   return (
     <article className="stack">
       <Picture
         src={image.thumbUrl}
-        alt={image.altText || name}
+        alt={localize(image.altText || name)}
         width="400"
         height="300"
         loading="lazy"
       />
-      {image.isPrimary ? (
-        <strong>Ảnh đại diện</strong>
-      ) : (
-        <div>
-          <Button variant="secondary" disabled={busy} onClick={setPrimary}>
-            Đặt làm đại diện
-          </Button>
-        </div>
+      {localize(
+        image.isPrimary ? (
+          <strong>{t('products.coverPhoto')}</strong>
+        ) : (
+          <div>
+            <Button variant="secondary" disabled={busy} onClick={setPrimary}>
+              {' '}
+              {t('products.setAsCover')}{' '}
+            </Button>
+          </div>
+        ),
       )}
       <div className="actions">
         <Button
           variant="secondary"
           disabled={busy || index === 0}
-          aria-label={'Đưa lên ảnh ' + (index + 1)}
+          aria-label={localize(t('products.movePhotoUp') + (index + 1))}
           onClick={moveUp}
         >
           ↑
@@ -38,10 +43,11 @@ function ProductPhoto({ image, index, name, busy, setPrimary, moveUp, confirmDel
         <Button
           variant="secondary"
           disabled={busy}
-          aria-label={'Xóa ảnh ' + (index + 1)}
+          aria-label={localize(t('community.deletePhoto') + (index + 1))}
           onClick={confirmDelete}
         >
-          Xóa ảnh
+          {' '}
+          {t('community.deletePhoto2')}{' '}
         </Button>
       </div>
     </article>
@@ -50,6 +56,7 @@ function ProductPhoto({ image, index, name, busy, setPrimary, moveUp, confirmDel
 
 // Dùng cùng cờ chờ với form sản phẩm để hai thao tác ghi không chạy đồng thời.
 export function ProductAlbum({ product, path, busy, error, maximumMb, run, updateImages }) {
+  useLanguage()
   const [deleting, setDeleting] = useState(null)
 
   // Thêm ảnh đã được server xử lý và chỉ xóa tệp đang chọn khi tải thành công.
@@ -96,35 +103,49 @@ export function ProductAlbum({ product, path, busy, error, maximumMb, run, updat
 
   return (
     <section className="panel stack">
-      <h2>Ảnh sản phẩm</h2>
-      {error && (
-        <p className="error" role="alert">
-          {error.message}
-        </p>
+      <h2>{t('products.productPhotos')}</h2>
+      {localize(
+        error && (
+          <p className="error" role="alert">
+            {localize(error.message)}
+          </p>
+        ),
       )}
-      <MediaUpload busy={busy} maximumMb={maximumMb} label="Chọn ảnh sản phẩm" run={upload} />
-      {!product.images.length && <p>Chưa có ảnh. Tải ít nhất một ảnh để công khai sản phẩm.</p>}
+      <MediaUpload
+        busy={busy}
+        maximumMb={maximumMb}
+        label={t('products.chooseProductPhotos')}
+        run={upload}
+      />
+      {localize(
+        !product.images.length && <p>{t('products.noPhotosYetUploadAtLeastOnePhotoTo')}</p>,
+      )}
       <div className={styles.album}>
-        {product.images.map((image, index) => (
-          <ProductPhoto
-            key={image.id}
-            image={image}
-            index={index}
-            name={product.name}
-            busy={busy}
-            setPrimary={() => setPrimary(image.id)}
-            moveUp={() => moveUp(index)}
-            confirmDelete={() => setDeleting(image.id)}
-          />
-        ))}
+        {localize(
+          product.images.map((image, index) => (
+            <ProductPhoto
+              key={image.id}
+              image={image}
+              index={index}
+              name={product.name}
+              busy={busy}
+              setPrimary={() => setPrimary(image.id)}
+              moveUp={() => moveUp(index)}
+              confirmDelete={() => setDeleting(image.id)}
+            />
+          )),
+        )}
       </div>
-      {deleting && (
-        <Dialog title="Xác nhận xóa ảnh" close={() => setDeleting(null)}>
-          <p>Ảnh sẽ được gỡ khỏi sản phẩm.</p>
-          <Button disabled={busy} onClick={remove}>
-            Xác nhận xóa
-          </Button>
-        </Dialog>
+      {localize(
+        deleting && (
+          <Dialog title={t('community.confirmPhotoDeletion')} close={() => setDeleting(null)}>
+            <p>{t('products.thePhotoWillBeRemovedFromThisProduct')}</p>
+            <Button disabled={busy} onClick={remove}>
+              {' '}
+              {t('community.confirmDeletion')}{' '}
+            </Button>
+          </Dialog>
+        ),
       )}
     </section>
   )

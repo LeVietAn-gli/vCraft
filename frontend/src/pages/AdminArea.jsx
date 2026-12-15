@@ -1,6 +1,11 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { SubNav } from '../components/SubNav.jsx'
+import { adminTabs } from '../components/roleNavigation.js'
+import subNavStyles from '../components/SubNav.module.css'
 import { useResource } from '../api/useResource.js'
 import { Resource } from '../components/UI.jsx'
+import { DashboardPage } from '../components/DashboardCard.jsx'
+import { t, useLanguage, locale } from '../i18n/index.js'
+import { Link, Outlet } from 'react-router-dom'
 import styles from './AdminArea.module.css'
 
 export const adminPath = '/admin'
@@ -9,64 +14,87 @@ export const adminRfqPath = adminPath + '/yeu-cau'
 export const adminOrderPath = adminPath + '/don-hang'
 export const adminNewsPath = adminPath + '/tin-cong-dong'
 
-const sections = [
-  [adminPath, 'Tổng quan'],
-  [adminWorkshopPath, 'Duyệt xưởng'],
-  [adminRfqPath, 'Yêu cầu và chia đơn'],
-  [adminOrderPath, 'Đơn toàn làng'],
-  [adminNewsPath, 'Tin cộng đồng'],
-]
-
 export function AdminLayout() {
+  useLanguage()
   return (
     <>
-      <nav className={styles.menu} aria-label="Khu vực quản trị">
-        {sections.map(([path, title]) => (
-          <NavLink key={path} to={path} end={path === adminPath} className={styles.link}>
-            {title}
-          </NavLink>
-        ))}
-      </nav>
-      <Outlet />
+      <SubNav items={adminTabs} labelKey="auth.adminArea" />
+      <div className={subNavStyles.content}>
+        <Outlet />
+      </div>
     </>
   )
 }
 
-// Mỗi chỉ số dẫn tới đúng danh sách đã lọc, nên số trên thẻ khớp với số dòng ở đó.
-const stats = [
-  ['pendingWorkshops', 'Xưởng chờ duyệt', adminWorkshopPath + '?status=PENDING'],
-  ['activeRfqs', 'RFQ đang xử lý', adminRfqPath + '?status=ACTIVE'],
-  ['ordersInProduction', 'Đơn đang sản xuất', adminOrderPath + '?status=IN_PRODUCTION'],
-]
-
 export function AdminHome() {
+  useLanguage()
   const state = useResource('/admin/dashboard')
+  const stats = [
+    ['pendingWorkshops', 'adminDashboard.pendingWorkshops', adminWorkshopPath + '?status=PENDING'],
+    ['activeRfqs', 'adminDashboard.activeRfqs', adminRfqPath + '?status=ACTIVE'],
+    [
+      'ordersInProduction',
+      'adminDashboard.ordersInProduction',
+      adminOrderPath + '?status=IN_PRODUCTION',
+    ],
+  ]
+  const items = [
+    {
+      to: adminWorkshopPath,
+      title: 'common.reviewWorkshops',
+      description: 'dashboard.approvalDescription',
+      icon: 'approval',
+      tone: 'jade',
+    },
+    {
+      to: adminRfqPath,
+      title: 'common.requestsAndAllocation',
+      description: 'dashboard.allocationDescription',
+      icon: 'allocation',
+      tone: 'blue',
+    },
+    {
+      to: adminOrderPath,
+      title: 'common.villageOrders',
+      description: 'dashboard.ordersDescription',
+      icon: 'orders',
+      tone: 'clay',
+    },
+    {
+      to: adminNewsPath,
+      title: 'common.communityNews',
+      description: 'dashboard.communityDescription',
+      icon: 'community',
+      tone: 'copper',
+    },
+  ].map((item) => ({ ...item, title: t(item.title), description: t(item.description) }))
+
   return (
-    <>
-      <h1>Ban quản lý làng nghề</h1>
+    <DashboardPage
+      title={t('common.craftVillageManagement')}
+      label={t('common.managementTasks')}
+      items={items}
+    >
       <Resource state={state}>
         {(data) => (
-          <ul className={styles.stats} aria-label="Số liệu tổng quan">
+          <ul className={styles.stats} aria-label={t('adminDashboard.overview')}>
             {stats.map(([key, title, path]) => (
               <li key={key}>
                 <Link className={styles.stat} to={path}>
-                  <span className={styles.value}>{data[key].toLocaleString('vi-VN')}</span>
-                  <span className={styles.label}>{title}</span>
-                  <span className="muted">{data[key] ? 'Xem danh sách' : 'Không có việc chờ'}</span>
+                  <span className={styles.value}>
+                    {new Intl.NumberFormat(locale()).format(data[key])}
+                  </span>
+                  <span className={styles.label}>{t(title)}</span>
+                  <span className="muted">
+                    {t(data[key] ? 'adminDashboard.viewList' : 'adminDashboard.noPending')}
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
         )}
       </Resource>
-      <h2>Công việc</h2>
-      <nav className="stack" aria-label="Công việc của Ban quản lý">
-        {sections.slice(1).map(([path, title]) => (
-          <Link key={path} className="panel" to={path}>
-            {title}
-          </Link>
-        ))}
-      </nav>
-    </>
+      <h2 className={styles.jobs}>{t('adminDashboard.tasks')}</h2>
+    </DashboardPage>
   )
 }

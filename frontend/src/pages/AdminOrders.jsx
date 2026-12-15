@@ -1,3 +1,6 @@
+import linkStyles from '../components/Links.module.css'
+import { FilteredPage, FilterBar, FilterResults } from '../components/ListFilters.jsx'
+import { t, localize, useLanguage, locale } from '../i18n/index.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useResource } from '../api/useResource.js'
 import { DataTable } from '../buyer/BuyerDetails.jsx'
@@ -8,17 +11,18 @@ import { adminOrderPath, adminRfqPath, adminWorkshopPath } from './AdminArea.jsx
 import styles from './AdminOrders.module.css'
 
 const filters = [
-  ['', 'Tất cả'],
+  ['', t('community.all')],
   ['IN_PRODUCTION', labels.IN_PRODUCTION],
   ['READY', labels.READY],
   ['DELIVERED', labels.DELIVERED],
 ]
 const percent = ({ completedQuantity, quantity }) =>
   Math.round((completedQuantity / (quantity || 1)) * 100) + '%'
-const amount = (value) => value.toLocaleString('vi-VN')
+const amount = (value) => value.toLocaleString(locale())
 
 function Late() {
-  return <span className={styles.late}>Trễ hạn</span>
+  useLanguage()
+  return <span className={styles.late}>{t('quotes.overdue')}</span>
 }
 
 // Đổi một vài bộ lọc, giữ các bộ lọc còn lại và quay về trang 1.
@@ -34,6 +38,7 @@ function withFilters(params, changes) {
 const listPath = (params) => adminOrderPath + (String(params) ? '?' + params : '')
 
 function Filters({ params, setParams }) {
+  useLanguage()
   const workshops = useResource('/admin/workshops?status=APPROVED&limit=50')
   const status = params.get('status') ?? ''
   function search(event) {
@@ -43,21 +48,23 @@ function Filters({ params, setParams }) {
   }
   return (
     <section className="stack">
-      <nav className="actions" aria-label="Lọc đơn hàng theo trạng thái">
-        {filters.map(([value, label]) => (
-          <Button
-            key={value}
-            variant="secondary"
-            to={listPath(withFilters(params, { status: value }))}
-            aria-current={status === value ? 'page' : undefined}
-          >
-            {label}
-          </Button>
-        ))}
+      <nav className="actions" aria-label={t('quotes.filterOrdersByStatus')}>
+        {localize(
+          filters.map(([value, label]) => (
+            <Button
+              key={value}
+              variant="secondary"
+              to={listPath(withFilters(params, { status: value }))}
+              aria-current={status === value ? 'page' : undefined}
+            >
+              {localize(label)}
+            </Button>
+          )),
+        )}
       </nav>
       <div className={styles.filters}>
         <form role="search" className={styles.search} onSubmit={search}>
-          <Field label="Tìm đơn hàng">
+          <Field label={t('quotes.searchOrders')}>
             {(props) => (
               <input
                 {...props}
@@ -66,15 +73,16 @@ function Filters({ params, setParams }) {
                 type="search"
                 maxLength={100}
                 defaultValue={params.get('q') ?? ''}
-                placeholder="Mã đơn, mã hoặc tên yêu cầu, tên người mua"
+                placeholder={t('quotes.orderCodeRequestCodeOrTitleBuyerName')}
               />
             )}
           </Field>
           <Button type="submit" variant="secondary">
-            Tìm
+            {' '}
+            {t('quotes.search')}{' '}
           </Button>
         </form>
-        <Field label="Xưởng tham gia">
+        <Field label={t('quotes.participatingWorkshops')}>
           {(props) => (
             <select
               {...props}
@@ -82,12 +90,18 @@ function Filters({ params, setParams }) {
               disabled={!workshops.data}
               onChange={(e) => setParams(withFilters(params, { workshopId: e.target.value }))}
             >
-              <option value="">{workshops.error ? 'Không tải được xưởng' : 'Tất cả xưởng'}</option>
-              {workshops.data?.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
+              <option value="">
+                {localize(
+                  workshops.error ? t('quotes.unableToLoadWorkshops') : t('quotes.allWorkshops'),
+                )}
+              </option>
+              {localize(
+                workshops.data?.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {localize(w.name)}
+                  </option>
+                )),
+              )}
             </select>
           )}
         </Field>
@@ -97,94 +111,131 @@ function Filters({ params, setParams }) {
 }
 
 export function AdminOrderList() {
+  useLanguage()
   const [params, setParams] = useSearchParams()
   const state = useResource('/orders?' + params)
   const filtered = ['status', 'q', 'workshopId'].some((key) => params.get(key))
   return (
-    <>
-      <h1>Đơn hàng toàn làng</h1>
-      <Filters params={params} setParams={setParams} />
-      <Resource state={state}>
-        {(rows) => (
-          <>
-            {state.meta && (
-              <p className="muted" role="status">
-                {amount(state.meta.total)} đơn hàng
-              </p>
-            )}
-            {!rows.length && (
-              <div className="panel stack">
-                <p>{filtered ? 'Không có đơn hàng khớp bộ lọc.' : 'Làng chưa có đơn hàng nào.'}</p>
-                {filtered && (
-                  <p>
-                    <Link to={adminOrderPath}>Xóa bộ lọc</Link>
+    <FilteredPage>
+      <h1>{t('quotes.villageOrders')}</h1>
+      <FilterBar>
+        <Filters params={params} setParams={setParams} />
+      </FilterBar>
+      <FilterResults>
+        <Resource state={state}>
+          {(rows) => (
+            <>
+              {localize(
+                state.meta && (
+                  <p className="muted" role="status">
+                    {localize(amount(state.meta.total))} {t('quotes.orders')}{' '}
                   </p>
-                )}
-              </div>
-            )}
-            {rows.map((order) => (
-              <article className="panel stack buyerCard" key={order.id}>
-                <p>
-                  {order.code} · <Badge status={order.status} />
-                  {order.overdue && (
-                    <>
-                      {' '}
-                      · <Late />
-                    </>
-                  )}
-                </p>
-                <h2>
-                  <Link to={adminOrderPath + '/' + order.id}>{order.rfq.title}</Link>
-                </h2>
-                <p>
-                  {order.buyer.fullName} · {order.rfq.code} · {currency(order.totalAmount)}
-                </p>
-                <Progress {...order.progress} unit={order.rfq.unit} />
-                <ul className={styles.tasks} aria-label={'Các xưởng của đơn ' + order.code}>
-                  {order.tasks.map((task) => (
-                    <li key={task.id}>
-                      <strong>{task.workshop.name}</strong>: {amount(task.completedQuantity)}/
-                      {amount(task.quantity)} {order.rfq.unit} · {labels[task.status]} · hạn{' '}
-                      {date(task.dueDate)}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-            <Pagination
-              meta={state.meta}
-              toPage={(page) => {
-                const next = new URLSearchParams(params)
-                next.set('page', page)
-                return listPath(next)
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+                ),
+              )}
+              {localize(
+                !rows.length && (
+                  <div className="panel stack">
+                    <p>
+                      {localize(
+                        filtered
+                          ? t('quotes.noOrdersMatchTheFilters')
+                          : t('quotes.theVillageHasNoOrdersYet'),
+                      )}
+                    </p>
+                    {localize(
+                      filtered && (
+                        <p>
+                          <Link className={linkStyles.action} to={adminOrderPath}>
+                            {t('products.clearFilters')}
+                          </Link>
+                        </p>
+                      ),
+                    )}
+                  </div>
+                ),
+              )}
+              {localize(
+                rows.map((order) => (
+                  <article className="panel stack buyerCard" key={order.id}>
+                    <p>
+                      {localize(order.code)} · <Badge status={order.status} />
+                      {localize(
+                        order.overdue && (
+                          <>
+                            {localize(' ')}· <Late />
+                          </>
+                        ),
+                      )}
+                    </p>
+                    <h2>
+                      <Link className={linkStyles.title} to={adminOrderPath + '/' + order.id}>
+                        {localize(order.rfq.title)}
+                      </Link>
+                    </h2>
+                    <p>
+                      {localize(order.buyer.fullName)} · {localize(order.rfq.code)} ·{' '}
+                      {localize(currency(order.totalAmount))}
+                    </p>
+                    <Progress {...order.progress} unit={localize(order.rfq.unit)} />
+                    <ul
+                      className={styles.tasks}
+                      aria-label={localize(t('quotes.workshopsForOrder') + order.code)}
+                    >
+                      {localize(
+                        order.tasks.map((task) => (
+                          <li key={task.id}>
+                            <strong>{localize(task.workshop.name)}</strong>:{' '}
+                            {localize(amount(task.completedQuantity))}/
+                            {localize(amount(task.quantity))} {localize(order.rfq.unit)} ·{' '}
+                            {localize(labels[task.status])} {t('quotes.deadline')}
+                            {localize(' ')}
+                            {localize(date(task.dueDate))}
+                          </li>
+                        )),
+                      )}
+                    </ul>
+                  </article>
+                )),
+              )}
+              <Pagination
+                meta={state.meta}
+                toPage={(page) => {
+                  const next = new URLSearchParams(params)
+                  next.set('page', page)
+                  return listPath(next)
+                }}
+              />
+            </>
+          )}
+        </Resource>
+      </FilterResults>
+    </FilteredPage>
   )
 }
 
 function Milestones({ task }) {
+  useLanguage()
   const steps = [
-    ['Bắt đầu', task.startedAt],
-    ['Hoàn thành', task.completedAt],
-    ['Bàn giao', task.handedOverAt],
+    [t('quotes.started'), task.startedAt],
+    [t('quotes.completed2'), task.completedAt],
+    [t('quotes.handover'), task.handedOverAt],
   ].filter(([, at]) => at)
   if (!steps.length) return '—'
   return (
     <ul className={styles.milestones}>
-      {steps.map(([label, at]) => (
-        <li key={label}>
-          {label}: {instant(at)}
-        </li>
-      ))}
+      {localize(
+        steps.map(([label, at]) => (
+          <li key={label}>
+            {localize(label)}: {localize(instant(at))}
+          </li>
+        )),
+      )}
     </ul>
   )
 }
 
 export function AdminOrderDetail() {
+  useLanguage()
   const { id } = useParams()
   const state = useResource('/orders/' + encodeURIComponent(id))
   return (
@@ -193,90 +244,110 @@ export function AdminOrderDetail() {
         const { rfq, buyer } = order
         return (
           <>
-            <Link to={adminOrderPath}>Đơn hàng toàn làng</Link>
+            <Link className={linkStyles.back} to={adminOrderPath}>
+              {t('quotes.villageOrders')}
+            </Link>
             <header>
               <p>
-                {order.code} · <Badge status={order.status} />
-                {order.overdue && (
-                  <>
-                    {' '}
-                    · <Late />
-                  </>
+                {localize(order.code)} · <Badge status={order.status} />
+                {localize(
+                  order.overdue && (
+                    <>
+                      {localize(' ')}· <Late />
+                    </>
+                  ),
                 )}
               </p>
-              <h1>{rfq.title}</h1>
-              <Link to={adminRfqPath + '/' + rfq.id}>Yêu cầu {rfq.code}</Link>
+              <h1>{localize(rfq.title)}</h1>
+              <Link className={linkStyles.action} to={adminRfqPath + '/' + rfq.id}>
+                {t('quotes.request')} {localize(rfq.code)}
+              </Link>
             </header>
             <section className="panel stack buyerCard">
-              <h2>Thông tin đơn</h2>
+              <h2>{t('quotes.orderInformation')}</h2>
               <dl className="buyerInfo">
                 <div>
-                  <dt>Người mua</dt>
-                  <dd>{buyer.fullName}</dd>
-                  <dd>{buyer.email}</dd>
-                  {buyer.phone && <dd>{buyer.phone}</dd>}
+                  <dt>{t('auth.buyer')}</dt>
+                  <dd>{localize(buyer.fullName)}</dd>
+                  <dd>{localize(buyer.email)}</dd>
+                  {localize(buyer.phone && <dd>{localize(buyer.phone)}</dd>)}
                 </div>
                 <div>
-                  <dt>Liên hệ nhận hàng</dt>
-                  <dd>{rfq.contactName}</dd>
-                  {rfq.contactPhone && <dd>{rfq.contactPhone}</dd>}
+                  <dt>{t('quotes.deliveryContact')}</dt>
+                  <dd>{localize(rfq.contactName)}</dd>
+                  {localize(rfq.contactPhone && <dd>{localize(rfq.contactPhone)}</dd>)}
                 </div>
                 <div>
-                  <dt>Địa chỉ giao</dt>
-                  <dd>{rfq.deliveryAddress || '—'}</dd>
+                  <dt>{t('quotes.deliveryAddress')}</dt>
+                  <dd>{localize(rfq.deliveryAddress || '—')}</dd>
                 </div>
                 <div>
-                  <dt>Hạn giao cho người mua</dt>
-                  <dd>{rfq.dueAt ? instant(rfq.dueAt) : date(rfq.requiredBy)}</dd>
+                  <dt>{t('quotes.buyerDeliveryDeadline')}</dt>
+                  <dd>{localize(rfq.dueAt ? instant(rfq.dueAt) : date(rfq.requiredBy))}</dd>
                 </div>
                 <div>
-                  <dt>Tổng tiền</dt>
+                  <dt>{t('quotes.totalAmount2')}</dt>
                   <dd>
-                    <strong>{currency(order.totalAmount)}</strong>
+                    <strong>{localize(currency(order.totalAmount))}</strong>
                   </dd>
                 </div>
                 <div>
-                  <dt>Tạo đơn lúc</dt>
-                  <dd>{instant(order.createdAt)}</dd>
-                  {order.receivedAt && <dd>Đã nhận hàng lúc {instant(order.receivedAt)}</dd>}
+                  <dt>{t('quotes.orderCreatedAt')}</dt>
+                  <dd>{localize(instant(order.createdAt))}</dd>
+                  {localize(
+                    order.receivedAt && (
+                      <dd>
+                        {t('quotes.receivedAt')} {localize(instant(order.receivedAt))}
+                      </dd>
+                    ),
+                  )}
                 </div>
               </dl>
-              <h3>Tiến độ toàn đơn ({percent(order.progress)})</h3>
-              <Progress {...order.progress} unit={rfq.unit} />
+              <h3>
+                {t('quotes.overallProgress2')}
+                {localize(percent(order.progress))})
+              </h3>
+              <Progress {...order.progress} unit={localize(rfq.unit)} />
             </section>
             <section className="panel stack buyerCard">
-              <h2>Phân công từng xưởng</h2>
+              <h2>{t('quotes.workshopAssignments')}</h2>
               <DataTable
-                name="Phân công từng xưởng"
+                name={t('quotes.workshopAssignments')}
                 columns={[
-                  'Xưởng',
-                  'Lượng giao',
-                  'Đã làm',
-                  'Đơn giá',
-                  'Thành tiền',
-                  'Trạng thái',
-                  'Hạn giao',
-                  'Các mốc',
-                  'Ghi chú',
-                  'Lô sản xuất',
+                  t('quotes.workshop'),
+                  t('quotes.assignedQuantity'),
+                  t('quotes.completedQuantity'),
+                  t('quotes.unitPrice'),
+                  t('quotes.subtotal'),
+                  t('community.status'),
+                  t('quotes.deliveryDeadline2'),
+                  t('quotes.milestones'),
+                  t('quotes.notes'),
+                  t('auth.productionBatches'),
                 ]}
                 rows={order.tasks.map((task) => ({
                   id: task.id,
                   cells: [
-                    <Link key="w" to={adminWorkshopPath + '/' + task.workshop.id}>
-                      {task.workshop.name}
+                    <Link
+                      className={linkStyles.entity}
+                      key="w"
+                      to={adminWorkshopPath + '/' + task.workshop.id}
+                    >
+                      {localize(task.workshop.name)}
                     </Link>,
-                    amount(task.quantity) + ' ' + rfq.unit,
+                    amount(task.quantity) + ' ' + localize(rfq.unit),
                     amount(task.completedQuantity) + ' (' + percent(task) + ')',
                     currency(task.unitPrice),
                     currency(task.lineTotal),
                     <span key="s">
                       <Badge status={task.status} />
-                      {task.overdue && (
-                        <>
-                          {' '}
-                          <Late />
-                        </>
+                      {localize(
+                        task.overdue && (
+                          <>
+                            {localize(' ')}
+                            <Late />
+                          </>
+                        ),
                       )}
                     </span>,
                     date(task.dueDate),
@@ -284,12 +355,17 @@ export function AdminOrderDetail() {
                     task.progressNote || '—',
                     task.batchCode ? (
                       task.batchPublic ? (
-                        <Link key="b" to={'/truy-xuat/' + task.batchCode}>
-                          {task.batchCode}
+                        <Link
+                          className={linkStyles.trace}
+                          key="b"
+                          to={'/truy-xuat/' + task.batchCode}
+                        >
+                          {localize(task.batchCode)}
                         </Link>
                       ) : (
                         <span key="b">
-                          {task.batchCode} <span className="muted">(chưa công khai)</span>
+                          {localize(task.batchCode)}{' '}
+                          <span className="muted">{t('quotes.private')}</span>
                         </span>
                       )
                     ) : (

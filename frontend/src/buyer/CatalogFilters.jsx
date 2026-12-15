@@ -1,3 +1,4 @@
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Field, Resource } from '../components/UI.jsx'
@@ -5,20 +6,24 @@ import { useResource } from '../api/useResource.js'
 import { Input } from './BuyerUI.jsx'
 
 function SearchForm({ params, apply, categories }) {
+  useLanguage()
   const initialWorkshop = params.get('workshop') || ''
-  const [term, setTerm] = useState(initialWorkshop),
+  const [term, setTerm] = useState(null),
     [lookup, setLookup] = useState('')
   const [chosen, setChosen] = useState(initialWorkshop),
     [error, setError] = useState('')
   useEffect(() => {
-    const timer = setTimeout(() => setLookup(chosen ? '' : term.trim()), 250)
+    const timer = setTimeout(() => setLookup(chosen ? '' : (term ?? '').trim()), 250)
     return () => clearTimeout(timer)
   }, [term, chosen])
   const [categoryTerm, setCategoryTerm] = useState(
     categories.find(({ id }) => id === params.get('categoryId'))?.name || '',
   )
-  const hints = useResource('/public/suggestions?' + new URLSearchParams({ q: lookup }))
+  const hintsQuery = new URLSearchParams({ q: lookup })
+  if (initialWorkshop) hintsQuery.set('workshop', initialWorkshop)
+  const hints = useResource('/public/suggestions?' + hintsQuery)
   const workshopHints = hints.data?.workshops ?? []
+  const workshopName = term ?? hints.data?.selectedWorkshop?.name ?? ''
   function submit(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -31,25 +36,25 @@ function SearchForm({ params, apply, categories }) {
         matches.find(({ id }) => id === params.get('categoryId')) ??
         (matches.length === 1 ? matches[0] : undefined)
       if (!selected) {
-        setError('Chọn một danh mục trong danh sách gợi ý.')
+        setError(t('products.selectACategoryFromTheSuggestions'))
         return
       }
       next.set('categoryId', selected.id)
     }
-    const names = workshopHints.filter((w) => w.name === term)
+    const names = workshopHints.filter((w) => w.name === workshopName)
     const match =
-      workshopHints.find((w) => w.slug === term) ?? (names.length === 1 ? names[0] : null)
-    if (term && !chosen && !match) {
-      setError('Chọn một xưởng trong danh sách gợi ý.')
+      workshopHints.find((w) => w.slug === workshopName) ?? (names.length === 1 ? names[0] : null)
+    if (workshopName && !chosen && !match) {
+      setError(t('products.selectAWorkshopFromTheSuggestions'))
       return
     }
-    if (term) next.set('workshop', chosen || match.slug)
+    if (chosen || match) next.set('workshop', chosen || match.slug)
     if (
       next.has('minPrice') &&
       next.has('maxPrice') &&
       Number(next.get('minPrice')) > Number(next.get('maxPrice'))
     ) {
-      setError('Giá tối đa phải lớn hơn hoặc bằng giá tối thiểu.')
+      setError(t('products.maximumPriceMustBeAtLeastTheMinimumPrice'))
       return
     }
     setError('')
@@ -58,8 +63,13 @@ function SearchForm({ params, apply, categories }) {
   return (
     <form className="panel stack" onSubmit={submit}>
       <div className="buyerInfo">
-        <Input label="Tìm sản phẩm" name="q" maxLength={100} defaultValue={params.get('q') || ''} />
-        <Field label="Tìm danh mục">
+        <Input
+          label={t('products.searchProducts')}
+          name="q"
+          maxLength={100}
+          defaultValue={params.get('q') || ''}
+        />
+        <Field label={t('products.searchCategories')}>
           {(props) => (
             <input
               {...props}
@@ -71,34 +81,52 @@ function SearchForm({ params, apply, categories }) {
           )}
         </Field>
         <datalist id="buyer-category-hints">
-          {categories.map((category) => (
-            <option key={category.id} value={category.id} label={category.name} />
-          ))}
+          {localize(
+            categories.map((category) => <option key={category.id} value={category.name} />),
+          )}
         </datalist>
-        <Field label="Tìm xưởng">
+        <Field label={t('products.searchWorkshops')}>
           {(props) => (
             <input
               {...props}
-              list="buyer-workshop-hints"
               maxLength={100}
               autoComplete="off"
-              value={term}
+              value={workshopName}
               onChange={(e) => {
                 setTerm(e.target.value)
-                setChosen(workshopHints.find((w) => w.slug === e.target.value)?.slug || '')
+                setChosen('')
               }}
             />
           )}
         </Field>
-        <datalist id="buyer-workshop-hints">
-          {workshopHints.map((w) => (
-            <option key={w.slug} value={w.slug} label={w.name}>
-              {w.name}
-            </option>
-          ))}
-        </datalist>
+        {localize(
+          !chosen && lookup && lookup === workshopName.trim() && workshopHints.length > 0 && (
+            <div className="stack" aria-label={t('buyerUpgrade.suggestedWorkshop')}>
+              {localize(
+                workshopHints.map((w) => (
+                  <Button
+                    key={w.slug}
+                    variant="secondary"
+                    onClick={() => {
+                      setTerm(w.name)
+                      setChosen(w.slug)
+                      setError('')
+                    }}
+                  >
+                    {localize(w.name)}
+                    {localize(
+                      workshopHints.some(
+                        (other) => other.slug !== w.slug && other.name === w.name,
+                      ) && ' · ' + w.slug,
+                    )}
+                  </Button>
+                )),
+              )}
+            </div>
+          ),
+        )}
         <Input
-          label="Giá từ (VND)"
+          label={t('products.priceFromVnd')}
           type="number"
           name="minPrice"
           min="0"
@@ -107,7 +135,7 @@ function SearchForm({ params, apply, categories }) {
           defaultValue={params.get('minPrice') || ''}
         />
         <Input
-          label="Giá đến (VND)"
+          label={t('products.priceToVnd')}
           type="number"
           name="maxPrice"
           min="0"
@@ -115,40 +143,48 @@ function SearchForm({ params, apply, categories }) {
           step=".01"
           defaultValue={params.get('maxPrice') || ''}
         />
-        <Field label="Sắp xếp">
+        <Field label={t('products.sortBy')}>
           {(props) => (
             <select {...props} name="sort" defaultValue={params.get('sort') || ''}>
-              <option value="">Mới nhất</option>
-              <option value="price">Giá tăng dần</option>
-              <option value="-price">Giá giảm dần</option>
-              <option value="name">Tên A–Z</option>
+              <option value="">{t('products.newest')}</option>
+              <option value="price">{t('products.priceLowToHigh')}</option>
+              <option value="-price">{t('products.priceHighToLow')}</option>
+              <option value="name">{t('products.nameAZ')}</option>
             </select>
           )}
         </Field>
       </div>
-      {term && hints.error && (
-        <p className="error" role="alert">
-          {hints.error.message}{' '}
-          <button type="button" onClick={hints.reload}>
-            Thử lại gợi ý
-          </button>
-        </p>
+      {localize(
+        workshopName && hints.error && (
+          <p className="error" role="alert">
+            {localize(hints.error.message)}
+            {localize(' ')}
+            <button type="button" onClick={hints.reload}>
+              {' '}
+              {t('products.retrySuggestions')}{' '}
+            </button>
+          </p>
+        ),
       )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+      {localize(
+        error && (
+          <p role="alert" className="error">
+            {localize(error)}
+          </p>
+        ),
       )}
       <div className="actions">
-        <Button type="submit">Áp dụng bộ lọc</Button>
+        <Button type="submit">{t('products.applyFilters')}</Button>
         <Button to="/kham-pha" variant="secondary">
-          Xóa bộ lọc
+          {' '}
+          {t('products.clearFilters')}{' '}
         </Button>
       </div>
     </form>
   )
 }
 export function CatalogFilters() {
+  useLanguage()
   const [params, setParams] = useSearchParams()
   const categories = useResource('/categories')
   return (

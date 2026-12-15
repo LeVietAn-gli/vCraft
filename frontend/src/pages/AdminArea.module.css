@@ -1,22 +1,39 @@
-.menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-line);
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.link {
-  padding-block: var(--space-2);
-  border-bottom: 3px solid transparent;
-  color: var(--color-ink-soft);
-  font-weight: 600;
+.stat {
+  display: grid;
+  gap: var(--space-1);
+  height: 100%;
+  padding: var(--space-6);
+  border: 1px solid var(--color-line);
+  border-top: 4px solid var(--color-lam);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper);
+  color: var(--color-ink);
   text-decoration: none;
 }
-.link:hover {
-  color: var(--color-lam);
+.stat:hover {
+  border-color: var(--color-lam);
 }
-.link[aria-current='page'] {
-  border-bottom-color: var(--color-lam);
+.value {
   color: var(--color-lam);
+  font-family: var(--font-serif);
+  font-size: var(--text-display);
+  line-height: 1.1;
+}
+.label {
+  font-weight: 600;
+}
+
+.jobs {
+  margin-top: 2rem;
+  margin-bottom: 1.5rem;
 }
 .stats {
   display: grid;

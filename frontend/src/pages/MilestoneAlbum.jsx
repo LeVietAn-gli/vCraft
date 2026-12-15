@@ -1,3 +1,7 @@
+import linkStyles from '../components/Links.module.css'
+import { ROUTES } from '../routing/paths.js'
+import { MilestoneJournal } from '../components/MilestoneJournal.jsx'
+import { t, localize, useLanguage } from '../i18n/index.js'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { apiFetch } from '../api/client.js'
@@ -6,35 +10,21 @@ import { MediaUpload } from '../components/MediaUpload.jsx'
 import { Button, Dialog, Picture, Resource } from '../components/UI.jsx'
 import styles from './Products.module.css'
 
-const base = '/nghe-nhan/anh-nhat-ky'
+const base = ROUTES.artisan.journal
 
 export function MilestoneIndex() {
+  useLanguage()
   const state = useResource('/me/milestones')
   return (
     <div className="container narrow section stack">
-      <h1>Ảnh nhật ký sản xuất</h1>
-      <Resource state={state}>
-        {(items) =>
-          items.length ? (
-            <ul>
-              {items.map(({ id, title, batch }) => (
-                <li key={id}>
-                  <Link to={base + '/' + id}>
-                    {batch.name} · {title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Xưởng chưa có mốc sản xuất.</p>
-          )
-        }
-      </Resource>
+      <h1>{t('common.productionJournalPhotos')}</h1>
+      <MilestoneJournal state={state} />
     </div>
   )
 }
 
 function Album({ initial, path }) {
+  useLanguage()
   const [photos, setPhotos] = useState(initial.images)
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
@@ -52,17 +42,19 @@ function Album({ initial, path }) {
   }
   return (
     <>
-      <h1>{initial.title}</h1>
+      <h1>{localize(initial.title)}</h1>
       <section className="panel stack">
-        <h2>Ảnh minh chứng</h2>
-        {failure && (
-          <p role="alert" className="error">
-            {failure}
-          </p>
+        <h2>{t('common.evidencePhotos')}</h2>
+        {localize(
+          failure && (
+            <p role="alert" className="error">
+              {localize(failure)}
+            </p>
+          ),
         )}
         <MediaUpload
           busy={busy}
-          label="Chọn ảnh mốc"
+          label={t('common.chooseMilestonePhotos')}
           maximumMb={initial.maxUploadMb}
           run={(body, done) =>
             run(async () => {
@@ -72,62 +64,71 @@ function Album({ initial, path }) {
             })
           }
         />
-        {!photos.length && <p>Mốc chưa có ảnh.</p>}
+        {localize(!photos.length && <p>{t('common.thisMilestoneHasNoPhotosYet')}</p>)}
         <div className={styles.album}>
-          {photos.map((photo, i) => (
-            <div className="stack" key={photo.id}>
-              <Picture
-                src={photo.thumbUrl}
-                alt={photo.altText || initial.title}
-                loading="lazy"
-                width="400"
-                height="300"
-              />
-              <div>
-                <Button
-                  variant="secondary"
-                  aria-label={'Xóa ảnh mốc ' + (i + 1)}
-                  disabled={busy}
-                  onClick={() => setDeleting(photo.id)}
-                >
-                  Xóa ảnh
-                </Button>
+          {localize(
+            photos.map((photo, i) => (
+              <div className="stack" key={photo.id}>
+                <Picture
+                  src={photo.thumbUrl}
+                  alt={localize(photo.altText || initial.title)}
+                  loading="lazy"
+                  width="400"
+                  height="300"
+                />
+                <div>
+                  <Button
+                    variant="secondary"
+                    aria-label={localize(t('common.deleteMilestonePhoto') + (i + 1))}
+                    disabled={busy}
+                    onClick={() => setDeleting(photo.id)}
+                  >
+                    {' '}
+                    {t('community.deletePhoto2')}{' '}
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
+            )),
+          )}
         </div>
       </section>
-      {deleting && (
-        <Dialog title="Xác nhận xóa ảnh mốc" close={() => setDeleting(null)}>
-          <Button
-            onClick={() => {
-              const id = deleting
-              setDeleting(null)
-              run(async () => {
-                await apiFetch(path + '/' + id, { method: 'DELETE' })
-                setPhotos((items) => items.filter((photo) => photo.id !== id))
-              })
-            }}
-          >
-            Xác nhận xóa
-          </Button>
-        </Dialog>
+      {localize(
+        deleting && (
+          <Dialog title={t('common.confirmMilestonePhotoDeletion')} close={() => setDeleting(null)}>
+            <Button
+              onClick={() => {
+                const id = deleting
+                setDeleting(null)
+                run(async () => {
+                  await apiFetch(path + '/' + id, { method: 'DELETE' })
+                  setPhotos((items) => items.filter((photo) => photo.id !== id))
+                })
+              }}
+            >
+              {' '}
+              {t('community.confirmDeletion')}{' '}
+            </Button>
+          </Dialog>
+        ),
       )}
     </>
   )
 }
 
 export function MilestoneAlbum() {
+  useLanguage()
   const { id } = useParams()
   const [params] = useSearchParams()
   const batchId = params.get('batchId')
-  const back = batchId ? '/nghe-nhan/lo-san-xuat/' + encodeURIComponent(batchId) : base
+  const back = batchId ? ROUTES.artisan.batches + '/' + encodeURIComponent(batchId) : base
   const path = '/me/milestones/' + encodeURIComponent(id) + '/images'
   const state = useResource(path)
   return (
     <div className="container narrow section stack">
       <p>
-        <Link to={back}>{batchId ? 'Về quản lý lô' : 'Về danh sách mốc'}</Link>
+        <Link className={linkStyles.back} to={back}>
+          {localize(batchId ? t('common.backToBatchManagement') : t('common.backToMilestoneList'))}
+        </Link>
       </p>
       <Resource state={state}>
         {(initial) => <Album key={id} initial={initial} path={path} />}

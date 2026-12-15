@@ -30,6 +30,22 @@ export function demoDataRoutes({ repository, origin, requireArtisan }) {
       : value
     res.set('Cache-Control', 'no-store').json({ data })
   })
+  // QR công khai dùng cùng điều kiện truy xuất với trang nhật ký lô.
+  router.get('/public/batches/:batchCode/qr', async (req, res) => {
+    const parsed = code.safeParse(req.params.batchCode)
+    if (!parsed.success) throw missingBatch()
+    const batchCode = parsed.data
+    const uppercase = batchCode.toUpperCase()
+    const batch =
+      (await repository.trace(batchCode)) ??
+      (batchCode !== uppercase ? await repository.trace(uppercase) : null)
+    if (!batch) throw missingBatch()
+
+    const url = new URL('/truy-xuat/' + encodeURIComponent(batch.batchCode), origin).href
+    const image = await qrcode.toBuffer(url, { width: 320, margin: 4 })
+    res.type('png').set('Cache-Control', 'no-store').send(image)
+  })
+
   router.get(
     '/me/batches/:id/qr',
     requireArtisan,
